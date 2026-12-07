@@ -192,6 +192,128 @@
       background: var(--border);
       border-radius: 9999px;
     }
+
+    /* Interactive Mini Piano-Roll Grid */
+    .pr-viewport {
+      max-height: 296px;
+      overflow: auto;
+      position: relative;
+      user-select: none;
+    }
+
+    .pr-key-row {
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+      font-size: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      border-bottom: 1px solid var(--card-border);
+      cursor: pointer;
+      transition: background 80ms ease;
+    }
+
+    .pr-key-row.is-white {
+      background: var(--card);
+      color: var(--foreground);
+    }
+
+    .pr-key-row.is-black {
+      background: var(--content);
+      color: var(--muted-foreground);
+    }
+
+    .pr-key-row.is-c {
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+    }
+
+    .pr-key-row:hover {
+      background: var(--accent);
+    }
+
+    .pr-scale-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      background: var(--primary);
+      opacity: 0.72;
+      flex-shrink: 0;
+    }
+
+    .pr-scale-dot.is-root {
+      width: 6px;
+      height: 6px;
+      opacity: 1;
+    }
+
+    .pr-grid-row {
+      height: 20px;
+      border-bottom: 1px solid var(--card-border);
+      box-sizing: border-box;
+    }
+
+    .pr-grid-row.is-black {
+      background: rgba(128, 128, 140, 0.08);
+    }
+
+    .pr-grid-row.is-scale-root {
+      background: rgba(59, 130, 246, 0.08);
+    }
+
+    .pr-grid-row.is-c {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pr-note {
+      position: absolute;
+      height: 16px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      padding: 0 8px 0 4px;
+      font-size: 10px;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 2px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      overflow: hidden;
+      white-space: nowrap;
+      z-index: 15;
+      transition: filter 80ms ease;
+    }
+
+    .pr-note:hover {
+      filter: brightness(1.12);
+    }
+
+    .pr-note-resize {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 7px;
+      cursor: ew-resize;
+      background: rgba(255, 255, 255, 0.18);
+      opacity: 0;
+      transition: opacity 80ms ease;
+    }
+
+    .pr-note:hover .pr-note-resize {
+      opacity: 1;
+    }
+
+    .pr-ghost {
+      position: absolute;
+      height: 16px;
+      border-radius: 4px;
+      border: 1.5px dashed var(--primary);
+      background: rgba(59, 130, 246, 0.24);
+      pointer-events: none;
+      z-index: 12;
+    }
   
   </style>
 </head>
@@ -512,8 +634,11 @@
 
         <div class="flex flex-wrap items-center gap-1.5">
           <span id="recordStatusBadge" class="hidden px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--error)] text-[var(--primary-foreground)]"></span>
-          <button id="btnUndoTake" type="button" disabled="" class="px-2.5 py-1 rounded-lg text-xs bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition">
-            Undo Take
+          <button id="btnTogglePianoRoll" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition" title="Show or hide the interactive Piano-Roll note &amp; chord editor">
+            <span>Piano Roll</span>
+          </button>
+          <button id="btnUndoTake" type="button" disabled="" class="px-2.5 py-1 rounded-lg text-xs bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition" title="Undo last recorded take or manual note/chord entry">
+            Undo
           </button>
           <button id="btnQuantizeTrack" type="button" class="px-2.5 py-1 rounded-lg text-xs bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--border)] text-[var(--foreground)] cursor-pointer transition" title="Snap active track notes to current grid interval">
             Snap Active Track
@@ -537,6 +662,133 @@
 
         <!-- Track Lanes Container -->
         <div id="tracksContainer" class="divide-y divide-[var(--card-border)] relative"></div>
+      </div>
+
+      <!-- Interactive Mini Piano-Roll Grid (Manual Note & Whole-Chord Editor) -->
+      <div id="pianoRollPanel" class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg overflow-hidden">
+        <!-- Row 1: Brush Mode (Note / Chord), Chord Options, Duration & Grid -->
+        <div class="px-3 py-2 bg-[var(--card)]/70 border-b border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold text-[var(--foreground)] inline-flex items-center gap-1.5">
+              <span id="prInstDot" class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-1);"></span>
+              <span id="prTrackName">Grand Piano</span>
+            </span>
+
+            <!-- Note vs Chord Brush Mode -->
+            <div class="inline-flex rounded-lg bg-[var(--content)] border border-[var(--border)] p-0.5" role="group" aria-label="Piano roll brush mode">
+              <button id="prModeNote" type="button" class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition">Note</button>
+              <button id="prModeChord" type="button" class="px-2.5 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">Chord</button>
+            </div>
+
+            <!-- Chord Quality & Inversion Controls (shown in Chord brush mode) -->
+            <div id="prChordOptions" class="hidden flex-wrap items-center gap-1.5">
+              <select id="prChordQuality" aria-label="Chord quality" class="px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+                <option value="diatonic_triad">Diatonic Triad (Auto)</option>
+                <option value="diatonic_7th">Diatonic 7th (Auto)</option>
+                <option value="major">Major</option>
+                <option value="minor">Minor (m)</option>
+                <option value="dim">Diminished (dim)</option>
+                <option value="aug">Augmented (aug)</option>
+                <option value="sus2">Sus2</option>
+                <option value="sus4">Sus4</option>
+                <option value="maj7">Major 7th (maj7)</option>
+                <option value="m7">Minor 7th (m7)</option>
+                <option value="dom7">Dominant 7th (7)</option>
+                <option value="m7b5">Half-Dim (m7♭5)</option>
+                <option value="dim7">Dim 7th (dim7)</option>
+                <option value="add9">Major add9</option>
+                <option value="dom9">Dominant 9th (9)</option>
+              </select>
+
+              <select id="prChordInversion" aria-label="Chord inversion" class="px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer" title="Chord voicing inversion">
+                <option value="0">Root Pos</option>
+                <option value="1">1st Inv</option>
+                <option value="2">2nd Inv</option>
+                <option value="3">3rd Inv</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1">
+              <span class="text-[var(--muted-foreground)]">Length</span>
+              <select id="prDurationSelect" class="px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+                <option value="0.25">1/16</option>
+                <option value="0.5">1/8</option>
+                <option value="1" selected="">1/4 (1 beat)</option>
+                <option value="2">1/2 (2 beats)</option>
+                <option value="3">3/4 (3 beats)</option>
+                <option value="bar">1 Bar</option>
+              </select>
+            </label>
+
+            <label class="inline-flex items-center gap-1">
+              <span class="text-[var(--muted-foreground)]">Grid</span>
+              <select id="prGridSelect" class="px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+                <option value="1">1/4</option>
+                <option value="0.5" selected="">1/8</option>
+                <option value="0.25">1/16</option>
+                <option value="0.3333333">1/8T</option>
+              </select>
+            </label>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[var(--foreground)]" title="Show only rows belonging to the active scale">
+              <input id="chkPrScaleFold" type="checkbox" class="accent-[var(--primary)] cursor-pointer">
+              <span>Scale Rows</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Row 2: Quick Text Entry (Notes & Chords) + Step Cursor & Chord-Pad Stamping -->
+        <div class="px-3 py-1.5 bg-[var(--card)]/35 border-b border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex items-center rounded-md bg-[var(--card)] border border-[var(--border)] overflow-hidden">
+              <button id="btnPrCursorPrev" type="button" class="px-1.5 py-0.5 hover:bg-[var(--content)] cursor-pointer font-mono" title="Move step cursor left">◀</button>
+              <span id="prCursorReadout" class="px-2 py-0.5 font-mono tabular-nums text-[var(--foreground)] border-x border-[var(--card-border)]">Step 1.1</span>
+              <button id="btnPrCursorNext" type="button" class="px-1.5 py-0.5 hover:bg-[var(--content)] cursor-pointer font-mono" title="Move step cursor right">▶</button>
+            </div>
+
+            <button id="btnPrClearStep" type="button" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] hover:border-[var(--error)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition" title="Delete all notes starting at the current step cursor">
+              Clear Step
+            </button>
+
+            <div class="inline-flex items-center gap-1">
+              <input id="prQuickInput" type="text" placeholder="Type chord or notes (e.g. Cmaj7, Dm7, Am/E, C4 E4 G4)" class="w-56 sm:w-72 px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+              <button id="btnPrQuickAdd" type="button" class="px-2.5 py-0.5 rounded-md font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition" title="Insert typed note(s) or chord at the step cursor and advance">
+                Add
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnPrStepStamp" type="button" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition" title="When enabled, clicking any Diatonic Chord Pad above stamps that full chord into the grid at the step cursor">
+              Stamp Pads: Off
+            </button>
+            <button id="btnPrInsertHeld" type="button" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition" title="Insert currently held piano / MIDI notes (works great with Sustain: On)">
+              Insert Held
+            </button>
+            <span id="prHoverReadout" class="font-mono text-[var(--muted-foreground)] max-w-[260px] truncate">Click grid to add · Shift+click note removes chord</span>
+          </div>
+        </div>
+
+        <!-- Scrollable Vertical Piano + Clickable Pitch×Beat Grid -->
+        <div id="prScrollViewport" class="pr-viewport studio-scroll">
+          <div class="min-w-[640px]">
+            <!-- Sticky Piano Roll Beat Ruler -->
+            <div class="sticky top-0 z-30 flex items-stretch bg-[var(--card)] border-b border-[var(--border)]">
+              <div class="w-14 shrink-0 px-1.5 py-1 text-[10px] font-mono text-[var(--muted-foreground)] border-r border-[var(--border)] flex items-center justify-center">
+                Pitch
+              </div>
+              <div id="pianoRollRuler" class="relative flex-1 h-6 cursor-pointer overflow-hidden" title="Click ruler to move Step Cursor"></div>
+            </div>
+
+            <!-- Piano Keys Column + Grid Body -->
+            <div class="flex items-stretch">
+              <div id="pianoRollKeys" class="sticky left-0 z-20 w-14 shrink-0 border-r border-[var(--border)] bg-[var(--card)]"></div>
+              <div id="pianoRollGrid" class="relative flex-1 cursor-crosshair overflow-hidden"></div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1259,6 +1511,22 @@
           sustainedKeys: new Set(),
           learningTarget: null,
           mappings: {}, // target -> { type: 'cc'|'note', number, channel }
+        },
+
+        // Mini Piano-Roll Manual Note & Chord Editor State
+        editor: {
+          open: true,
+          brushMode: 'note',            // 'note' | 'chord'
+          chordQuality: 'diatonic_triad',
+          chordInversion: 0,            // 0..3
+          durationBeats: 1,             // numeric beats or 'bar'
+          gridStep: 0.5,                // 1, 0.5, 0.25, 1/3
+          scaleFold: false,             // filter rows to active scale pitches only
+          minMidi: 36,                  // C2
+          maxMidi: 84,                  // C6
+          cursorBeat: 0,                // step cursor position in beats
+          stepStampPads: false,         // clicking Diatonic Chord Pads stamps at cursor
+          initialScrolled: false,
         },
       };
 
@@ -2023,6 +2291,12 @@
             e.preventDefault();
             btn.classList.add('bg-[var(--primary)]/15', 'border-[var(--primary)]');
             ch.notes.forEach((m, ni) => triggerNoteOn(`pad_${idx}_${ni}`, m));
+            if (state.editor.stepStampPads && !state.isRecording && !state.isCountingIn) {
+              insertNotesAtBeat(ch.notes, state.editor.cursorBeat, getEditorDurationBeats(), {
+                advanceCursor: true,
+                audition: false, // already sounding live via triggerNoteOn above
+              });
+            }
           };
           const releasePad = () => {
             btn.classList.remove('bg-[var(--primary)]/15', 'border-[var(--primary)]');
@@ -2268,6 +2542,7 @@
           container.appendChild(row);
         });
 
+        renderPianoRoll();
         updatePlayheadUI(state.currentBeat);
       }
 
@@ -2278,6 +2553,12 @@
 
         const rulerHead = document.getElementById('rulerPlayhead');
         if (rulerHead) rulerHead.style.left = pct;
+
+        const prRulerHead = document.getElementById('prRulerPlayhead');
+        if (prRulerHead) prRulerHead.style.left = pct;
+
+        const prPlayhead = document.getElementById('prPlayhead');
+        if (prPlayhead) prPlayhead.style.left = pct;
 
         document.querySelectorAll('.lane-playhead').forEach(el => {
           el.style.left = pct;
@@ -2292,6 +2573,799 @@
           clock.textContent = `${barNum}.${beatNum}`;
         }
       }
+
+      /* =========================================================================
+       * 9B. INTERACTIVE MINI PIANO-ROLL EDITOR (NOTES & WHOLE CHORDS)
+       * ========================================================================= */
+      const PR_ROW_HEIGHT = 20;
+
+      const CHORD_QUALITY_INTERVALS = {
+        major:  [0, 4, 7],
+        minor:  [0, 3, 7],
+        dim:    [0, 3, 6],
+        aug:    [0, 4, 8],
+        sus2:   [0, 2, 7],
+        sus4:   [0, 5, 7],
+        maj7:   [0, 4, 7, 11],
+        m7:     [0, 3, 7, 10],
+        dom7:   [0, 4, 7, 10],
+        m7b5:   [0, 3, 6, 10],
+        dim7:   [0, 3, 6, 9],
+        add9:   [0, 2, 4, 7],
+        dom9:   [0, 2, 4, 7, 10],
+      };
+
+      let prResizeState = null;
+
+      function getEditorDurationBeats() {
+        return state.editor.durationBeats === 'bar'
+          ? state.beatsPerBar
+          : Number(state.editor.durationBeats);
+      }
+
+      function getEditorGridStep() {
+        return Number(state.editor.gridStep) || 0.5;
+      }
+
+      function formatBarBeat(beat) {
+        const total = getLoopBeats();
+        const b = ((beat % total) + total) % total;
+        const bar = Math.floor(b / state.beatsPerBar) + 1;
+        const beatInBar = (b % state.beatsPerBar) + 1;
+        const rounded = Math.abs(beatInBar - Math.round(beatInBar)) < 0.01
+          ? String(Math.round(beatInBar))
+          : beatInBar.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+        return `${bar}.${rounded}`;
+      }
+
+      function getEditorVisibleMidis() {
+        const scaleIntervals = SCALES[state.scaleType].intervals;
+        const scaleSet = new Set(scaleIntervals.map(iv => (state.scaleRoot + iv) % 12));
+        const list = [];
+        for (let m = state.editor.maxMidi; m >= state.editor.minMidi; m--) {
+          if (!state.editor.scaleFold || scaleSet.has(m % 12)) {
+            list.push(m);
+          }
+        }
+        return list;
+      }
+
+      function buildChordMidisFromRoot(rootMidi, qualityKey, inversion = 0) {
+        let notes = [];
+        if (qualityKey === 'diatonic_triad' || qualityKey === 'diatonic_7th') {
+          const ivs = SCALES[state.scaleType].intervals;
+          const useSeventh = qualityKey === 'diatonic_7th';
+          if (ivs.length === 7) {
+            const scaleMidis = [];
+            for (let oct = 0; oct <= 9; oct++) {
+              for (const iv of ivs) {
+                const m = oct * 12 + state.scaleRoot + iv;
+                if (m >= 0 && m <= 120) scaleMidis.push(m);
+              }
+            }
+            scaleMidis.sort((a, b) => a - b);
+            // Find exact scale pitch or closest scale pitch <= rootMidi
+            let idx = scaleMidis.findIndex(m => m === rootMidi);
+            if (idx === -1) {
+              idx = scaleMidis.reduce((best, m, i) => (m <= rootMidi ? i : best), 0);
+            }
+            const offsets = useSeventh ? [0, 2, 4, 6] : [0, 2, 4];
+            notes = offsets.map(o => scaleMidis[idx + o]).filter(m => m !== undefined);
+          } else {
+            // Pentatonic / Blues fallback matching buildDiatonicChords
+            const relPc = ((rootMidi % 12) - state.scaleRoot + 12) % 12;
+            const deg = Math.max(0, ivs.indexOf(relPc));
+            const isMinorish = state.scaleType !== 'pentMajor' && (deg === 0 || deg === 2);
+            const third = isMinorish ? 3 : 4;
+            notes = useSeventh
+              ? [rootMidi, rootMidi + third, rootMidi + 7, rootMidi + 10]
+              : [rootMidi, rootMidi + third, rootMidi + 7];
+          }
+        } else {
+          const ivs = CHORD_QUALITY_INTERVALS[qualityKey] || [0, 4, 7];
+          notes = ivs.map(iv => rootMidi + iv);
+        }
+
+        notes = [...new Set(notes)].sort((a, b) => a - b);
+        const invCount = Math.min(Math.max(0, Number(inversion) || 0), Math.max(0, notes.length - 1));
+        for (let i = 0; i < invCount; i++) {
+          notes[0] += 12;
+          notes.sort((a, b) => a - b);
+        }
+        return notes.filter(m => m >= 24 && m <= 108);
+      }
+
+      function parseNoteToken(token, defaultOctave) {
+        const match = token.trim().match(/^([A-Ga-g])([#♯b♭]?)(-?[0-8])?$/);
+        if (!match) return null;
+        const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+        let pc = LETTER_PC[match[1].toUpperCase()];
+        if (match[2] === '#' || match[2] === '♯') pc += 1;
+        else if (match[2] === 'b' || match[2] === '♭') pc -= 1;
+        const oct = match[3] !== undefined ? Number(match[3]) : defaultOctave;
+        const midi = (oct + 1) * 12 + pc;
+        return (midi >= 24 && midi <= 108) ? midi : null;
+      }
+
+      function parseManualInput(raw) {
+        const cleaned = (raw || '').trim();
+        if (!cleaned) return { error: 'Type a chord (e.g. Cmaj7, Dm7, Am/E) or notes (e.g. C4 E4 G4)' };
+
+        const defaultOctave = state.octaveStart + 1;
+        const tokens = cleaned.split(/[\s,]+/).filter(Boolean);
+
+        // Multiple tokens OR single note with explicit playable octave digit (0-5) -> treat as explicit note(s)
+        // Digits 6, 7, 9 (e.g. C6, G7, D9) fall through to chord parsing below.
+        if (tokens.length > 1 || (tokens.length === 1 && /^[A-Ga-g][#♯b♭]?[0-5]$/.test(tokens[0]))) {
+          const midis = [];
+          for (const tok of tokens) {
+            const m = parseNoteToken(tok, defaultOctave);
+            if (m === null) return { error: `Unrecognized note "${tok}"` };
+            midis.push(m);
+          }
+          const unique = [...new Set(midis)].sort((a, b) => a - b);
+          return { midis: unique };
+        }
+
+        // Single chord symbol: Root + optional accidental + quality + optional /Bass + optional @Octave
+        const m = cleaned.match(/^([A-Ga-g])([#♯b♭]?)([^/@]*?)(?:\/([A-Ga-g][#♯b♭]?))?(?:@([1-7]))?$/);
+        if (!m) return { error: `Could not parse "${cleaned}"` };
+
+        const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+        let rootPc = LETTER_PC[m[1].toUpperCase()];
+        if (m[2] === '#' || m[2] === '♯') rootPc = (rootPc + 1) % 12;
+        else if (m[2] === 'b' || m[2] === '♭') rootPc = (rootPc + 11) % 12;
+
+        const rawQual = (m[3] || '').trim().replace(/♭/g, 'b').replace(/♯/g, '#');
+        const QUAL_MAP = {
+          '':        [0, 4, 7],
+          'maj':     [0, 4, 7],
+          'M':       [0, 4, 7],
+          'm':       [0, 3, 7],
+          'min':     [0, 3, 7],
+          '-':       [0, 3, 7],
+          'dim':     [0, 3, 6],
+          '°':       [0, 3, 6],
+          'o':       [0, 3, 6],
+          'aug':     [0, 4, 8],
+          '+':       [0, 4, 8],
+          'sus2':    [0, 2, 7],
+          'sus4':    [0, 5, 7],
+          'sus':     [0, 5, 7],
+          '5':       [0, 7],
+          '6':       [0, 4, 7, 9],
+          'm6':      [0, 3, 7, 9],
+          'min6':    [0, 3, 7, 9],
+          '7':       [0, 4, 7, 10],
+          'dom7':    [0, 4, 7, 10],
+          'maj7':    [0, 4, 7, 11],
+          'M7':      [0, 4, 7, 11],
+          'Δ7':      [0, 4, 7, 11],
+          'm7':      [0, 3, 7, 10],
+          'min7':    [0, 3, 7, 10],
+          '-7':      [0, 3, 7, 10],
+          'm7b5':    [0, 3, 6, 10],
+          'ø7':      [0, 3, 6, 10],
+          'ø':       [0, 3, 6, 10],
+          'dim7':    [0, 3, 6, 9],
+          '°7':      [0, 3, 6, 9],
+          'o7':      [0, 3, 6, 9],
+          'mmaj7':   [0, 3, 7, 11],
+          'm(maj7)': [0, 3, 7, 11],
+          'mM7':     [0, 3, 7, 11],
+          'maj7#5':  [0, 4, 8, 11],
+          'add9':    [0, 2, 4, 7],
+          'madd9':   [0, 2, 3, 7],
+          'm(add9)': [0, 2, 3, 7],
+          'maj9':    [0, 2, 4, 7, 11],
+          'M9':      [0, 2, 4, 7, 11],
+          'm9':      [0, 2, 3, 7, 10],
+          'min9':    [0, 2, 3, 7, 10],
+          '9':       [0, 2, 4, 7, 10],
+          '7sus4':   [0, 5, 7, 10],
+        };
+
+        const intervals = QUAL_MAP[rawQual] || QUAL_MAP[rawQual.toLowerCase()];
+        if (!intervals) return { error: `Unknown chord quality "${rawQual}"` };
+
+        const oct = m[5] ? Number(m[5]) : defaultOctave;
+        const rootMidi = (oct + 1) * 12 + rootPc;
+        const notes = intervals.map(iv => rootMidi + iv);
+
+        if (m[4]) {
+          const bassMidi = parseNoteToken(m[4], oct - 1);
+          if (bassMidi !== null) {
+            // Place slash bass neatly below the root
+            let bm = bassMidi;
+            while (bm >= rootMidi) bm -= 12;
+            if (bm < 24) bm += 12;
+            notes.unshift(bm);
+          }
+        }
+
+        const unique = [...new Set(notes.filter(n => n >= 24 && n <= 108))].sort((a, b) => a - b);
+        return { midis: unique };
+      }
+
+      function auditionMidis(midis, instrumentId = state.activeInstrument, durationSec = 0.34) {
+        if (!midis || !midis.length) return;
+        const ctx = audio.ensureContext();
+        const track = state.tracks[instrumentId];
+        const vol = (track ? track.volume : 0.85) * 0.82;
+        const now = ctx.currentTime + 0.01;
+
+        midis.forEach(midi => {
+          if (state.midi.browserAudioEnabled) {
+            audio.scheduleNote(instrumentId, midi, now, durationSec, vol);
+          }
+          scheduleMidiOutNote(midi, Math.round(vol * 127), 10, durationSec * 1000);
+
+          if (!state.playbackActiveNotes.has(midi)) {
+            state.playbackActiveNotes.set(midi, new Set());
+          }
+          state.playbackActiveNotes.get(midi).add(instrumentId);
+          setTimeout(() => {
+            const set = state.playbackActiveNotes.get(midi);
+            if (set) {
+              set.delete(instrumentId);
+              if (set.size === 0) state.playbackActiveNotes.delete(midi);
+            }
+            refreshPianoHighlights();
+            updateTheoryInspector();
+          }, durationSec * 1000 + 40);
+        });
+        refreshPianoHighlights();
+        updateTheoryInspector();
+      }
+
+      function setEditorCursor(beat) {
+        const total = getLoopBeats();
+        let b = ((beat % total) + total) % total;
+        b = Math.round(b * 1000) / 1000;
+        if (b >= total - 0.0001) b = 0;
+        state.editor.cursorBeat = b;
+        updatePianoRollCursorUI();
+      }
+
+      function updatePianoRollCursorUI() {
+        const total = getLoopBeats();
+        const b = Math.min(Math.max(0, state.editor.cursorBeat), Math.max(0, total - 0.001));
+        const pct = `${(b / total) * 100}%`;
+        const readout = document.getElementById('prCursorReadout');
+        if (readout) readout.textContent = `Step ${formatBarBeat(b)}`;
+        const rulerCur = document.getElementById('prRulerCursor');
+        if (rulerCur) rulerCur.style.left = pct;
+        const gridCur = document.getElementById('prGridCursor');
+        if (gridCur) gridCur.style.left = pct;
+      }
+
+      function insertNotesAtBeat(midis, startBeat, durationBeats, {
+        instrumentId = state.activeInstrument,
+        advanceCursor = false,
+        toggleIfExactMatch = false,
+        audition = true,
+      } = {}) {
+        const track = state.tracks[instrumentId];
+        if (!track || !midis || !midis.length) return;
+
+        const totalBeats = getLoopBeats();
+        const cleanStart = Math.round((((startBeat % totalBeats) + totalBeats) % totalBeats) * 1000) / 1000;
+        const clippedDur = Math.round(Math.max(0.12, Math.min(durationBeats, totalBeats - cleanStart)) * 1000) / 1000;
+
+        if (toggleIfExactMatch) {
+          const matchedIds = [];
+          const allPresent = midis.every(midi => {
+            const found = track.notes.find(n => n.midi === midi && Math.abs(n.startBeat - cleanStart) < 0.025);
+            if (found) matchedIds.push(found.id);
+            return Boolean(found);
+          });
+          if (allPresent && matchedIds.length === midis.length) {
+            const removeSet = new Set(matchedIds);
+            track.notes = track.notes.filter(n => !removeSet.has(n.id));
+            renderInstrumentPicker();
+            renderTracks();
+            return;
+          }
+        }
+
+        state.takeCounter += 1;
+        const takeId = state.takeCounter;
+        state.takeHistory.push({ takeId, instrumentId });
+
+        midis.forEach(midi => {
+          const existing = track.notes.find(n => n.midi === midi && Math.abs(n.startBeat - cleanStart) < 0.025);
+          if (existing) {
+            existing.durationBeats = clippedDur;
+            existing.takeId = takeId;
+          } else {
+            track.notes.push({
+              id: `man_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              midi,
+              startBeat: cleanStart,
+              durationBeats: clippedDur,
+              velocity: 0.86,
+              takeId,
+            });
+          }
+        });
+
+        if (audition) {
+          auditionMidis(midis, instrumentId, Math.min(0.45, Math.max(0.22, clippedDur * secondsPerBeat() * 0.6)));
+        }
+
+        if (advanceCursor) {
+          setEditorCursor((cleanStart + clippedDur) % totalBeats);
+        } else {
+          setEditorCursor(cleanStart);
+        }
+
+        updateUndoButton();
+        renderInstrumentPicker();
+        renderTracks();
+      }
+
+      function renderPianoRoll() {
+        const panel = document.getElementById('pianoRollPanel');
+        const toggleBtn = document.getElementById('btnTogglePianoRoll');
+        if (!panel) return;
+
+        panel.classList.toggle('hidden', !state.editor.open);
+        if (toggleBtn) {
+          toggleBtn.className = state.editor.open
+            ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition'
+            : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--border)] text-[var(--foreground)] cursor-pointer transition';
+        }
+        if (!state.editor.open) return;
+
+        const inst = getInst(state.activeInstrument);
+        const track = state.tracks[state.activeInstrument];
+        const totalBeats = getLoopBeats();
+        const gridStep = getEditorGridStep();
+        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const scaleIntervals = SCALES[state.scaleType].intervals;
+        const scaleSet = new Set(scaleIntervals.map(iv => (state.scaleRoot + iv) % 12));
+        const visibleMidis = getEditorVisibleMidis();
+        const midiToRowIdx = new Map(visibleMidis.map((m, idx) => [m, idx]));
+
+        // Keep cursor within current loop bounds
+        if (state.editor.cursorBeat >= totalBeats) {
+          state.editor.cursorBeat = 0;
+        }
+
+        // Header track label & brush UI state
+        document.getElementById('prInstDot').style.background = `var(${inst.colorVar})`;
+        document.getElementById('prTrackName').textContent = inst.name;
+
+        const isChord = state.editor.brushMode === 'chord';
+        const btnNote = document.getElementById('prModeNote');
+        const btnChord = document.getElementById('prModeChord');
+        btnNote.className = !isChord
+          ? 'px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
+          : 'px-2.5 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
+        btnChord.className = isChord
+          ? 'px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
+          : 'px-2.5 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
+
+        const chordOpts = document.getElementById('prChordOptions');
+        chordOpts.classList.toggle('hidden', !isChord);
+        chordOpts.classList.toggle('flex', isChord);
+
+        const stampBtn = document.getElementById('btnPrStepStamp');
+        stampBtn.textContent = state.editor.stepStampPads ? 'Stamp Pads: On' : 'Stamp Pads: Off';
+        stampBtn.className = state.editor.stepStampPads
+          ? 'px-2 py-0.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer transition'
+          : 'px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
+
+        // 1. Render Sticky Piano Roll Ruler
+        const ruler = document.getElementById('pianoRollRuler');
+        ruler.innerHTML = '';
+        for (let b = 0; b < totalBeats; b++) {
+          const pct = (b / totalBeats) * 100;
+          const isBar = b % state.beatsPerBar === 0;
+          const tick = document.createElement('div');
+          tick.className = 'absolute top-0 bottom-0 border-l flex items-center pl-1 text-[10px] font-mono tabular-nums pointer-events-none select-none';
+          tick.style.left = `${pct}%`;
+          tick.style.borderColor = isBar ? 'var(--border)' : 'var(--card-border)';
+          tick.innerHTML = isBar
+            ? `<span class="font-semibold text-[var(--foreground)]">Bar ${Math.floor(b / state.beatsPerBar) + 1}</span>`
+            : `<span class="text-[var(--muted-foreground)] opacity-75">.${(b % state.beatsPerBar) + 1}</span>`;
+          ruler.appendChild(tick);
+        }
+
+        const rCursor = document.createElement('div');
+        rCursor.id = 'prRulerCursor';
+        rCursor.className = 'absolute top-0 bottom-0 w-0.5 bg-[var(--warning)] pointer-events-none z-10';
+        ruler.appendChild(rCursor);
+
+        const rPlay = document.createElement('div');
+        rPlay.id = 'prRulerPlayhead';
+        rPlay.className = 'absolute top-0 bottom-0 w-0.5 bg-[var(--primary)] pointer-events-none z-20';
+        ruler.appendChild(rPlay);
+
+        // 2. Render Left Vertical Piano Keys
+        const keysCol = document.getElementById('pianoRollKeys');
+        keysCol.innerHTML = '';
+        visibleMidis.forEach(midi => {
+          const pc = midi % 12;
+          const isWhite = WHITE_PCS.has(pc);
+          const inScale = state.highlightScale && scaleSet.has(pc);
+          const isRoot = inScale && pc === state.scaleRoot;
+
+          const row = document.createElement('div');
+          row.className = `pr-key-row ${isWhite ? 'is-white' : 'is-black'} ${pc === 0 ? 'is-c' : ''}`;
+          row.title = `Click to audition ${midiToName(midi, preferFlat)}`;
+
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = midiToName(midi, preferFlat);
+          row.appendChild(nameSpan);
+
+          if (inScale) {
+            const dot = document.createElement('span');
+            dot.className = `pr-scale-dot ${isRoot ? 'is-root' : ''}`;
+            row.appendChild(dot);
+          }
+
+          row.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            auditionMidis([midi], state.activeInstrument, 0.35);
+          });
+          keysCol.appendChild(row);
+        });
+
+        // 3. Render Clickable Grid Background, Ghost Layer & Note Bars
+        const grid = document.getElementById('pianoRollGrid');
+        grid.innerHTML = '';
+        grid.style.height = `${visibleMidis.length * PR_ROW_HEIGHT}px`;
+
+        // Horizontal pitch rows
+        visibleMidis.forEach(midi => {
+          const pc = midi % 12;
+          const isWhite = WHITE_PCS.has(pc);
+          const isRoot = state.highlightScale && pc === state.scaleRoot;
+          const r = document.createElement('div');
+          r.className = `pr-grid-row ${!isWhite ? 'is-black' : ''} ${isRoot ? 'is-scale-root' : ''} ${pc === 0 ? 'is-c' : ''}`;
+          grid.appendChild(r);
+        });
+
+        // Vertical beat / subdivision lines
+        const colCount = Math.round(totalBeats / gridStep);
+        for (let i = 0; i < colCount; i++) {
+          const b = i * gridStep;
+          const pct = (b / totalBeats) * 100;
+          const isBar = Math.abs(b % state.beatsPerBar) < 0.005;
+          const isBeat = Math.abs(b % 1) < 0.005;
+          const line = document.createElement('div');
+          line.className = 'absolute top-0 bottom-0 border-l pointer-events-none';
+          line.style.left = `${pct}%`;
+          line.style.borderColor = isBar ? 'var(--border)' : 'var(--card-border)';
+          line.style.opacity = isBar ? '0.95' : isBeat ? '0.6' : '0.32';
+          grid.appendChild(line);
+        }
+
+        // Ghost preview layer (for Note & Whole-Chord hover previews)
+        const ghostLayer = document.createElement('div');
+        ghostLayer.id = 'pianoRollGhostLayer';
+        ghostLayer.className = 'absolute inset-0 pointer-events-none';
+        grid.appendChild(ghostLayer);
+
+        // Notes layer
+        const notesLayer = document.createElement('div');
+        notesLayer.id = 'pianoRollNotesLayer';
+        notesLayer.className = 'absolute inset-0';
+        grid.appendChild(notesLayer);
+
+        track.notes.forEach(note => {
+          if (note.startBeat >= totalBeats) return;
+          const rowIdx = midiToRowIdx.get(note.midi);
+          if (rowIdx === undefined) return;
+
+          const leftPct = (note.startBeat / totalBeats) * 100;
+          const durClamped = Math.min(note.durationBeats, totalBeats - note.startBeat);
+          const widthPct = Math.max((durClamped / totalBeats) * 100, 1.5);
+
+          const el = document.createElement('div');
+          el.className = 'pr-note';
+          el.style.left = `${leftPct}%`;
+          el.style.width = `${widthPct}%`;
+          el.style.top = `${rowIdx * PR_ROW_HEIGHT + 2}px`;
+          el.style.background = `var(${inst.colorVar})`;
+          el.dataset.noteId = note.id;
+          el.title = `${midiToName(note.midi, preferFlat)} · Bar ${formatBarBeat(note.startBeat)} · ${note.durationBeats} beat(s)\nClick to remove · Shift+click removes entire chord · Drag right edge to resize (Shift+drag resizes chord)`;
+
+          const lbl = document.createElement('span');
+          lbl.className = 'pointer-events-none truncate';
+          lbl.textContent = midiToName(note.midi, preferFlat);
+          el.appendChild(lbl);
+
+          const resizeHandle = document.createElement('div');
+          resizeHandle.className = 'pr-note-resize';
+          resizeHandle.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            const rect = grid.getBoundingClientRect();
+            const targets = e.shiftKey
+              ? track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) < 0.025)
+              : [note];
+            prResizeState = {
+              targets,
+              origDurs: targets.map(n => n.durationBeats),
+              startX: e.clientX,
+              gridWidth: rect.width,
+              totalBeats,
+              gridStep,
+            };
+          });
+          el.appendChild(resizeHandle);
+
+          const deleteNoteHandler = (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            if (e.shiftKey) {
+              track.notes = track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) >= 0.025);
+            } else {
+              track.notes = track.notes.filter(n => n.id !== note.id);
+            }
+            renderInstrumentPicker();
+            renderTracks();
+          };
+
+          el.addEventListener('pointerdown', (e) => {
+            if (e.target === resizeHandle) return;
+            deleteNoteHandler(e);
+          });
+          el.addEventListener('contextmenu', deleteNoteHandler);
+
+          notesLayer.appendChild(el);
+        });
+
+        // Step Cursor overlay line
+        const gCursor = document.createElement('div');
+        gCursor.id = 'prGridCursor';
+        gCursor.className = 'absolute top-0 bottom-0 border-l-2 border-dashed border-[var(--warning)] pointer-events-none z-10 opacity-85';
+        grid.appendChild(gCursor);
+
+        // Live Playhead overlay line
+        const gPlay = document.createElement('div');
+        gPlay.id = 'prPlayhead';
+        gPlay.className = 'absolute top-0 bottom-0 w-0.5 bg-[var(--primary)] pointer-events-none z-20';
+        grid.appendChild(gPlay);
+
+        updatePianoRollCursorUI();
+
+        // Center scroll around C4 (MIDI 60) once on initial open
+        if (!state.editor.initialScrolled) {
+          state.editor.initialScrolled = true;
+          const vp = document.getElementById('prScrollViewport');
+          const c4Idx = midiToRowIdx.get(60);
+          if (vp && c4Idx !== undefined) {
+            vp.scrollTop = Math.max(0, c4Idx * PR_ROW_HEIGHT - 120);
+          }
+        }
+      }
+
+      // Compute grid cell (midi, stepBeat) from pointer coordinates
+      function getPianoRollCellFromEvent(e) {
+        const grid = document.getElementById('pianoRollGrid');
+        const rect = grid.getBoundingClientRect();
+        const visibleMidis = getEditorVisibleMidis();
+        if (!visibleMidis.length || rect.width <= 0) return null;
+
+        const relX = Math.max(0, Math.min(0.9999, (e.clientX - rect.left) / rect.width));
+        const relY = Math.max(0, Math.min(rect.height - 1, e.clientY - rect.top));
+
+        const rowIdx = Math.min(visibleMidis.length - 1, Math.max(0, Math.floor(relY / PR_ROW_HEIGHT)));
+        const midi = visibleMidis[rowIdx];
+
+        const totalBeats = getLoopBeats();
+        const gridStep = getEditorGridStep();
+        const stepIdx = Math.floor((relX * totalBeats) / gridStep);
+        const stepBeat = Math.round(Math.min(totalBeats - gridStep, Math.max(0, stepIdx * gridStep)) * 1000) / 1000;
+
+        return { midi, stepBeat, visibleMidis, totalBeats };
+      }
+
+      function getBrushMidisForRoot(rootMidi) {
+        if (state.editor.brushMode === 'chord') {
+          return buildChordMidisFromRoot(rootMidi, state.editor.chordQuality, state.editor.chordInversion);
+        }
+        return [rootMidi];
+      }
+
+      // Piano Roll Grid Hover (ghost note / full chord preview) & Click-to-Insert
+      document.getElementById('pianoRollGrid').addEventListener('pointermove', (e) => {
+        if (prResizeState) return;
+        const cell = getPianoRollCellFromEvent(e);
+        const ghostLayer = document.getElementById('pianoRollGhostLayer');
+        const readout = document.getElementById('prHoverReadout');
+        if (!cell || !ghostLayer) return;
+
+        // Hide ghost when hovering directly over an existing note block
+        if (e.target && e.target.closest && e.target.closest('.pr-note')) {
+          ghostLayer.innerHTML = '';
+          return;
+        }
+
+        const midis = getBrushMidisForRoot(cell.midi);
+        const dur = Math.min(getEditorDurationBeats(), cell.totalBeats - cell.stepBeat);
+        const leftPct = (cell.stepBeat / cell.totalBeats) * 100;
+        const widthPct = Math.max((dur / cell.totalBeats) * 100, 1.5);
+        const midiToRowIdx = new Map(cell.visibleMidis.map((m, idx) => [m, idx]));
+
+        ghostLayer.innerHTML = '';
+        midis.forEach(m => {
+          const rowIdx = midiToRowIdx.get(m);
+          if (rowIdx === undefined) return;
+          const g = document.createElement('div');
+          g.className = 'pr-ghost';
+          g.style.left = `${leftPct}%`;
+          g.style.width = `${widthPct}%`;
+          g.style.top = `${rowIdx * PR_ROW_HEIGHT + 2}px`;
+          ghostLayer.appendChild(g);
+        });
+
+        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const harm = detectHarmony(midis, preferFlat);
+        if (readout && harm) {
+          readout.textContent = `${harm.title} · Bar ${formatBarBeat(cell.stepBeat)}`;
+        }
+      });
+
+      document.getElementById('pianoRollGrid').addEventListener('pointerleave', () => {
+        const ghostLayer = document.getElementById('pianoRollGhostLayer');
+        if (ghostLayer) ghostLayer.innerHTML = '';
+        const readout = document.getElementById('prHoverReadout');
+        if (readout) readout.textContent = 'Click grid to add · Shift+click note removes chord';
+      });
+
+      document.getElementById('pianoRollGrid').addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || prResizeState) return;
+        if (e.target && e.target.closest && e.target.closest('.pr-note')) return;
+        e.preventDefault();
+        const cell = getPianoRollCellFromEvent(e);
+        if (!cell) return;
+        const midis = getBrushMidisForRoot(cell.midi);
+        insertNotesAtBeat(midis, cell.stepBeat, getEditorDurationBeats(), {
+          toggleIfExactMatch: true,
+          audition: true,
+        });
+      });
+
+      // Global Drag-to-Resize Handlers for Piano Roll Note Edges
+      window.addEventListener('pointermove', (e) => {
+        if (!prResizeState) return;
+        const { targets, origDurs, startX, gridWidth, totalBeats, gridStep } = prResizeState;
+        const deltaBeats = ((e.clientX - startX) / gridWidth) * totalBeats;
+        targets.forEach((n, idx) => {
+          const rawDur = origDurs[idx] + deltaBeats;
+          const snapped = Math.max(gridStep, Math.round(rawDur / gridStep) * gridStep);
+          const maxDur = Math.max(gridStep, totalBeats - n.startBeat);
+          n.durationBeats = Math.round(Math.min(snapped, maxDur) * 1000) / 1000;
+          const barEl = document.querySelector(`#pianoRollNotesLayer [data-note-id="${n.id}"]`);
+          if (barEl) {
+            const widthPct = Math.max((Math.min(n.durationBeats, totalBeats - n.startBeat) / totalBeats) * 100, 1.5);
+            barEl.style.width = `${widthPct}%`;
+          }
+        });
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (!prResizeState) return;
+        prResizeState = null;
+        renderTracks();
+      });
+
+      // Piano Roll Ruler Click -> Move Step Cursor
+      document.getElementById('pianoRollRuler').addEventListener('pointerdown', (e) => {
+        const ruler = e.currentTarget;
+        const rect = ruler.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const relX = Math.max(0, Math.min(0.9999, (e.clientX - rect.left) / rect.width));
+        const totalBeats = getLoopBeats();
+        const gridStep = getEditorGridStep();
+        const stepBeat = Math.floor((relX * totalBeats) / gridStep) * gridStep;
+        setEditorCursor(stepBeat);
+      });
+
+      // Piano Roll Toolbar Controls
+      document.getElementById('btnTogglePianoRoll').addEventListener('click', () => {
+        state.editor.open = !state.editor.open;
+        renderPianoRoll();
+      });
+
+      document.getElementById('prModeNote').addEventListener('click', () => {
+        state.editor.brushMode = 'note';
+        renderPianoRoll();
+      });
+
+      document.getElementById('prModeChord').addEventListener('click', () => {
+        state.editor.brushMode = 'chord';
+        renderPianoRoll();
+      });
+
+      document.getElementById('prChordQuality').addEventListener('change', (e) => {
+        state.editor.chordQuality = e.target.value;
+      });
+
+      document.getElementById('prChordInversion').addEventListener('change', (e) => {
+        state.editor.chordInversion = Number(e.target.value);
+      });
+
+      document.getElementById('prDurationSelect').addEventListener('change', (e) => {
+        state.editor.durationBeats = e.target.value === 'bar' ? 'bar' : Number(e.target.value);
+      });
+
+      document.getElementById('prGridSelect').addEventListener('change', (e) => {
+        state.editor.gridStep = Number(e.target.value);
+        renderPianoRoll();
+      });
+
+      document.getElementById('chkPrScaleFold').addEventListener('change', (e) => {
+        state.editor.scaleFold = e.target.checked;
+        renderPianoRoll();
+      });
+
+      document.getElementById('btnPrCursorPrev').addEventListener('click', () => {
+        setEditorCursor(state.editor.cursorBeat - getEditorGridStep());
+      });
+
+      document.getElementById('btnPrCursorNext').addEventListener('click', () => {
+        setEditorCursor(state.editor.cursorBeat + getEditorGridStep());
+      });
+
+      document.getElementById('btnPrClearStep').addEventListener('click', () => {
+        const track = state.tracks[state.activeInstrument];
+        if (!track) return;
+        const targetBeat = state.editor.cursorBeat;
+        track.notes = track.notes.filter(n => Math.abs(n.startBeat - targetBeat) >= 0.025);
+        renderInstrumentPicker();
+        renderTracks();
+      });
+
+      document.getElementById('btnPrStepStamp').addEventListener('click', () => {
+        state.editor.stepStampPads = !state.editor.stepStampPads;
+        renderPianoRoll();
+      });
+
+      document.getElementById('btnPrInsertHeld').addEventListener('click', () => {
+        const held = [...new Set(state.heldLiveNotes.values())].sort((a, b) => a - b);
+        const readout = document.getElementById('prHoverReadout');
+        if (!held.length) {
+          if (readout) readout.textContent = 'Hold keys (or turn Sustain: On) then click Insert Held';
+          return;
+        }
+        insertNotesAtBeat(held, state.editor.cursorBeat, getEditorDurationBeats(), {
+          advanceCursor: true,
+          audition: true,
+        });
+      });
+
+      function handleQuickTextInsert() {
+        const input = document.getElementById('prQuickInput');
+        const readout = document.getElementById('prHoverReadout');
+        const parsed = parseManualInput(input.value);
+        if (parsed.error) {
+          if (readout) readout.textContent = parsed.error;
+          input.classList.add('border-[var(--error)]');
+          setTimeout(() => input.classList.remove('border-[var(--error)]'), 1200);
+          return;
+        }
+        insertNotesAtBeat(parsed.midis, state.editor.cursorBeat, getEditorDurationBeats(), {
+          advanceCursor: true,
+          audition: true,
+        });
+        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const harm = detectHarmony(parsed.midis, preferFlat);
+        if (readout && harm) readout.textContent = `Added ${harm.title}`;
+        input.select();
+      }
+
+      document.getElementById('btnPrQuickAdd').addEventListener('click', handleQuickTextInsert);
+      document.getElementById('prQuickInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleQuickTextInsert();
+        }
+      });
 
       /* =========================================================================
        * 10. ANIMATION LOOP: PLAYHEAD + LIVE AUDIO WAVEFORM CANVAS
@@ -2650,17 +3724,20 @@
         state.scaleRoot = Number(e.target.value);
         renderScaleExplorer();
         renderPiano();
+        renderPianoRoll();
         updateTheoryInspector();
       });
       document.getElementById('scaleTypeSelect').addEventListener('change', (e) => {
         state.scaleType = e.target.value;
         renderScaleExplorer();
         renderPiano();
+        renderPianoRoll();
         updateTheoryInspector();
       });
       document.getElementById('chkHighlightScale').addEventListener('change', (e) => {
         state.highlightScale = e.target.checked;
         renderPiano();
+        renderPianoRoll();
       });
       document.getElementById('chkSeventhChords').addEventListener('change', (e) => {
         state.useSevenths = e.target.checked;
@@ -3215,7 +4292,7 @@
       // Sandbox-Proof Standalone Laptop HTML Export (opens drawer with Copy + auto-selected Ctrl+C fallback)
       function buildStandaloneHtml() {
         const rootClone = document.getElementById('harmonia-root').cloneNode(true);
-        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg'].forEach(id => {
+        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg', 'pianoRollRuler', 'pianoRollKeys', 'pianoRollGrid'].forEach(id => {
           const el = rootClone.querySelector('#' + id);
           if (el) el.innerHTML = '';
         });
