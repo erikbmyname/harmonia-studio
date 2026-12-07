@@ -334,7 +334,7 @@
           </div>
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-semibold tracking-tight leading-tight truncate">Harmonia Studio</h1>
-            <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">Interactive Music Theory &amp; Loop Recorder</p>
+            <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">Traditional Rock Band Composition &amp; Theory Studio</p>
           </div>
         </div>
 
@@ -359,12 +359,12 @@
           </div>
 
           <!-- Preset Example Loader -->
-          <select id="presetSelect" aria-label="Load starter theory progression" class="px-2.5 py-1.5 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer focus:outline-none">
-            <option value="">Load Example…</option>
-            <option value="jazz_251">Jazz ii–V–I (C Major)</option>
-            <option value="pop_1564">Pop I–V–vi–IV (C Major)</option>
-            <option value="dorian_groove">Dorian Groove (D Dorian)</option>
-            <option value="minor_waltz">Classical Waltz (A Minor 3/4)</option>
+          <select id="presetSelect" aria-label="Load starter rock progression" class="px-2.5 py-1.5 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer focus:outline-none">
+            <option value="">Load Rock Example…</option>
+            <option value="classic_rock">Classic Rock Anthem (A Mixolydian)</option>
+            <option value="pop_rock">Pop-Rock Chorus (I–V–vi–IV in C)</option>
+            <option value="blues_rock">Blues-Rock Riff (E Blues)</option>
+            <option value="rock_ballad">Rock Ballad (A Minor 6/8)</option>
           </select>
 
           <!-- Hardware MIDI Controller Toggle -->
@@ -670,12 +670,12 @@
         <div class="px-3 py-2 bg-[var(--card)]/70 border-b border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-semibold text-[var(--foreground)] inline-flex items-center gap-1.5">
-              <span id="prInstDot" class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-1);"></span>
-              <span id="prTrackName">Grand Piano</span>
+              <span id="prInstDot" class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-6);"></span>
+              <span id="prTrackName">Rhythm Guitar</span>
             </span>
 
             <!-- Note vs Chord Brush Mode -->
-            <div class="inline-flex rounded-lg bg-[var(--content)] border border-[var(--border)] p-0.5" role="group" aria-label="Piano roll brush mode">
+            <div id="prBrushGroup" class="inline-flex rounded-lg bg-[var(--content)] border border-[var(--border)] p-0.5" role="group" aria-label="Piano roll brush mode">
               <button id="prModeNote" type="button" class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition">Note</button>
               <button id="prModeChord" type="button" class="px-2.5 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">Chord</button>
             </div>
@@ -685,6 +685,8 @@
               <select id="prChordQuality" aria-label="Chord quality" class="px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
                 <option value="diatonic_triad">Diatonic Triad (Auto)</option>
                 <option value="diatonic_7th">Diatonic 7th (Auto)</option>
+                <option value="power5">Power Chord (5)</option>
+                <option value="power8">Power Chord + Oct</option>
                 <option value="major">Major</option>
                 <option value="minor">Minor (m)</option>
                 <option value="dim">Diminished (dim)</option>
@@ -732,7 +734,7 @@
               </select>
             </label>
 
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[var(--foreground)]" title="Show only rows belonging to the active scale">
+            <label id="prScaleFoldLabel" class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[var(--foreground)]" title="Show only rows belonging to the active scale">
               <input id="chkPrScaleFold" type="checkbox" class="accent-[var(--primary)] cursor-pointer">
               <span>Scale Rows</span>
             </label>
@@ -753,7 +755,7 @@
             </button>
 
             <div class="inline-flex items-center gap-1">
-              <input id="prQuickInput" type="text" placeholder="Type chord or notes (e.g. Cmaj7, Dm7, Am/E, C4 E4 G4)" class="w-56 sm:w-72 px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+              <input id="prQuickInput" type="text" placeholder="Type chord or notes (e.g. A5, G, Dm7, C4 E4 G4)" class="w-56 sm:w-72 px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
               <button id="btnPrQuickAdd" type="button" class="px-2.5 py-0.5 rounded-md font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition" title="Insert typed note(s) or chord at the step cursor and advance">
                 Add
               </button>
@@ -771,20 +773,20 @@
           </div>
         </div>
 
-        <!-- Scrollable Vertical Piano + Clickable Pitch×Beat Grid -->
+        <!-- Scrollable Vertical Piano / Drum Kit + Clickable Pitch×Beat Grid -->
         <div id="prScrollViewport" class="pr-viewport studio-scroll">
           <div class="min-w-[640px]">
             <!-- Sticky Piano Roll Beat Ruler -->
             <div class="sticky top-0 z-30 flex items-stretch bg-[var(--card)] border-b border-[var(--border)]">
-              <div class="w-14 shrink-0 px-1.5 py-1 text-[10px] font-mono text-[var(--muted-foreground)] border-r border-[var(--border)] flex items-center justify-center">
+              <div id="prKeyColHeader" class="w-20 shrink-0 px-1.5 py-1 text-[10px] font-mono text-[var(--muted-foreground)] border-r border-[var(--border)] flex items-center justify-center">
                 Pitch
               </div>
               <div id="pianoRollRuler" class="relative flex-1 h-6 cursor-pointer overflow-hidden" title="Click ruler to move Step Cursor"></div>
             </div>
 
-            <!-- Piano Keys Column + Grid Body -->
+            <!-- Piano Keys / Drum Labels Column + Grid Body -->
             <div class="flex items-stretch">
-              <div id="pianoRollKeys" class="sticky left-0 z-20 w-14 shrink-0 border-r border-[var(--border)] bg-[var(--card)]"></div>
+              <div id="pianoRollKeys" class="sticky left-0 z-20 w-20 shrink-0 border-r border-[var(--border)] bg-[var(--card)]"></div>
               <div id="pianoRollGrid" class="relative flex-1 cursor-crosshair overflow-hidden"></div>
             </div>
           </div>
@@ -797,8 +799,8 @@
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-2.5">
           <span class="font-medium text-[var(--foreground)] flex items-center gap-1.5">
-            <span id="activeInstDot" class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-1);"></span>
-            <span id="activeInstName">Grand Piano</span>
+            <span id="activeInstDot" class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-6);"></span>
+            <span id="activeInstName">Rhythm Guitar</span>
           </span>
 
           <!-- Octave Shifter -->
@@ -1106,19 +1108,62 @@
       }
 
       /* =========================================================================
-       * 2. INSTRUMENTS & WEB AUDIO SYNTHESIZER ENGINE
+       * 2. ROCK BAND INSTRUMENTS, DRUM KIT MAP & WEB AUDIO SYNTH ENGINE
        * ========================================================================= */
       const INSTRUMENTS = [
-        { id: 'piano',   name: 'Grand Piano',  short: 'Piano',   colorVar: '--chart-1', octaveBias: 0 },
-        { id: 'epiano',  name: 'E-Piano',      short: 'E-Piano', colorVar: '--chart-2', octaveBias: 0 },
-        { id: 'bass',    name: 'Warm Bass',    short: 'Bass',    colorVar: '--chart-3', octaveBias: -12 },
-        { id: 'synth',   name: 'Analog Synth', short: 'Synth',   colorVar: '--chart-4', octaveBias: 0 },
-        { id: 'strings', name: 'String Pad',   short: 'Strings', colorVar: '--chart-5', octaveBias: 0 },
-        { id: 'marimba', name: 'Marimba',      short: 'Marimba', colorVar: '--chart-6', octaveBias: 0 },
+        { id: 'vocal',         name: 'Vocal',          short: 'Vocal',      colorVar: '--chart-1', octaveBias: 0,   isDrum: false },
+        { id: 'backing_vocal', name: 'Backing Vocal',  short: 'Backing Vox', colorVar: '--chart-2', octaveBias: 0,  isDrum: false },
+        { id: 'lead_guitar',   name: 'Lead Guitar',    short: 'Lead Gtr',   colorVar: '--chart-4', octaveBias: 0,   isDrum: false },
+        { id: 'rhythm_guitar', name: 'Rhythm Guitar',  short: 'Rhythm Gtr', colorVar: '--chart-6', octaveBias: 0,   isDrum: false },
+        { id: 'bass_guitar',   name: 'Bass Guitar',    short: 'Bass Gtr',   colorVar: '--chart-3', octaveBias: -12, isDrum: false },
+        { id: 'drums',         name: 'Drums',          short: 'Drums',      colorVar: '--chart-5', octaveBias: 0,   isDrum: true  },
       ];
+
+      // Standard GM-compatible 9-piece Rock Drum Kit (ordered top-to-bottom for the Drum Grid)
+      const DRUM_KIT = [
+        { midi: 49, name: 'Crash',     short: 'Crsh', group: 'cymbal', aliases: ['crash', 'cr', 'cymbal', 'cym'] },
+        { midi: 51, name: 'Ride',      short: 'Ride', group: 'cymbal', aliases: ['ride', 'rd'] },
+        { midi: 46, name: 'Open HH',   short: 'OHH',  group: 'cymbal', aliases: ['ohh', 'openhh', 'openhat', 'open'] },
+        { midi: 42, name: 'Closed HH', short: 'CHH',  group: 'cymbal', aliases: ['hh', 'chh', 'hihat', 'hat', 'closedhh'] },
+        { midi: 48, name: 'High Tom',  short: 'HTom', group: 'tom',    aliases: ['htom', 'hightom', 'tom1'] },
+        { midi: 45, name: 'Mid Tom',   short: 'MTom', group: 'tom',    aliases: ['mtom', 'midtom', 'tom2', 'tom'] },
+        { midi: 43, name: 'Floor Tom', short: 'FTom', group: 'tom',    aliases: ['ftom', 'floortom', 'lowtom', 'tom3'] },
+        { midi: 38, name: 'Snare',     short: 'Snr',  group: 'snare',  aliases: ['snare', 'sn', 'snr', 'sd'] },
+        { midi: 36, name: 'Kick',      short: 'Kick', group: 'kick',   aliases: ['kick', 'bd', 'kk', 'bassdrum'] },
+      ];
+      const DRUM_BY_MIDI = Object.fromEntries(DRUM_KIT.map(d => [d.midi, d]));
 
       function getInst(id) {
         return INSTRUMENTS.find(i => i.id === id) || INSTRUMENTS[0];
+      }
+
+      function isDrumInstrument(id) {
+        return Boolean(getInst(id).isDrum);
+      }
+
+      // Map any MIDI note (including higher octaves played on the piano keyboard) to a rock drum piece
+      function mapToDrumMidi(midi) {
+        if (DRUM_BY_MIDI[midi]) return midi;
+        const pc = ((midi % 12) + 12) % 12;
+        const PC_TO_DRUM = {
+          0:  36, // C  -> Kick
+          1:  49, // C# -> Crash
+          2:  38, // D  -> Snare
+          3:  51, // D# -> Ride
+          4:  38, // E  -> Snare
+          5:  43, // F  -> Floor Tom
+          6:  42, // F# -> Closed HH
+          7:  43, // G  -> Floor Tom
+          8:  42, // G# -> Closed HH
+          9:  45, // A  -> Mid Tom
+          10: 46, // A# -> Open HH
+          11: 48, // B  -> High Tom
+        };
+        return PC_TO_DRUM[pc] ?? 36;
+      }
+
+      function getDrumInfo(midi) {
+        return DRUM_BY_MIDI[mapToDrumMidi(midi)] || DRUM_KIT[DRUM_KIT.length - 1];
       }
 
       class AudioEngine {
@@ -1128,6 +1173,10 @@
           this.compressor = null;
           this.analyser = null;
           this.reverbSend = null;
+          this.noiseBuffer = null;
+          this.leadDriveCurve = null;
+          this.rhythmDriveCurve = null;
+          this.bassDriveCurve = null;
           this.masterVolume = 0.78;
           this.liveVoices = new Map(); // voiceKey -> { stop(atTime) }
         }
@@ -1141,8 +1190,8 @@
             this.compressor.threshold.value = -14;
             this.compressor.knee.value = 18;
             this.compressor.ratio.value = 4;
-            this.compressor.attack.value = 0.005;
-            this.compressor.release.value = 0.18;
+            this.compressor.attack.value = 0.004;
+            this.compressor.release.value = 0.16;
 
             this.masterGain = this.ctx.createGain();
             this.masterGain.gain.value = this.masterVolume;
@@ -1151,11 +1200,19 @@
             this.analyser.fftSize = 256;
             this.analyser.smoothingTimeConstant = 0.82;
 
-            // Gentle algorithmic stereo studio reverb
+            // Studio room reverb
             const convolver = this.ctx.createConvolver();
-            convolver.buffer = this._createReverbImpulse(1.5, 2.6);
+            convolver.buffer = this._createReverbImpulse(1.4, 2.8);
             this.reverbSend = this.ctx.createGain();
             this.reverbSend.gain.value = 0.16;
+
+            // Pre-built white noise buffer for drums & pick/breath transients
+            this.noiseBuffer = this._createNoiseBuffer(1.5);
+
+            // Pre-built tube overdrive curves for rock guitars & bass
+            this.leadDriveCurve   = this._createDriveCurve(26);
+            this.rhythmDriveCurve = this._createDriveCurve(13);
+            this.bassDriveCurve   = this._createDriveCurve(5);
 
             this.compressor.connect(this.masterGain);
             this.reverbSend.connect(convolver);
@@ -1183,6 +1240,29 @@
           return buf;
         }
 
+        _createNoiseBuffer(durationSec) {
+          const rate = this.ctx.sampleRate;
+          const length = Math.floor(rate * durationSec);
+          const buf = this.ctx.createBuffer(1, length, rate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+          return buf;
+        }
+
+        _createDriveCurve(amount) {
+          const n = 2048;
+          const curve = new Float32Array(n);
+          const k = Math.max(1, amount);
+          for (let i = 0; i < n; i++) {
+            const x = (i * 2) / n - 1;
+            // Warm asymmetric tube-style soft saturation
+            curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+          }
+          return curve;
+        }
+
         setMasterVolume(v) {
           this.masterVolume = v;
           if (this.masterGain && this.ctx) {
@@ -1207,170 +1287,394 @@
           osc.stop(t + 0.055);
         }
 
+        _spawnDrumVoice(midi, t0, gainScale = 0.85) {
+          const ctx = this.ctx;
+          const drumMidi = mapToDrumMidi(midi);
+          const out = ctx.createGain();
+          out.gain.value = 1;
+          out.connect(this.compressor);
+          const nodes = [];
+          let decaySec = 0.35;
+
+          const makeNoise = (dur) => {
+            const src = ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+            src.start(t0);
+            src.stop(t0 + dur + 0.04);
+            nodes.push(src);
+            return src;
+          };
+
+          if (drumMidi === 36) {
+            // Punchy Rock Kick Drum
+            decaySec = 0.34;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(155, t0);
+            osc.frequency.exponentialRampToValueAtTime(52, t0 + 0.075);
+            osc.frequency.exponentialRampToValueAtTime(38, t0 + 0.28);
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(0.85 * gainScale, t0 + 0.004);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+            osc.connect(g); g.connect(out);
+            osc.start(t0); osc.stop(t0 + 0.35);
+            nodes.push(osc);
+
+            // Beater attack click
+            const click = makeNoise(0.03);
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 1.4;
+            const cg = ctx.createGain();
+            cg.gain.setValueAtTime(0.32 * gainScale, t0);
+            cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.022);
+            click.connect(bp); bp.connect(cg); cg.connect(out);
+
+          } else if (drumMidi === 38) {
+            // Crisp Rock Snare Drum
+            decaySec = 0.28;
+            out.connect(this.reverbSend);
+            const body = ctx.createOscillator();
+            const bg = ctx.createGain();
+            body.type = 'triangle';
+            body.frequency.setValueAtTime(215, t0);
+            body.frequency.exponentialRampToValueAtTime(125, t0 + 0.09);
+            bg.gain.setValueAtTime(0.0001, t0);
+            bg.gain.linearRampToValueAtTime(0.45 * gainScale, t0 + 0.003);
+            bg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+            body.connect(bg); bg.connect(out);
+            body.start(t0); body.stop(t0 + 0.16);
+            nodes.push(body);
+
+            const wires = makeNoise(0.24);
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 1200;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'peaking'; bp.frequency.value = 2600; bp.gain.value = 4;
+            const ng = ctx.createGain();
+            ng.gain.setValueAtTime(0.0001, t0);
+            ng.gain.linearRampToValueAtTime(0.55 * gainScale, t0 + 0.002);
+            ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+            wires.connect(hp); hp.connect(bp); bp.connect(ng); ng.connect(out);
+
+          } else if (drumMidi === 43 || drumMidi === 45 || drumMidi === 48) {
+            // Rock Toms: Floor (43), Mid (45), High (48)
+            const cfg = drumMidi === 43
+              ? { f0: 122, f1: 62, dur: 0.36 }
+              : drumMidi === 45
+                ? { f0: 165, f1: 88, dur: 0.32 }
+                : { f0: 220, f1: 120, dur: 0.28 };
+            decaySec = cfg.dur;
+            out.connect(this.reverbSend);
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(cfg.f0, t0);
+            osc.frequency.exponentialRampToValueAtTime(cfg.f1, t0 + cfg.dur * 0.55);
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(0.62 * gainScale, t0 + 0.004);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + cfg.dur);
+            osc.connect(g); g.connect(out);
+            osc.start(t0); osc.stop(t0 + cfg.dur + 0.04);
+            nodes.push(osc);
+
+          } else if (drumMidi === 42 || drumMidi === 46) {
+            // Closed (42) & Open (46) Hi-Hat
+            const isOpen = drumMidi === 46;
+            decaySec = isOpen ? 0.34 : 0.075;
+            if (isOpen) out.connect(this.reverbSend);
+            const src = makeNoise(decaySec);
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 7000;
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime((isOpen ? 0.32 : 0.28) * gainScale, t0 + 0.002);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
+            src.connect(hp); hp.connect(g); g.connect(out);
+
+          } else if (drumMidi === 51) {
+            // Ride Cymbal (metallic ping + subtle shimmer)
+            decaySec = 0.58;
+            out.connect(this.reverbSend);
+            const freqs = [587, 845, 1210];
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass'; bp.frequency.value = 4800; bp.Q.value = 1.6;
+            const pg = ctx.createGain();
+            pg.gain.setValueAtTime(0.0001, t0);
+            pg.gain.linearRampToValueAtTime(0.24 * gainScale, t0 + 0.003);
+            pg.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
+            bp.connect(pg); pg.connect(out);
+            freqs.forEach(f => {
+              const o = ctx.createOscillator();
+              o.type = 'square'; o.frequency.value = f;
+              o.connect(bp); o.start(t0); o.stop(t0 + decaySec + 0.03);
+              nodes.push(o);
+            });
+            const wash = makeNoise(0.45);
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 6200;
+            const wg = ctx.createGain();
+            wg.gain.setValueAtTime(0.14 * gainScale, t0);
+            wg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
+            wash.connect(hp); hp.connect(wg); wg.connect(out);
+
+          } else {
+            // Crash Cymbal (49)
+            decaySec = 1.1;
+            out.connect(this.reverbSend);
+            const src = makeNoise(1.15);
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 3800;
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(0.42 * gainScale, t0 + 0.008);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
+            src.connect(hp); hp.connect(g); g.connect(out);
+          }
+
+          return {
+            stop: () => {},
+            applyPitchBend: () => {},
+          };
+        }
+
         _spawnVoice(instrumentId, midi, startTime, durationSec, gainScale = 0.85) {
           const ctx = this.ensureContext();
           const t0 = Math.max(startTime ?? ctx.currentTime, ctx.currentTime);
-          const freq = midiToFreq(midi);
 
+          if (instrumentId === 'drums') {
+            return this._spawnDrumVoice(midi, t0, gainScale);
+          }
+
+          const freq = midiToFreq(midi);
           const out = ctx.createGain();
           out.gain.value = 0.0001;
           out.connect(this.compressor);
 
           const nodes = [];
           let releaseTime = 0.22;
-          let autoDecay = false;
 
-          if (instrumentId === 'piano') {
-            releaseTime = 0.28;
-            const filter = ctx.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(Math.min(freq * 7, 7200), t0);
-            filter.frequency.exponentialRampToValueAtTime(Math.max(freq * 2.1, 420), t0 + 0.9);
-            filter.connect(out);
+          if (instrumentId === 'vocal') {
+            // Lead Vocal: expressive formant-filtered voice with gentle delayed vibrato
+            releaseTime = 0.24;
             out.connect(this.reverbSend);
+
+            const srcBus = ctx.createGain();
+            srcBus.gain.value = 1;
 
             const o1 = ctx.createOscillator();
             const o2 = ctx.createOscillator();
-            const o3 = ctx.createOscillator();
-            const g1 = ctx.createGain(), g2 = ctx.createGain(), g3 = ctx.createGain();
-            o1.type = 'triangle'; o1.frequency.setValueAtTime(freq, t0);
-            o2.type = 'sine';     o2.frequency.setValueAtTime(freq * 2, t0);
-            o3.type = 'sawtooth'; o3.frequency.setValueAtTime(freq, t0); o3.detune.value = 3;
+            const g1 = ctx.createGain(), g2 = ctx.createGain();
+            o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, t0);
+            o2.type = 'triangle'; o2.frequency.setValueAtTime(freq, t0);
             g1.gain.value = 0.56;
-            g2.gain.value = 0.22;
-            g3.gain.value = 0.14;
+            g2.gain.value = 0.44;
+            o1.connect(g1); g1.connect(srcBus);
+            o2.connect(g2); g2.connect(srcBus);
 
-            o1.connect(g1); g1.connect(filter);
-            o2.connect(g2); g2.connect(filter);
-            o3.connect(g3); g3.connect(filter);
+            // Subtle singing vibrato (5.3 Hz, fades in naturally)
+            const vib = ctx.createOscillator();
+            const vibGain = ctx.createGain();
+            vib.type = 'sine';
+            vib.frequency.setValueAtTime(5.3, t0);
+            vibGain.gain.setValueAtTime(0.0001, t0);
+            vibGain.gain.linearRampToValueAtTime(9, t0 + 0.28); // ±9 cents
+            vib.connect(vibGain);
+            vibGain.connect(o1.detune);
+            vibGain.connect(o2.detune);
 
-            out.gain.setValueAtTime(0.0001, t0);
-            out.gain.linearRampToValueAtTime(0.34 * gainScale, t0 + 0.007);
-            out.gain.exponentialRampToValueAtTime(0.16 * gainScale, t0 + 0.35);
-            out.gain.exponentialRampToValueAtTime(0.04 * gainScale, t0 + 2.4);
+            // Parallel vocal "Ah" formants + warm chest body
+            const f1 = ctx.createBiquadFilter();
+            f1.type = 'bandpass'; f1.frequency.value = 720; f1.Q.value = 4.2;
+            const f2 = ctx.createBiquadFilter();
+            f2.type = 'bandpass'; f2.frequency.value = 1180; f2.Q.value = 5.0;
+            const body = ctx.createBiquadFilter();
+            body.type = 'lowpass'; body.frequency.value = 1500;
+            const gf1 = ctx.createGain(), gf2 = ctx.createGain(), gBody = ctx.createGain();
+            gf1.gain.value = 0.9; gf2.gain.value = 0.65; gBody.gain.value = 0.28;
 
-            [o1, o2, o3].forEach(o => { o.start(t0); nodes.push(o); });
-
-          } else if (instrumentId === 'epiano') {
-            releaseTime = 0.36;
-            out.connect(this.reverbSend);
-            const o1 = ctx.createOscillator();
-            const o2 = ctx.createOscillator();
-            const g1 = ctx.createGain(), g2 = ctx.createGain();
-            o1.type = 'sine'; o1.frequency.setValueAtTime(freq, t0);
-            o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 3, t0);
-            g1.gain.value = 0.65;
-            g2.gain.setValueAtTime(0.18, t0);
-            g2.gain.exponentialRampToValueAtTime(0.015, t0 + 0.28);
-
-            o1.connect(g1); g1.connect(out);
-            o2.connect(g2); g2.connect(out);
-
-            out.gain.setValueAtTime(0.0001, t0);
-            out.gain.linearRampToValueAtTime(0.32 * gainScale, t0 + 0.012);
-            out.gain.exponentialRampToValueAtTime(0.14 * gainScale, t0 + 0.6);
-            out.gain.exponentialRampToValueAtTime(0.03 * gainScale, t0 + 2.6);
-
-            [o1, o2].forEach(o => { o.start(t0); nodes.push(o); });
-
-          } else if (instrumentId === 'bass') {
-            releaseTime = 0.16;
-            const bassFreq = midi >= 54 ? freq * 0.5 : freq;
-            const filter = ctx.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.Q.value = 2.2;
-            filter.frequency.setValueAtTime(Math.min(bassFreq * 6, 1200), t0);
-            filter.frequency.exponentialRampToValueAtTime(Math.max(bassFreq * 1.8, 160), t0 + 0.22);
-            filter.connect(out);
-
-            const o1 = ctx.createOscillator();
-            const o2 = ctx.createOscillator();
-            const g1 = ctx.createGain(), g2 = ctx.createGain();
-            o1.type = 'triangle'; o1.frequency.setValueAtTime(bassFreq, t0);
-            o2.type = 'sine';     o2.frequency.setValueAtTime(bassFreq * 0.5, t0);
-            g1.gain.value = 0.68;
-            g2.gain.value = 0.35;
-
-            o1.connect(g1); g1.connect(filter);
-            o2.connect(g2); g2.connect(filter);
+            srcBus.connect(f1); f1.connect(gf1); gf1.connect(out);
+            srcBus.connect(f2); f2.connect(gf2); gf2.connect(out);
+            srcBus.connect(body); body.connect(gBody); gBody.connect(out);
 
             out.gain.setValueAtTime(0.0001, t0);
-            out.gain.linearRampToValueAtTime(0.42 * gainScale, t0 + 0.008);
-            out.gain.exponentialRampToValueAtTime(0.22 * gainScale, t0 + 0.3);
+            out.gain.linearRampToValueAtTime(0.34 * gainScale, t0 + 0.036);
+            out.gain.exponentialRampToValueAtTime(0.26 * gainScale, t0 + 0.35);
 
-            [o1, o2].forEach(o => { o.start(t0); nodes.push(o); });
+            [o1, o2, vib].forEach(o => { o.start(t0); nodes.push(o); });
 
-          } else if (instrumentId === 'synth') {
-            releaseTime = 0.2;
-            const filter = ctx.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.Q.value = 3.5;
-            filter.frequency.setValueAtTime(Math.min(freq * 1.5, 900), t0);
-            filter.frequency.exponentialRampToValueAtTime(Math.min(freq * 6.5, 4800), t0 + 0.06);
-            filter.frequency.exponentialRampToValueAtTime(Math.min(freq * 2.4, 1800), t0 + 0.45);
-            filter.connect(out);
-            out.connect(this.reverbSend);
+          } else if (instrumentId === 'backing_vocal') {
+            // Backing Vocal: lush harmonized "Ooh/Aah" choir ensemble
+            releaseTime = 0.38;
+            const revBoost = ctx.createGain();
+            revBoost.gain.value = 1.6;
+            out.connect(revBoost);
+            revBoost.connect(this.reverbSend);
 
-            const o1 = ctx.createOscillator();
-            const o2 = ctx.createOscillator();
-            o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, t0); o1.detune.value = -7;
-            o2.type = 'sawtooth'; o2.frequency.setValueAtTime(freq, t0); o2.detune.value = 7;
+            const f1 = ctx.createBiquadFilter();
+            f1.type = 'bandpass'; f1.frequency.value = 440; f1.Q.value = 3.8;
+            const f2 = ctx.createBiquadFilter();
+            f2.type = 'bandpass'; f2.frequency.value = 890; f2.Q.value = 4.5;
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass'; lp.frequency.value = 1200;
+            const gf1 = ctx.createGain(), gf2 = ctx.createGain(), gLp = ctx.createGain();
+            gf1.gain.value = 0.85; gf2.gain.value = 0.55; gLp.gain.value = 0.32;
 
-            o1.connect(filter);
-            o2.connect(filter);
+            const bus = ctx.createGain();
+            bus.connect(f1); f1.connect(gf1); gf1.connect(out);
+            bus.connect(f2); f2.connect(gf2); gf2.connect(out);
+            bus.connect(lp); lp.connect(gLp); gLp.connect(out);
 
-            out.gain.setValueAtTime(0.0001, t0);
-            out.gain.linearRampToValueAtTime(0.22 * gainScale, t0 + 0.014);
-            out.gain.exponentialRampToValueAtTime(0.16 * gainScale, t0 + 0.25);
-
-            [o1, o2].forEach(o => { o.start(t0); nodes.push(o); });
-
-          } else if (instrumentId === 'strings') {
-            releaseTime = 0.55;
-            const filter = ctx.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(2200, t0);
-            filter.connect(out);
-            out.connect(this.reverbSend);
-
-            const detunes = [-10, 0, 10];
-            detunes.forEach(d => {
+            [-11, 0, 11].forEach(det => {
               const o = ctx.createOscillator();
-              o.type = d === 0 ? 'triangle' : 'sawtooth';
+              o.type = det === 0 ? 'triangle' : 'sawtooth';
               o.frequency.setValueAtTime(freq, t0);
-              o.detune.value = d;
+              o.detune.value = det;
               const g = ctx.createGain();
-              g.gain.value = d === 0 ? 0.35 : 0.16;
-              o.connect(g); g.connect(filter);
+              g.gain.value = det === 0 ? 0.44 : 0.22;
+              o.connect(g); g.connect(bus);
               o.start(t0);
               nodes.push(o);
             });
 
             out.gain.setValueAtTime(0.0001, t0);
-            out.gain.linearRampToValueAtTime(0.22 * gainScale, t0 + 0.18);
+            out.gain.linearRampToValueAtTime(0.28 * gainScale, t0 + 0.075);
+            out.gain.exponentialRampToValueAtTime(0.22 * gainScale, t0 + 0.45);
 
-          } else if (instrumentId === 'marimba') {
-            releaseTime = 0.15;
-            autoDecay = true;
+          } else if (instrumentId === 'lead_guitar') {
+            // Lead Guitar: singing tube-overdriven electric guitar with mid presence
+            releaseTime = 0.22;
             out.connect(this.reverbSend);
+
+            const pre = ctx.createGain();
+            pre.gain.value = 1.1;
+
+            const shaper = ctx.createWaveShaper();
+            shaper.curve = this.leadDriveCurve;
+            shaper.oversample = '2x';
+
+            const midPresence = ctx.createBiquadFilter();
+            midPresence.type = 'peaking';
+            midPresence.frequency.value = 1150;
+            midPresence.Q.value = 1.4;
+            midPresence.gain.value = 4.5;
+
+            const cab = ctx.createBiquadFilter();
+            cab.type = 'lowpass';
+            cab.frequency.setValueAtTime(4200, t0);
+            cab.frequency.exponentialRampToValueAtTime(2900, t0 + 0.55);
+
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.value = 140;
+
+            pre.connect(shaper);
+            shaper.connect(hp);
+            hp.connect(midPresence);
+            midPresence.connect(cab);
+            cab.connect(out);
 
             const o1 = ctx.createOscillator();
             const o2 = ctx.createOscillator();
             const g1 = ctx.createGain(), g2 = ctx.createGain();
-            o1.type = 'sine';     o1.frequency.setValueAtTime(freq, t0);
-            o2.type = 'triangle'; o2.frequency.setValueAtTime(freq * 4, t0);
-            g1.gain.value = 0.85;
-            g2.gain.setValueAtTime(0.22, t0);
-            g2.gain.exponentialRampToValueAtTime(0.001, t0 + 0.065);
-
-            o1.connect(g1); g1.connect(out);
-            o2.connect(g2); g2.connect(out);
+            o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, t0);
+            o2.type = 'square';   o2.frequency.setValueAtTime(freq, t0); o2.detune.value = 4;
+            g1.gain.value = 0.62;
+            g2.gain.value = 0.22;
+            o1.connect(g1); g1.connect(pre);
+            o2.connect(g2); g2.connect(pre);
 
             out.gain.setValueAtTime(0.0001, t0);
-            out.gain.linearRampToValueAtTime(0.36 * gainScale, t0 + 0.004);
-            out.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
+            out.gain.linearRampToValueAtTime(0.24 * gainScale, t0 + 0.006);
+            out.gain.exponentialRampToValueAtTime(0.18 * gainScale, t0 + 0.28);
+            out.gain.exponentialRampToValueAtTime(0.11 * gainScale, t0 + 1.8);
 
             [o1, o2].forEach(o => { o.start(t0); nodes.push(o); });
+
+          } else if (instrumentId === 'rhythm_guitar') {
+            // Rhythm Guitar: tight crunchy electric guitar built for power chords & strums
+            releaseTime = 0.17;
+            out.connect(this.reverbSend);
+
+            const pre = ctx.createGain();
+            pre.gain.value = 0.85;
+
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.value = 120; // leave clean low-end space for Bass Guitar
+
+            const shaper = ctx.createWaveShaper();
+            shaper.curve = this.rhythmDriveCurve;
+            shaper.oversample = '2x';
+
+            const cab = ctx.createBiquadFilter();
+            cab.type = 'lowpass';
+            cab.frequency.setValueAtTime(4100, t0);
+            cab.frequency.exponentialRampToValueAtTime(2200, t0 + 0.14);
+
+            pre.connect(hp);
+            hp.connect(shaper);
+            shaper.connect(cab);
+            cab.connect(out);
+
+            const o1 = ctx.createOscillator();
+            const o2 = ctx.createOscillator();
+            const g1 = ctx.createGain(), g2 = ctx.createGain();
+            o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, t0); o1.detune.value = -4;
+            o2.type = 'triangle'; o2.frequency.setValueAtTime(freq, t0); o2.detune.value = 4;
+            g1.gain.value = 0.58;
+            g2.gain.value = 0.42;
+            o1.connect(g1); g1.connect(pre);
+            o2.connect(g2); g2.connect(pre);
+
+            out.gain.setValueAtTime(0.0001, t0);
+            out.gain.linearRampToValueAtTime(0.23 * gainScale, t0 + 0.005);
+            out.gain.exponentialRampToValueAtTime(0.14 * gainScale, t0 + 0.22);
+            out.gain.exponentialRampToValueAtTime(0.06 * gainScale, t0 + 1.4);
+
+            [o1, o2].forEach(o => { o.start(t0); nodes.push(o); });
+
+          } else if (instrumentId === 'bass_guitar') {
+            // Bass Guitar: punchy picked/fingered rock electric bass
+            releaseTime = 0.15;
+            const bassFreq = midi >= 55 ? freq * 0.5 : freq;
+
+            const pre = ctx.createGain();
+            pre.gain.value = 0.9;
+
+            const shaper = ctx.createWaveShaper();
+            shaper.curve = this.bassDriveCurve;
+
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.Q.value = 1.9;
+            filter.frequency.setValueAtTime(Math.min(bassFreq * 8, 1500), t0);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(bassFreq * 2.1, 220), t0 + 0.18);
+
+            pre.connect(shaper);
+            shaper.connect(filter);
+            filter.connect(out);
+
+            const o1 = ctx.createOscillator();
+            const o2 = ctx.createOscillator();
+            const o3 = ctx.createOscillator();
+            const g1 = ctx.createGain(), g2 = ctx.createGain(), g3 = ctx.createGain();
+            o1.type = 'triangle'; o1.frequency.setValueAtTime(bassFreq, t0);
+            o2.type = 'sine';     o2.frequency.setValueAtTime(bassFreq * 0.5, t0);
+            o3.type = 'sawtooth'; o3.frequency.setValueAtTime(bassFreq, t0);
+            g1.gain.value = 0.58;
+            g2.gain.value = 0.28;
+            g3.gain.value = 0.24;
+
+            o1.connect(g1); g1.connect(pre);
+            o2.connect(g2); g2.connect(pre);
+            o3.connect(g3); g3.connect(pre);
+
+            out.gain.setValueAtTime(0.0001, t0);
+            out.gain.linearRampToValueAtTime(0.42 * gainScale, t0 + 0.006);
+            out.gain.exponentialRampToValueAtTime(0.24 * gainScale, t0 + 0.26);
+
+            [o1, o2, o3].forEach(o => { o.start(t0); nodes.push(o); });
           }
 
           // Store base detune of each oscillator so hardware Pitch Wheel bends smoothly
@@ -1402,12 +1706,8 @@
           };
 
           if (durationSec != null) {
-            const endAt = autoDecay ? t0 + 0.45 : t0 + Math.max(durationSec, 0.08);
+            const endAt = t0 + Math.max(durationSec, 0.08);
             stop(endAt);
-          } else if (autoDecay) {
-            nodes.forEach(n => {
-              try { n.stop(t0 + 0.48); } catch (_) {}
-            });
           }
 
           return { stop, applyPitchBend };
@@ -1465,7 +1765,7 @@
         sustainHold: false,
 
         // Active Instrument & Multi-Track Data
-        activeInstrument: 'piano',
+        activeInstrument: 'rhythm_guitar',
         tracks: Object.fromEntries(INSTRUMENTS.map(inst => [inst.id, {
           instrumentId: inst.id,
           muted: false,
@@ -1802,7 +2102,7 @@
           const rawBeat = getCurrentLoopBeat();
           const snapped = snapBeat(rawBeat);
           state.recordingOpenNotes.set(sourceKey, {
-            midi,
+            midi: isDrumInstrument(instrumentId) ? mapToDrumMidi(midi) : midi,
             startBeat: snapped,
             rawStartSec: audio.ctx.currentTime,
             velocity: vel,
@@ -2094,24 +2394,48 @@
        * 7. LIVE THEORY INSPECTOR & SVG GRAND STAFF
        * ========================================================================= */
       function getAllActiveMidis() {
-        const set = new Set(state.heldLiveNotes.values());
-        for (const midi of state.playbackActiveNotes.keys()) {
-          set.add(midi);
+        const pitched = new Set();
+        if (!isDrumInstrument(state.activeInstrument)) {
+          for (const midi of state.heldLiveNotes.values()) pitched.add(midi);
         }
-        return [...set].sort((a, b) => a - b);
+        for (const [midi, instSet] of state.playbackActiveNotes.entries()) {
+          if ([...instSet].some(id => !isDrumInstrument(id))) {
+            pitched.add(midi);
+          }
+        }
+        return [...pitched].sort((a, b) => a - b);
+      }
+
+      function getActiveDrumMidis() {
+        const drums = new Set();
+        if (isDrumInstrument(state.activeInstrument)) {
+          for (const midi of state.heldLiveNotes.values()) drums.add(mapToDrumMidi(midi));
+        }
+        for (const [midi, instSet] of state.playbackActiveNotes.entries()) {
+          if (instSet.has('drums')) drums.add(mapToDrumMidi(midi));
+        }
+        return [...drums].sort((a, b) => a - b);
       }
 
       function updateTheoryInspector() {
         const midis = getAllActiveMidis();
+        const drumMidis = getActiveDrumMidis();
         const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
         const titleEl = document.getElementById('harmonyTitle');
         const subEl = document.getElementById('harmonySubtitle');
         const chipsEl = document.getElementById('activeNotesRow');
 
-        if (midis.length === 0) {
+        if (midis.length === 0 && drumMidis.length === 0) {
           titleEl.textContent = 'Play any key or chord';
           subEl.textContent = 'Notes, intervals, chords & inversions appear here';
           chipsEl.innerHTML = '<span class="text-xs text-[var(--muted-foreground)]">Waiting for input…</span>';
+        } else if (midis.length === 0 && drumMidis.length > 0) {
+          const names = drumMidis.map(m => getDrumInfo(m).name);
+          titleEl.textContent = `Drums · ${names.join(' + ')}`;
+          subEl.textContent = 'Rock Drum Kit · Click rows in the Drum Grid or press keys to build grooves';
+          chipsEl.innerHTML = names.map(name =>
+            `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-[var(--chart-5)]/15 text-[var(--foreground)] border border-[var(--chart-5)]/35">${name}</span>`
+          ).join('');
         } else {
           const info = detectHarmony(midis, preferFlat);
           titleEl.textContent = info.title;
@@ -2499,12 +2823,14 @@
             const empty = document.createElement('div');
             empty.className = 'absolute inset-0 flex items-center justify-center text-xs text-[var(--muted-foreground)] pointer-events-none px-2 text-center';
             empty.textContent = isActive
-              ? `Press Record (R) and play keys or chord pads to layer ${inst.name}`
+              ? (inst.isDrum
+                  ? 'Click the Drum Grid below or press Record (R) to lay down a rock beat'
+                  : `Click the Piano Roll below or press Record (R) to layer ${inst.name}`)
               : 'Empty track';
             lane.appendChild(empty);
           } else {
-            const minMidi = Math.min(...track.notes.map(n => n.midi), 48);
-            const maxMidi = Math.max(...track.notes.map(n => n.midi), 72);
+            const minMidi = inst.isDrum ? 36 : Math.min(...track.notes.map(n => n.midi), 48);
+            const maxMidi = inst.isDrum ? 51 : Math.max(...track.notes.map(n => n.midi), 72);
             const span = Math.max(maxMidi - minMidi, 12);
 
             track.notes.forEach(note => {
@@ -2521,7 +2847,8 @@
               bar.style.width = `${widthPct}%`;
               bar.style.top = `${topPct}%`;
               bar.style.background = `var(${inst.colorVar})`;
-              bar.title = `${midiToName(note.midi, preferFlat)} · Beat ${(note.startBeat + 1).toFixed(2)} (click to remove)`;
+              const noteLabel = inst.isDrum ? getDrumInfo(note.midi).name : midiToName(note.midi, preferFlat);
+              bar.title = `${noteLabel} · Beat ${(note.startBeat + 1).toFixed(2)} (click to remove)`;
               bar.addEventListener('click', (e) => {
                 e.stopPropagation();
                 track.notes = track.notes.filter(n => n.id !== note.id);
@@ -2575,11 +2902,13 @@
       }
 
       /* =========================================================================
-       * 9B. INTERACTIVE MINI PIANO-ROLL EDITOR (NOTES & WHOLE CHORDS)
+       * 9B. INTERACTIVE MINI PIANO-ROLL / DRUM GRID EDITOR (NOTES & WHOLE CHORDS)
        * ========================================================================= */
       const PR_ROW_HEIGHT = 20;
 
       const CHORD_QUALITY_INTERVALS = {
+        power5: [0, 7],
+        power8: [0, 7, 12],
         major:  [0, 4, 7],
         minor:  [0, 3, 7],
         dim:    [0, 3, 6],
@@ -2619,6 +2948,9 @@
       }
 
       function getEditorVisibleMidis() {
+        if (isDrumInstrument(state.activeInstrument)) {
+          return DRUM_KIT.map(d => d.midi);
+        }
         const scaleIntervals = SCALES[state.scaleType].intervals;
         const scaleSet = new Set(scaleIntervals.map(iv => (state.scaleRoot + iv) % 12));
         const list = [];
@@ -2689,14 +3021,26 @@
 
       function parseManualInput(raw) {
         const cleaned = (raw || '').trim();
-        if (!cleaned) return { error: 'Type a chord (e.g. Cmaj7, Dm7, Am/E) or notes (e.g. C4 E4 G4)' };
+        if (isDrumInstrument(state.activeInstrument)) {
+          if (!cleaned) return { error: 'Type drum hits (e.g. kick, snare, hh, crash, kick hh)' };
+          const tokens = cleaned.toLowerCase().split(/[\s,+]+/).filter(Boolean);
+          const midis = [];
+          for (const tok of tokens) {
+            const hit = DRUM_KIT.find(d => d.aliases.includes(tok) || d.name.toLowerCase().replace(/\s+/g, '') === tok);
+            if (!hit) return { error: `Unknown drum "${tok}" (try kick, snare, hh, ohh, crash, ride, tom)` };
+            midis.push(hit.midi);
+          }
+          return { midis: [...new Set(midis)] };
+        }
+
+        if (!cleaned) return { error: 'Type a chord (e.g. A5, G, Dm7, Am/E) or notes (e.g. C4 E4 G4)' };
 
         const defaultOctave = state.octaveStart + 1;
         const tokens = cleaned.split(/[\s,]+/).filter(Boolean);
 
-        // Multiple tokens OR single note with explicit playable octave digit (0-5) -> treat as explicit note(s)
-        // Digits 6, 7, 9 (e.g. C6, G7, D9) fall through to chord parsing below.
-        if (tokens.length > 1 || (tokens.length === 1 && /^[A-Ga-g][#♯b♭]?[0-5]$/.test(tokens[0]))) {
+        // Multiple tokens OR single note with explicit octave digit (0-4) -> treat as explicit note(s).
+        // Digits 5, 6, 7, 9 (e.g. A5 power chord, C6, G7, D9) fall through to chord parsing below.
+        if (tokens.length > 1 || (tokens.length === 1 && /^[A-Ga-g][#♯b♭]?[0-4]$/.test(tokens[0]))) {
           const midis = [];
           for (const tok of tokens) {
             const m = parseNoteToken(tok, defaultOctave);
@@ -2918,6 +3262,7 @@
         if (!state.editor.open) return;
 
         const inst = getInst(state.activeInstrument);
+        const isDrum = Boolean(inst.isDrum);
         const track = state.tracks[state.activeInstrument];
         const totalBeats = getLoopBeats();
         const gridStep = getEditorGridStep();
@@ -2934,9 +3279,23 @@
 
         // Header track label & brush UI state
         document.getElementById('prInstDot').style.background = `var(${inst.colorVar})`;
-        document.getElementById('prTrackName').textContent = inst.name;
+        document.getElementById('prTrackName').textContent = isDrum ? `${inst.name} (Kit Grid)` : inst.name;
+        document.getElementById('prKeyColHeader').textContent = isDrum ? 'Drum' : 'Pitch';
 
-        const isChord = state.editor.brushMode === 'chord';
+        const brushGroup = document.getElementById('prBrushGroup');
+        const scaleFoldLabel = document.getElementById('prScaleFoldLabel');
+        const stampBtn = document.getElementById('btnPrStepStamp');
+        const quickInput = document.getElementById('prQuickInput');
+        if (brushGroup) brushGroup.classList.toggle('hidden', isDrum);
+        if (scaleFoldLabel) scaleFoldLabel.classList.toggle('hidden', isDrum);
+        if (stampBtn) stampBtn.classList.toggle('hidden', isDrum);
+        if (quickInput) {
+          quickInput.placeholder = isDrum
+            ? 'Type drum hits (e.g. kick, snare, hh, crash, kick hh)'
+            : 'Type chord or notes (e.g. A5, G, Dm7, C4 E4 G4)';
+        }
+
+        const isChord = !isDrum && state.editor.brushMode === 'chord';
         const btnNote = document.getElementById('prModeNote');
         const btnChord = document.getElementById('prModeChord');
         btnNote.className = !isChord
@@ -2950,11 +3309,11 @@
         chordOpts.classList.toggle('hidden', !isChord);
         chordOpts.classList.toggle('flex', isChord);
 
-        const stampBtn = document.getElementById('btnPrStepStamp');
         stampBtn.textContent = state.editor.stepStampPads ? 'Stamp Pads: On' : 'Stamp Pads: Off';
         stampBtn.className = state.editor.stepStampPads
           ? 'px-2 py-0.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer transition'
           : 'px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
+        if (isDrum) stampBtn.classList.add('hidden');
 
         // 1. Render Sticky Piano Roll Ruler
         const ruler = document.getElementById('pianoRollRuler');
@@ -2982,27 +3341,38 @@
         rPlay.className = 'absolute top-0 bottom-0 w-0.5 bg-[var(--primary)] pointer-events-none z-20';
         ruler.appendChild(rPlay);
 
-        // 2. Render Left Vertical Piano Keys
+        // 2. Render Left Vertical Piano Keys or Rock Drum Kit Labels
         const keysCol = document.getElementById('pianoRollKeys');
         keysCol.innerHTML = '';
-        visibleMidis.forEach(midi => {
-          const pc = midi % 12;
-          const isWhite = WHITE_PCS.has(pc);
-          const inScale = state.highlightScale && scaleSet.has(pc);
-          const isRoot = inScale && pc === state.scaleRoot;
-
+        visibleMidis.forEach((midi, rowIdx) => {
           const row = document.createElement('div');
-          row.className = `pr-key-row ${isWhite ? 'is-white' : 'is-black'} ${pc === 0 ? 'is-c' : ''}`;
-          row.title = `Click to audition ${midiToName(midi, preferFlat)}`;
+          if (isDrum) {
+            const drum = getDrumInfo(midi);
+            const isAlt = rowIdx % 2 === 1;
+            row.className = `pr-key-row ${isAlt ? 'is-black' : 'is-white'} ${drum.midi === 38 || drum.midi === 42 ? 'is-c' : ''}`;
+            row.title = `Click to audition ${drum.name}`;
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'truncate font-medium';
+            nameSpan.textContent = drum.name;
+            row.appendChild(nameSpan);
+          } else {
+            const pc = midi % 12;
+            const isWhite = WHITE_PCS.has(pc);
+            const inScale = state.highlightScale && scaleSet.has(pc);
+            const isRoot = inScale && pc === state.scaleRoot;
 
-          const nameSpan = document.createElement('span');
-          nameSpan.textContent = midiToName(midi, preferFlat);
-          row.appendChild(nameSpan);
+            row.className = `pr-key-row ${isWhite ? 'is-white' : 'is-black'} ${pc === 0 ? 'is-c' : ''}`;
+            row.title = `Click to audition ${midiToName(midi, preferFlat)}`;
 
-          if (inScale) {
-            const dot = document.createElement('span');
-            dot.className = `pr-scale-dot ${isRoot ? 'is-root' : ''}`;
-            row.appendChild(dot);
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = midiToName(midi, preferFlat);
+            row.appendChild(nameSpan);
+
+            if (inScale) {
+              const dot = document.createElement('span');
+              dot.className = `pr-scale-dot ${isRoot ? 'is-root' : ''}`;
+              row.appendChild(dot);
+            }
           }
 
           row.addEventListener('pointerdown', (e) => {
@@ -3017,13 +3387,18 @@
         grid.innerHTML = '';
         grid.style.height = `${visibleMidis.length * PR_ROW_HEIGHT}px`;
 
-        // Horizontal pitch rows
-        visibleMidis.forEach(midi => {
-          const pc = midi % 12;
-          const isWhite = WHITE_PCS.has(pc);
-          const isRoot = state.highlightScale && pc === state.scaleRoot;
+        // Horizontal pitch / drum rows
+        visibleMidis.forEach((midi, rowIdx) => {
           const r = document.createElement('div');
-          r.className = `pr-grid-row ${!isWhite ? 'is-black' : ''} ${isRoot ? 'is-scale-root' : ''} ${pc === 0 ? 'is-c' : ''}`;
+          if (isDrum) {
+            const drum = getDrumInfo(midi);
+            r.className = `pr-grid-row ${rowIdx % 2 === 1 ? 'is-black' : ''} ${drum.midi === 38 || drum.midi === 42 ? 'is-c' : ''}`;
+          } else {
+            const pc = midi % 12;
+            const isWhite = WHITE_PCS.has(pc);
+            const isRoot = state.highlightScale && pc === state.scaleRoot;
+            r.className = `pr-grid-row ${!isWhite ? 'is-black' : ''} ${isRoot ? 'is-scale-root' : ''} ${pc === 0 ? 'is-c' : ''}`;
+          }
           grid.appendChild(r);
         });
 
@@ -3042,7 +3417,7 @@
           grid.appendChild(line);
         }
 
-        // Ghost preview layer (for Note & Whole-Chord hover previews)
+        // Ghost preview layer (for Note, Whole-Chord & Drum hover previews)
         const ghostLayer = document.createElement('div');
         ghostLayer.id = 'pianoRollGhostLayer';
         ghostLayer.className = 'absolute inset-0 pointer-events-none';
@@ -3056,12 +3431,14 @@
 
         track.notes.forEach(note => {
           if (note.startBeat >= totalBeats) return;
-          const rowIdx = midiToRowIdx.get(note.midi);
+          const lookupMidi = isDrum ? mapToDrumMidi(note.midi) : note.midi;
+          const rowIdx = midiToRowIdx.get(lookupMidi);
           if (rowIdx === undefined) return;
 
           const leftPct = (note.startBeat / totalBeats) * 100;
-          const durClamped = Math.min(note.durationBeats, totalBeats - note.startBeat);
-          const widthPct = Math.max((durClamped / totalBeats) * 100, 1.5);
+          const durDisplay = isDrum ? Math.min(note.durationBeats, gridStep) : note.durationBeats;
+          const durClamped = Math.min(durDisplay, totalBeats - note.startBeat);
+          const widthPct = Math.max((durClamped / totalBeats) * 100, isDrum ? 2.2 : 1.5);
 
           const el = document.createElement('div');
           el.className = 'pr-note';
@@ -3070,32 +3447,40 @@
           el.style.top = `${rowIdx * PR_ROW_HEIGHT + 2}px`;
           el.style.background = `var(${inst.colorVar})`;
           el.dataset.noteId = note.id;
-          el.title = `${midiToName(note.midi, preferFlat)} · Bar ${formatBarBeat(note.startBeat)} · ${note.durationBeats} beat(s)\nClick to remove · Shift+click removes entire chord · Drag right edge to resize (Shift+drag resizes chord)`;
+
+          const noteName = isDrum ? getDrumInfo(lookupMidi).name : midiToName(note.midi, preferFlat);
+          const barText = isDrum ? getDrumInfo(lookupMidi).short : noteName;
+          el.title = isDrum
+            ? `${noteName} · Bar ${formatBarBeat(note.startBeat)}\nClick to remove · Shift+click removes all hits at this beat`
+            : `${noteName} · Bar ${formatBarBeat(note.startBeat)} · ${note.durationBeats} beat(s)\nClick to remove · Shift+click removes entire chord · Drag right edge to resize (Shift+drag resizes chord)`;
 
           const lbl = document.createElement('span');
           lbl.className = 'pointer-events-none truncate';
-          lbl.textContent = midiToName(note.midi, preferFlat);
+          lbl.textContent = barText;
           el.appendChild(lbl);
 
-          const resizeHandle = document.createElement('div');
-          resizeHandle.className = 'pr-note-resize';
-          resizeHandle.addEventListener('pointerdown', (e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            const rect = grid.getBoundingClientRect();
-            const targets = e.shiftKey
-              ? track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) < 0.025)
-              : [note];
-            prResizeState = {
-              targets,
-              origDurs: targets.map(n => n.durationBeats),
-              startX: e.clientX,
-              gridWidth: rect.width,
-              totalBeats,
-              gridStep,
-            };
-          });
-          el.appendChild(resizeHandle);
+          let resizeHandle = null;
+          if (!isDrum) {
+            resizeHandle = document.createElement('div');
+            resizeHandle.className = 'pr-note-resize';
+            resizeHandle.addEventListener('pointerdown', (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              const rect = grid.getBoundingClientRect();
+              const targets = e.shiftKey
+                ? track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) < 0.025)
+                : [note];
+              prResizeState = {
+                targets,
+                origDurs: targets.map(n => n.durationBeats),
+                startX: e.clientX,
+                gridWidth: rect.width,
+                totalBeats,
+                gridStep,
+              };
+            });
+            el.appendChild(resizeHandle);
+          }
 
           const deleteNoteHandler = (e) => {
             e.stopPropagation();
@@ -3110,7 +3495,7 @@
           };
 
           el.addEventListener('pointerdown', (e) => {
-            if (e.target === resizeHandle) return;
+            if (resizeHandle && e.target === resizeHandle) return;
             deleteNoteHandler(e);
           });
           el.addEventListener('contextmenu', deleteNoteHandler);
@@ -3132,8 +3517,8 @@
 
         updatePianoRollCursorUI();
 
-        // Center scroll around C4 (MIDI 60) once on initial open
-        if (!state.editor.initialScrolled) {
+        // Center scroll around C4 (MIDI 60) once on initial open for pitched tracks
+        if (!isDrum && !state.editor.initialScrolled) {
           state.editor.initialScrolled = true;
           const vp = document.getElementById('prScrollViewport');
           const c4Idx = midiToRowIdx.get(60);
@@ -3165,13 +3550,13 @@
       }
 
       function getBrushMidisForRoot(rootMidi) {
-        if (state.editor.brushMode === 'chord') {
+        if (!isDrumInstrument(state.activeInstrument) && state.editor.brushMode === 'chord') {
           return buildChordMidisFromRoot(rootMidi, state.editor.chordQuality, state.editor.chordInversion);
         }
         return [rootMidi];
       }
 
-      // Piano Roll Grid Hover (ghost note / full chord preview) & Click-to-Insert
+      // Piano Roll / Drum Grid Hover (ghost preview) & Click-to-Insert
       document.getElementById('pianoRollGrid').addEventListener('pointermove', (e) => {
         if (prResizeState) return;
         const cell = getPianoRollCellFromEvent(e);
@@ -3185,10 +3570,13 @@
           return;
         }
 
+        const isDrum = isDrumInstrument(state.activeInstrument);
         const midis = getBrushMidisForRoot(cell.midi);
-        const dur = Math.min(getEditorDurationBeats(), cell.totalBeats - cell.stepBeat);
+        const dur = isDrum
+          ? Math.min(getEditorGridStep(), 0.5)
+          : Math.min(getEditorDurationBeats(), cell.totalBeats - cell.stepBeat);
         const leftPct = (cell.stepBeat / cell.totalBeats) * 100;
-        const widthPct = Math.max((dur / cell.totalBeats) * 100, 1.5);
+        const widthPct = Math.max((dur / cell.totalBeats) * 100, isDrum ? 2.2 : 1.5);
         const midiToRowIdx = new Map(cell.visibleMidis.map((m, idx) => [m, idx]));
 
         ghostLayer.innerHTML = '';
@@ -3203,10 +3591,14 @@
           ghostLayer.appendChild(g);
         });
 
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
-        const harm = detectHarmony(midis, preferFlat);
-        if (readout && harm) {
-          readout.textContent = `${harm.title} · Bar ${formatBarBeat(cell.stepBeat)}`;
+        if (readout) {
+          if (isDrum) {
+            readout.textContent = `${getDrumInfo(cell.midi).name} · Bar ${formatBarBeat(cell.stepBeat)}`;
+          } else {
+            const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+            const harm = detectHarmony(midis, preferFlat);
+            if (harm) readout.textContent = `${harm.title} · Bar ${formatBarBeat(cell.stepBeat)}`;
+          }
         }
       });
 
@@ -3214,7 +3606,11 @@
         const ghostLayer = document.getElementById('pianoRollGhostLayer');
         if (ghostLayer) ghostLayer.innerHTML = '';
         const readout = document.getElementById('prHoverReadout');
-        if (readout) readout.textContent = 'Click grid to add · Shift+click note removes chord';
+        if (readout) {
+          readout.textContent = isDrumInstrument(state.activeInstrument)
+            ? 'Click drum grid to toggle hits'
+            : 'Click grid to add · Shift+click note removes chord';
+        }
       });
 
       document.getElementById('pianoRollGrid').addEventListener('pointerdown', (e) => {
@@ -3223,8 +3619,10 @@
         e.preventDefault();
         const cell = getPianoRollCellFromEvent(e);
         if (!cell) return;
+        const isDrum = isDrumInstrument(state.activeInstrument);
         const midis = getBrushMidisForRoot(cell.midi);
-        insertNotesAtBeat(midis, cell.stepBeat, getEditorDurationBeats(), {
+        const dur = isDrum ? Math.min(getEditorGridStep(), 0.5) : getEditorDurationBeats();
+        insertNotesAtBeat(midis, cell.stepBeat, dur, {
           toggleIfExactMatch: true,
           audition: true,
         });
@@ -3327,13 +3725,15 @@
       });
 
       document.getElementById('btnPrInsertHeld').addEventListener('click', () => {
-        const held = [...new Set(state.heldLiveNotes.values())].sort((a, b) => a - b);
+        const isDrum = isDrumInstrument(state.activeInstrument);
+        const held = [...new Set([...state.heldLiveNotes.values()].map(m => isDrum ? mapToDrumMidi(m) : m))].sort((a, b) => a - b);
         const readout = document.getElementById('prHoverReadout');
         if (!held.length) {
           if (readout) readout.textContent = 'Hold keys (or turn Sustain: On) then click Insert Held';
           return;
         }
-        insertNotesAtBeat(held, state.editor.cursorBeat, getEditorDurationBeats(), {
+        const dur = isDrum ? Math.min(getEditorGridStep(), 0.5) : getEditorDurationBeats();
+        insertNotesAtBeat(held, state.editor.cursorBeat, dur, {
           advanceCursor: true,
           audition: true,
         });
@@ -3349,13 +3749,21 @@
           setTimeout(() => input.classList.remove('border-[var(--error)]'), 1200);
           return;
         }
-        insertNotesAtBeat(parsed.midis, state.editor.cursorBeat, getEditorDurationBeats(), {
+        const isDrum = isDrumInstrument(state.activeInstrument);
+        const dur = isDrum ? Math.min(getEditorGridStep(), 0.5) : getEditorDurationBeats();
+        insertNotesAtBeat(parsed.midis, state.editor.cursorBeat, dur, {
           advanceCursor: true,
           audition: true,
         });
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
-        const harm = detectHarmony(parsed.midis, preferFlat);
-        if (readout && harm) readout.textContent = `Added ${harm.title}`;
+        if (readout) {
+          if (isDrum) {
+            readout.textContent = `Added ${parsed.midis.map(m => getDrumInfo(m).name).join(' + ')}`;
+          } else {
+            const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+            const harm = detectHarmony(parsed.midis, preferFlat);
+            if (harm) readout.textContent = `Added ${harm.title}`;
+          }
+        }
         input.select();
       }
 
@@ -3428,102 +3836,212 @@
       window.addEventListener('themechange', drawScope);
 
       /* =========================================================================
-       * 11. BUILT-IN MUSIC THEORY STARTER LOOPS
+       * 11. BUILT-IN TRADITIONAL ROCK BAND STARTER LOOPS
        * ========================================================================= */
+      function buildRockDrums44(bars, { ride = false } = {}) {
+        const hits = [];
+        for (let bar = 0; bar < bars; bar++) {
+          const b = bar * 4;
+          // Crash on beat 1 of Bar 1
+          if (bar === 0) hits.push({ midi: 49, s: b, d: 0.4 });
+          // Steady 8th-note hi-hat (or ride), opening hat on final "and" of phrase
+          for (let step = 0; step < 8; step++) {
+            const isLastAnd = bar === bars - 1 && step === 7;
+            if (bar === 0 && step === 0) continue; // crash takes beat 1
+            hits.push({ midi: isLastAnd ? 46 : (ride ? 51 : 42), s: b + step * 0.5, d: 0.35 });
+          }
+          // Punchy rock kick (1, 3, and syncopated "and of 3")
+          hits.push({ midi: 36, s: b + 0, d: 0.35 });
+          hits.push({ midi: 36, s: b + 2, d: 0.35 });
+          hits.push({ midi: 36, s: b + 2.5, d: 0.35 });
+          // Backbeat snare on 2 and 4
+          hits.push({ midi: 38, s: b + 1, d: 0.35 });
+          hits.push({ midi: 38, s: b + 3, d: 0.35 });
+          // Short tom fill on final beat of last bar
+          if (bar === bars - 1) {
+            hits.push({ midi: 48, s: b + 3.25, d: 0.25 });
+            hits.push({ midi: 45, s: b + 3.5, d: 0.25 });
+            hits.push({ midi: 43, s: b + 3.75, d: 0.25 });
+          }
+        }
+        return hits;
+      }
+
       const STARTER_PRESETS = {
-        jazz_251: {
-          scaleRoot: 0, scaleType: 'major', bpm: 108, beatsPerBar: 4, loopBars: 2, quantizeBeats: 0.5,
+        classic_rock: {
+          scaleRoot: 9, scaleType: 'mixolydian', bpm: 122, beatsPerBar: 4, loopBars: 4, quantizeBeats: 0.5,
           tracks: {
-            epiano: [
-              // Dm7 (bar 1 beats 0-2)
-              { midi: 62, s: 0, d: 1.75 }, { midi: 65, s: 0, d: 1.75 }, { midi: 69, s: 0, d: 1.75 }, { midi: 72, s: 0, d: 1.75 },
-              // G7 (bar 1 beats 2-4)
-              { midi: 59, s: 2, d: 1.75 }, { midi: 62, s: 2, d: 1.75 }, { midi: 65, s: 2, d: 1.75 }, { midi: 67, s: 2, d: 1.75 },
-              // Cmaj7 (bar 2 beats 4-7.5)
-              { midi: 60, s: 4, d: 2.25 }, { midi: 64, s: 4, d: 2.25 }, { midi: 67, s: 4, d: 2.25 }, { midi: 71, s: 4, d: 2.25 },
-              { midi: 60, s: 6.5, d: 1.25 }, { midi: 64, s: 6.5, d: 1.25 }, { midi: 67, s: 6.5, d: 1.25 }, { midi: 71, s: 6.5, d: 1.25 },
+            rhythm_guitar: [
+              // Bar 1: A5 (I)
+              ...[57, 64, 69].map(m => ({ midi: m, s: 0, d: 1.4 })),
+              ...[57, 64, 69].map(m => ({ midi: m, s: 1.5, d: 0.45 })),
+              ...[57, 64, 69].map(m => ({ midi: m, s: 2, d: 1.4 })),
+              ...[57, 64, 69].map(m => ({ midi: m, s: 3.5, d: 0.45 })),
+              // Bar 2: G5 (bVII)
+              ...[55, 62, 67].map(m => ({ midi: m, s: 4, d: 1.4 })),
+              ...[55, 62, 67].map(m => ({ midi: m, s: 5.5, d: 0.45 })),
+              ...[55, 62, 67].map(m => ({ midi: m, s: 6, d: 1.8 })),
+              // Bar 3: D5 (IV)
+              ...[50, 57, 62].map(m => ({ midi: m, s: 8, d: 1.4 })),
+              ...[50, 57, 62].map(m => ({ midi: m, s: 9.5, d: 0.45 })),
+              ...[50, 57, 62].map(m => ({ midi: m, s: 10, d: 1.8 })),
+              // Bar 4: A5 (I)
+              ...[57, 64, 69].map(m => ({ midi: m, s: 12, d: 1.4 })),
+              ...[57, 64, 69].map(m => ({ midi: m, s: 13.5, d: 0.45 })),
+              ...[57, 64, 69].map(m => ({ midi: m, s: 14, d: 1.7 })),
             ],
-            bass: [
-              { midi: 50, s: 0, d: 0.85 }, { midi: 53, s: 1, d: 0.85 },
-              { midi: 55, s: 2, d: 0.85 }, { midi: 59, s: 3, d: 0.85 },
-              { midi: 48, s: 4, d: 0.85 }, { midi: 52, s: 5, d: 0.85 },
-              { midi: 55, s: 6, d: 0.85 }, { midi: 52, s: 7, d: 0.85 },
+            bass_guitar: [
+              // Driving 8th-note rock bass
+              ...[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((t, i) => ({ midi: i === 7 ? 43 : 45, s: t, d: 0.42 })),
+              ...[4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5].map((t, i) => ({ midi: i === 7 ? 45 : 43, s: t, d: 0.42 })),
+              ...[8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5].map((t, i) => ({ midi: i === 7 ? 43 : 50, s: t, d: 0.42 })),
+              ...[12, 12.5, 13, 13.5, 14, 14.5, 15].map((t, i) => ({ midi: i >= 5 ? 43 : 45, s: t, d: 0.42 })),
             ],
-            marimba: [
-              { midi: 74, s: 0.5, d: 0.4 }, { midi: 72, s: 1.5, d: 0.4 },
-              { midi: 71, s: 2.5, d: 0.4 }, { midi: 69, s: 3.5, d: 0.4 },
-              { midi: 67, s: 4.5, d: 0.8 }, { midi: 71, s: 6.0, d: 0.4 }, { midi: 72, s: 7.0, d: 0.6 },
+            drums: buildRockDrums44(4),
+            lead_guitar: [
+              { midi: 69, s: 0, d: 0.45 }, { midi: 73, s: 0.5, d: 0.45 }, { midi: 76, s: 1, d: 0.9 },
+              { midi: 74, s: 2.5, d: 0.45 }, { midi: 73, s: 3, d: 0.8 },
+              { midi: 71, s: 4, d: 0.9 }, { midi: 67, s: 5, d: 0.9 }, { midi: 69, s: 6.5, d: 1.2 },
+              { midi: 74, s: 8, d: 0.9 }, { midi: 76, s: 9, d: 0.45 }, { midi: 74, s: 9.5, d: 0.45 }, { midi: 73, s: 10, d: 1.4 },
+              { midi: 69, s: 12.5, d: 0.45 }, { midi: 71, s: 13, d: 0.45 }, { midi: 73, s: 13.5, d: 0.45 }, { midi: 69, s: 14, d: 1.6 },
+            ],
+            vocal: [
+              { midi: 64, s: 0, d: 0.9 }, { midi: 69, s: 1, d: 0.9 }, { midi: 69, s: 2, d: 1.4 },
+              { midi: 67, s: 4, d: 0.9 }, { midi: 64, s: 5, d: 0.9 }, { midi: 62, s: 6, d: 1.5 },
+              { midi: 62, s: 8, d: 0.9 }, { midi: 66, s: 9, d: 0.9 }, { midi: 69, s: 10, d: 1.5 },
+              { midi: 67, s: 12, d: 0.9 }, { midi: 64, s: 13, d: 0.9 }, { midi: 69, s: 14, d: 1.7 },
+            ],
+            backing_vocal: [
+              ...[61, 64].map(m => ({ midi: m, s: 2, d: 1.5 })),
+              ...[59, 62].map(m => ({ midi: m, s: 6, d: 1.5 })),
+              ...[62, 66].map(m => ({ midi: m, s: 10, d: 1.5 })),
+              ...[61, 64].map(m => ({ midi: m, s: 14, d: 1.7 })),
             ],
           }
         },
-        pop_1564: {
-          scaleRoot: 0, scaleType: 'major', bpm: 118, beatsPerBar: 4, loopBars: 4, quantizeBeats: 0.5,
+        pop_rock: {
+          scaleRoot: 0, scaleType: 'major', bpm: 132, beatsPerBar: 4, loopBars: 4, quantizeBeats: 0.5,
           tracks: {
-            piano: [
-              // I: C
-              ...[60, 64, 67].map(m => ({ midi: m, s: 0, d: 1.8 })),
-              ...[60, 64, 67].map(m => ({ midi: m, s: 2, d: 1.8 })),
-              // V: G
-              ...[59, 62, 67].map(m => ({ midi: m, s: 4, d: 1.8 })),
-              ...[59, 62, 67].map(m => ({ midi: m, s: 6, d: 1.8 })),
+            rhythm_guitar: [
+              // I: C5
+              ...[48, 55, 60].map(m => ({ midi: m, s: 0, d: 1.8 })),
+              ...[48, 55, 60].map(m => ({ midi: m, s: 2, d: 1.8 })),
+              // V: G5
+              ...[55, 62, 67].map(m => ({ midi: m, s: 4, d: 1.8 })),
+              ...[55, 62, 67].map(m => ({ midi: m, s: 6, d: 1.8 })),
               // vi: Am
               ...[57, 60, 64].map(m => ({ midi: m, s: 8, d: 1.8 })),
               ...[57, 60, 64].map(m => ({ midi: m, s: 10, d: 1.8 })),
-              // IV: F
-              ...[57, 60, 65].map(m => ({ midi: m, s: 12, d: 1.8 })),
-              ...[57, 60, 65].map(m => ({ midi: m, s: 14, d: 1.8 })),
+              // IV: F5
+              ...[53, 60, 65].map(m => ({ midi: m, s: 12, d: 1.8 })),
+              ...[53, 60, 65].map(m => ({ midi: m, s: 14, d: 1.8 })),
             ],
-            bass: [
-              { midi: 48, s: 0, d: 1.5 }, { midi: 48, s: 2, d: 0.9 }, { midi: 52, s: 3, d: 0.8 },
-              { midi: 55, s: 4, d: 1.5 }, { midi: 55, s: 6, d: 0.9 }, { midi: 50, s: 7, d: 0.8 },
-              { midi: 57, s: 8, d: 1.5 }, { midi: 57, s: 10, d: 0.9 }, { midi: 52, s: 11, d: 0.8 },
-              { midi: 53, s: 12, d: 1.5 }, { midi: 53, s: 14, d: 0.9 }, { midi: 55, s: 15, d: 0.8 },
+            bass_guitar: [
+              { midi: 48, s: 0, d: 0.9 }, { midi: 48, s: 1, d: 0.45 }, { midi: 48, s: 1.5, d: 0.45 }, { midi: 48, s: 2, d: 0.9 }, { midi: 52, s: 3, d: 0.8 },
+              { midi: 43, s: 4, d: 0.9 }, { midi: 43, s: 5, d: 0.45 }, { midi: 43, s: 5.5, d: 0.45 }, { midi: 43, s: 6, d: 0.9 }, { midi: 47, s: 7, d: 0.8 },
+              { midi: 45, s: 8, d: 0.9 }, { midi: 45, s: 9, d: 0.45 }, { midi: 45, s: 9.5, d: 0.45 }, { midi: 45, s: 10, d: 0.9 }, { midi: 48, s: 11, d: 0.8 },
+              { midi: 41, s: 12, d: 0.9 }, { midi: 41, s: 13, d: 0.45 }, { midi: 41, s: 13.5, d: 0.45 }, { midi: 41, s: 14, d: 0.9 }, { midi: 43, s: 15, d: 0.8 },
             ],
-            synth: [
-              { midi: 72, s: 0.5, d: 0.5 }, { midi: 76, s: 1.5, d: 0.5 }, { midi: 79, s: 2.5, d: 1.0 },
-              { midi: 74, s: 4.5, d: 0.5 }, { midi: 76, s: 5.5, d: 0.5 }, { midi: 74, s: 6.5, d: 1.0 },
-              { midi: 72, s: 8.5, d: 0.5 }, { midi: 76, s: 9.5, d: 0.5 }, { midi: 72, s: 10.5, d: 1.0 },
-              { midi: 69, s: 12.5, d: 0.5 }, { midi: 72, s: 13.5, d: 0.5 }, { midi: 74, s: 14.5, d: 1.2 },
+            drums: buildRockDrums44(4, { ride: true }),
+            lead_guitar: [
+              { midi: 72, s: 0.5, d: 0.45 }, { midi: 76, s: 1.5, d: 0.45 }, { midi: 79, s: 2.5, d: 1.0 },
+              { midi: 74, s: 4.5, d: 0.45 }, { midi: 76, s: 5.5, d: 0.45 }, { midi: 74, s: 6.5, d: 1.0 },
+              { midi: 72, s: 8.5, d: 0.45 }, { midi: 76, s: 9.5, d: 0.45 }, { midi: 72, s: 10.5, d: 1.0 },
+              { midi: 69, s: 12.5, d: 0.45 }, { midi: 72, s: 13.5, d: 0.45 }, { midi: 74, s: 14.5, d: 1.2 },
             ],
-          }
-        },
-        dorian_groove: {
-          scaleRoot: 2, scaleType: 'dorian', bpm: 102, beatsPerBar: 4, loopBars: 2, quantizeBeats: 0.5,
-          tracks: {
-            strings: [
-              // Dm7
-              ...[62, 65, 69, 72].map(m => ({ midi: m, s: 0, d: 3.8 })),
-              // G7 (characteristic Dorian major IV chord)
-              ...[62, 65, 67, 71].map(m => ({ midi: m, s: 4, d: 3.8 })),
+            vocal: [
+              { midi: 67, s: 0, d: 0.9 }, { midi: 64, s: 1, d: 0.9 }, { midi: 67, s: 2, d: 1.5 },
+              { midi: 67, s: 4, d: 0.9 }, { midi: 69, s: 5, d: 0.9 }, { midi: 67, s: 6, d: 1.5 },
+              { midi: 64, s: 8, d: 0.9 }, { midi: 67, s: 9, d: 0.9 }, { midi: 69, s: 10, d: 1.5 },
+              { midi: 65, s: 12, d: 0.9 }, { midi: 64, s: 13, d: 0.9 }, { midi: 62, s: 14, d: 1.6 },
             ],
-            bass: [
-              { midi: 50, s: 0, d: 0.7 }, { midi: 50, s: 1.5, d: 0.45 }, { midi: 53, s: 2, d: 0.7 }, { midi: 57, s: 3, d: 0.7 },
-              { midi: 55, s: 4, d: 0.7 }, { midi: 55, s: 5.5, d: 0.45 }, { midi: 59, s: 6, d: 0.7 }, { midi: 57, s: 7, d: 0.7 },
-            ],
-            epiano: [
-              { midi: 74, s: 0.5, d: 0.4 }, { midi: 72, s: 1.0, d: 0.4 }, { midi: 69, s: 2.5, d: 0.8 },
-              { midi: 71, s: 4.5, d: 0.4 }, { midi: 69, s: 5.0, d: 0.4 }, { midi: 67, s: 6.5, d: 0.8 },
+            backing_vocal: [
+              ...[60, 64].map(m => ({ midi: m, s: 0, d: 3.5 })),
+              ...[59, 62].map(m => ({ midi: m, s: 4, d: 3.5 })),
+              ...[60, 64].map(m => ({ midi: m, s: 8, d: 3.5 })),
+              ...[57, 60].map(m => ({ midi: m, s: 12, d: 3.5 })),
             ],
           }
         },
-        minor_waltz: {
-          scaleRoot: 9, scaleType: 'minor', bpm: 126, beatsPerBar: 3, loopBars: 4, quantizeBeats: 0.5,
+        blues_rock: {
+          scaleRoot: 4, scaleType: 'blues', bpm: 108, beatsPerBar: 4, loopBars: 2, quantizeBeats: 0.5,
           tracks: {
-            piano: [
-              // Bar 1: Am
-              { midi: 45, s: 0, d: 0.9 }, ...[57, 60, 64].map(m => ({ midi: m, s: 1, d: 0.7 })), ...[57, 60, 64].map(m => ({ midi: m, s: 2, d: 0.7 })),
-              // Bar 2: Dm
-              { midi: 50, s: 3, d: 0.9 }, ...[57, 62, 65].map(m => ({ midi: m, s: 4, d: 0.7 })), ...[57, 62, 65].map(m => ({ midi: m, s: 5, d: 0.7 })),
-              // Bar 3: E7
-              { midi: 52, s: 6, d: 0.9 }, ...[59, 62, 68].map(m => ({ midi: m, s: 7, d: 0.7 })), ...[59, 62, 68].map(m => ({ midi: m, s: 8, d: 0.7 })),
-              // Bar 4: Am
-              { midi: 45, s: 9, d: 0.9 }, ...[57, 60, 64].map(m => ({ midi: m, s: 10, d: 1.6 })),
+            rhythm_guitar: [
+              // E5 chug + blues-rock turnaround hits
+              ...[52, 59].map(m => ({ midi: m, s: 0, d: 0.8 })),
+              ...[52, 59].map(m => ({ midi: m, s: 1, d: 0.45 })),
+              ...[55, 62].map(m => ({ midi: m, s: 2, d: 0.8 })),
+              ...[57, 64].map(m => ({ midi: m, s: 3, d: 0.8 })),
+              ...[52, 59].map(m => ({ midi: m, s: 4, d: 1.4 })),
+              ...[55, 62].map(m => ({ midi: m, s: 5.5, d: 0.45 })),
+              ...[57, 64].map(m => ({ midi: m, s: 6, d: 0.9 })),
+              ...[59, 66].map(m => ({ midi: m, s: 7, d: 0.9 })),
             ],
-            strings: [
-              { midi: 72, s: 0, d: 2.0 }, { midi: 71, s: 2, d: 0.9 },
-              { midi: 69, s: 3, d: 2.0 }, { midi: 72, s: 5, d: 0.9 },
-              { midi: 71, s: 6, d: 2.0 }, { midi: 68, s: 8, d: 0.9 },
-              { midi: 69, s: 9, d: 2.8 },
+            lead_guitar: [
+              { midi: 64, s: 0, d: 0.45 }, { midi: 67, s: 0.5, d: 0.45 }, { midi: 69, s: 1, d: 0.45 }, { midi: 70, s: 1.5, d: 0.45 },
+              { midi: 69, s: 2, d: 0.45 }, { midi: 67, s: 2.5, d: 0.45 }, { midi: 64, s: 3, d: 0.85 },
+              { midi: 71, s: 4.5, d: 0.45 }, { midi: 70, s: 5, d: 0.45 }, { midi: 69, s: 5.5, d: 0.45 },
+              { midi: 67, s: 6, d: 0.85 }, { midi: 64, s: 7, d: 0.85 },
+            ],
+            bass_guitar: [
+              { midi: 40, s: 0, d: 0.85 }, { midi: 40, s: 1, d: 0.45 }, { midi: 43, s: 2, d: 0.85 }, { midi: 45, s: 3, d: 0.85 },
+              { midi: 40, s: 4, d: 0.85 }, { midi: 43, s: 5.5, d: 0.45 }, { midi: 45, s: 6, d: 0.85 }, { midi: 47, s: 7, d: 0.85 },
+            ],
+            drums: buildRockDrums44(2),
+            vocal: [
+              { midi: 67, s: 0.5, d: 0.9 }, { midi: 64, s: 1.5, d: 1.2 },
+              { midi: 67, s: 4.5, d: 0.9 }, { midi: 69, s: 5.5, d: 0.9 }, { midi: 64, s: 6.5, d: 1.2 },
+            ],
+          }
+        },
+        rock_ballad: {
+          scaleRoot: 9, scaleType: 'minor', bpm: 92, beatsPerBar: 6, loopBars: 4, quantizeBeats: 0.5,
+          tracks: {
+            rhythm_guitar: [
+              // 6/8 Arpeggio + warm sustained rock ballad chords: Am - F - C - G
+              ...[57, 60, 64].map(m => ({ midi: m, s: 0, d: 5.6 })),
+              ...[53, 57, 60].map(m => ({ midi: m, s: 6, d: 5.6 })),
+              ...[48, 52, 55, 60].map(m => ({ midi: m, s: 12, d: 5.6 })),
+              ...[55, 59, 62].map(m => ({ midi: m, s: 18, d: 5.6 })),
+            ],
+            lead_guitar: [
+              { midi: 64, s: 0, d: 0.9 }, { midi: 69, s: 1, d: 0.9 }, { midi: 72, s: 2, d: 0.9 }, { midi: 76, s: 3, d: 1.8 }, { midi: 72, s: 5, d: 0.9 },
+              { midi: 65, s: 6, d: 0.9 }, { midi: 69, s: 7, d: 0.9 }, { midi: 72, s: 8, d: 0.9 }, { midi: 74, s: 9, d: 1.8 }, { midi: 72, s: 11, d: 0.9 },
+              { midi: 64, s: 12, d: 0.9 }, { midi: 67, s: 13, d: 0.9 }, { midi: 72, s: 14, d: 0.9 }, { midi: 76, s: 15, d: 1.8 }, { midi: 74, s: 17, d: 0.9 },
+              { midi: 67, s: 18, d: 0.9 }, { midi: 71, s: 19, d: 0.9 }, { midi: 74, s: 20, d: 0.9 }, { midi: 71, s: 21, d: 2.6 },
+            ],
+            bass_guitar: [
+              { midi: 45, s: 0, d: 2.8 }, { midi: 45, s: 3, d: 2.6 },
+              { midi: 41, s: 6, d: 2.8 }, { midi: 41, s: 9, d: 2.6 },
+              { midi: 48, s: 12, d: 2.8 }, { midi: 48, s: 15, d: 2.6 },
+              { midi: 43, s: 18, d: 2.8 }, { midi: 43, s: 21, d: 2.6 },
+            ],
+            drums: (() => {
+              const d = [];
+              for (let bar = 0; bar < 4; bar++) {
+                const b = bar * 6;
+                if (bar === 0) d.push({ midi: 49, s: 0, d: 0.5 });
+                for (let step = 0; step < 6; step++) {
+                  if (bar === 0 && step === 0) continue;
+                  d.push({ midi: 51, s: b + step, d: 0.4 });
+                }
+                d.push({ midi: 36, s: b + 0, d: 0.4 });
+                d.push({ midi: 36, s: b + 2, d: 0.4 });
+                d.push({ midi: 38, s: b + 3, d: 0.4 });
+              }
+              return d;
+            })(),
+            vocal: [
+              { midi: 72, s: 0, d: 2.8 }, { midi: 71, s: 3, d: 1.8 }, { midi: 69, s: 5, d: 0.9 },
+              { midi: 69, s: 6, d: 2.8 }, { midi: 72, s: 9, d: 2.6 },
+              { midi: 76, s: 12, d: 2.8 }, { midi: 74, s: 15, d: 2.6 },
+              { midi: 74, s: 18, d: 2.8 }, { midi: 71, s: 21, d: 2.6 },
+            ],
+            backing_vocal: [
+              ...[60, 64].map(m => ({ midi: m, s: 3, d: 2.8 })),
+              ...[60, 65].map(m => ({ midi: m, s: 9, d: 2.8 })),
+              ...[64, 67].map(m => ({ midi: m, s: 15, d: 2.8 })),
+              ...[62, 67].map(m => ({ midi: m, s: 21, d: 2.8 })),
             ],
           }
         }
@@ -3548,9 +4066,10 @@
         }
         state.takeHistory = [];
 
-        let firstInst = 'piano';
+        let firstInst = 'rhythm_guitar';
         Object.entries(preset.tracks).forEach(([instId, list], idx) => {
           if (idx === 0) firstInst = instId;
+          if (!state.tracks[instId]) return;
           state.tracks[instId].notes = list.map((n, i) => ({
             id: `preset_${instId}_${i}`,
             midi: n.midi,
