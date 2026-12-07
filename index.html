@@ -578,16 +578,42 @@
               <option value="11">B</option>
             </select>
             <select id="scaleTypeSelect" aria-label="Scale or mode type" class="px-2.5 py-1 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
-              <option value="major">Major (Ionian)</option>
-              <option value="minor">Natural Minor (Aeolian)</option>
-              <option value="dorian">Dorian</option>
-              <option value="phrygian">Phrygian</option>
-              <option value="lydian">Lydian</option>
-              <option value="mixolydian">Mixolydian</option>
-              <option value="harmonicMinor">Harmonic Minor</option>
-              <option value="pentMajor">Major Pentatonic</option>
-              <option value="pentMinor">Minor Pentatonic</option>
-              <option value="blues">Blues</option>
+              <optgroup label="Diatonic Modes">
+                <option value="major">Major (Ionian)</option>
+                <option value="dorian">Dorian</option>
+                <option value="phrygian">Phrygian</option>
+                <option value="lydian">Lydian</option>
+                <option value="mixolydian">Mixolydian</option>
+                <option value="minor">Natural Minor (Aeolian)</option>
+                <option value="locrian">Locrian</option>
+              </optgroup>
+              <optgroup label="Minor &amp; Rock/Jazz Modes">
+                <option value="harmonicMinor">Harmonic Minor</option>
+                <option value="melodicMinor">Melodic Minor</option>
+                <option value="phrygianDominant">Phrygian Dominant</option>
+                <option value="lydianDominant">Lydian Dominant</option>
+                <option value="mixolydianFlat6">Mixolydian ♭6</option>
+                <option value="altered">Altered (Super Locrian)</option>
+                <option value="harmonicMajor">Harmonic Major</option>
+              </optgroup>
+              <optgroup label="Pentatonic &amp; Blues">
+                <option value="pentMajor">Major Pentatonic</option>
+                <option value="pentMinor">Minor Pentatonic</option>
+                <option value="blues">Minor Blues</option>
+                <option value="majorBlues">Major Blues</option>
+              </optgroup>
+              <optgroup label="Symmetric Scales">
+                <option value="wholeTone">Whole Tone</option>
+                <option value="dimHalfWhole">Diminished (Half–Whole)</option>
+                <option value="dimWholeHalf">Diminished (Whole–Half)</option>
+                <option value="augmented">Augmented (Hexatonic)</option>
+              </optgroup>
+              <optgroup label="World &amp; Exotic">
+                <option value="doubleHarmonic">Double Harmonic (Byzantine)</option>
+                <option value="hungarianMinor">Hungarian Minor</option>
+                <option value="hirajoshi">Hirajoshi (Japanese)</option>
+                <option value="insen">In Sen (Japanese)</option>
+              </optgroup>
             </select>
           </div>
 
@@ -855,16 +881,41 @@
       const FLAT_ROOTS  = new Set([1, 3, 5, 8, 10]); // Db, Eb, F, Ab, Bb prefer flats
 
       const SCALES = {
-        major:         { name: 'Major (Ionian)',          intervals: [0, 2, 4, 5, 7, 9, 11], formula: 'W · W · H · W · W · W · H', mood: 'Bright, stable, foundational' },
-        minor:         { name: 'Natural Minor (Aeolian)', intervals: [0, 2, 3, 5, 7, 8, 10], formula: 'W · H · W · W · H · W · W', mood: 'Melancholic, reflective, warm' },
-        dorian:        { name: 'Dorian',                  intervals: [0, 2, 3, 5, 7, 9, 10], formula: 'W · H · W · W · W · H · W', mood: 'Soulful, jazzy, minor with bright 6th' },
-        phrygian:      { name: 'Phrygian',                intervals: [0, 1, 3, 5, 7, 8, 10], formula: 'H · W · W · W · H · W · W', mood: 'Dark, Spanish/flamenco tension' },
-        lydian:        { name: 'Lydian',                  intervals: [0, 2, 4, 6, 7, 9, 11], formula: 'W · W · W · H · W · W · H', mood: 'Dreamy, cinematic, floating ♯4' },
-        mixolydian:    { name: 'Mixolydian',              intervals: [0, 2, 4, 5, 7, 9, 10], formula: 'W · W · H · W · W · H · W', mood: 'Upbeat, bluesy, dominant groove' },
-        harmonicMinor: { name: 'Harmonic Minor',          intervals: [0, 2, 3, 5, 7, 8, 11], formula: 'W · H · W · W · H · 3H · H', mood: 'Dramatic, classical leading tone' },
-        pentMajor:     { name: 'Major Pentatonic',        intervals: [0, 2, 4, 7, 9],        formula: 'W · W · 3H · W · 3H',        mood: 'Open, folk, impossible to clash' },
-        pentMinor:     { name: 'Minor Pentatonic',        intervals: [0, 3, 5, 7, 10],       formula: '3H · W · W · 3H · W',        mood: 'Expressive, rock & blues staple' },
-        blues:         { name: 'Blues',                   intervals: [0, 3, 5, 6, 7, 10],    formula: '3H · W · H · H · 3H · W',    mood: 'Gritty, vocal, iconic ♭5 blue note' },
+        // Diatonic Modes (all 7)
+        major:            { name: 'Major (Ionian)',              intervals: [0, 2, 4, 5, 7, 9, 11],   formula: 'W · W · H · W · W · W · H',     mood: 'Bright, stable, foundational' },
+        dorian:           { name: 'Dorian',                      intervals: [0, 2, 3, 5, 7, 9, 10],   formula: 'W · H · W · W · W · H · W',     mood: 'Soulful, classic-rock minor with bright 6th' },
+        phrygian:         { name: 'Phrygian',                    intervals: [0, 1, 3, 5, 7, 8, 10],   formula: 'H · W · W · W · H · W · W',     mood: 'Dark, Spanish/metal tension with ♭2' },
+        lydian:           { name: 'Lydian',                      intervals: [0, 2, 4, 6, 7, 9, 11],   formula: 'W · W · W · H · W · W · H',     mood: 'Dreamy, soaring, cinematic ♯4' },
+        mixolydian:       { name: 'Mixolydian',                  intervals: [0, 2, 4, 5, 7, 9, 10],   formula: 'W · W · H · W · W · H · W',     mood: 'Anthemic rock, upbeat dominant ♭7 groove' },
+        minor:            { name: 'Natural Minor (Aeolian)',     intervals: [0, 2, 3, 5, 7, 8, 10],   formula: 'W · H · W · W · H · W · W',     mood: 'Melancholic, driving, heavy rock staple' },
+        locrian:          { name: 'Locrian',                     intervals: [0, 1, 3, 5, 6, 8, 10],   formula: 'H · W · W · H · W · W · W',     mood: 'Unstable, dark, ominous diminished ♭5' },
+
+        // Minor & Rock/Jazz Modes
+        harmonicMinor:    { name: 'Harmonic Minor',              intervals: [0, 2, 3, 5, 7, 8, 11],   formula: 'W · H · W · W · H · 3H · H',    mood: 'Dramatic, neoclassical rock leading tone' },
+        melodicMinor:     { name: 'Melodic Minor',               intervals: [0, 2, 3, 5, 7, 9, 11],   formula: 'W · H · W · W · W · W · H',     mood: 'Smooth, sophisticated minor with raised 6th & 7th' },
+        phrygianDominant: { name: 'Phrygian Dominant',           intervals: [0, 1, 4, 5, 7, 8, 10],   formula: 'H · 3H · H · W · H · W · W',    mood: 'Fiery flamenco & hard-rock riff scale (5th of Harm. Min.)' },
+        lydianDominant:   { name: 'Lydian Dominant',             intervals: [0, 2, 4, 6, 7, 9, 10],   formula: 'W · W · W · H · W · H · W',     mood: 'Quirky, bright fusion overtone (♯4 + ♭7)' },
+        mixolydianFlat6:  { name: 'Mixolydian ♭6',               intervals: [0, 2, 4, 5, 7, 8, 10],   formula: 'W · W · H · W · H · W · W',     mood: 'Bittersweet major-to-minor pull (Hindu / Aeolian Dom.)' },
+        altered:          { name: 'Altered (Super Locrian)',     intervals: [0, 1, 3, 4, 6, 8, 10],   formula: 'H · W · H · W · W · W · W',     mood: 'Maximum dominant tension (♭9, ♯9, ♭5, ♯5)' },
+        harmonicMajor:    { name: 'Harmonic Major',              intervals: [0, 2, 4, 5, 7, 8, 11],   formula: 'W · W · H · W · H · 3H · H',    mood: 'Lush major with dramatic dark ♭6' },
+
+        // Pentatonic & Blues
+        pentMajor:        { name: 'Major Pentatonic',            intervals: [0, 2, 4, 7, 9],          formula: 'W · W · 3H · W · 3H',           mood: 'Open, southern-rock & folk, impossible to clash' },
+        pentMinor:        { name: 'Minor Pentatonic',            intervals: [0, 3, 5, 7, 10],         formula: '3H · W · W · 3H · W',           mood: 'Expressive, foundational rock & guitar solo scale' },
+        blues:            { name: 'Minor Blues',                 intervals: [0, 3, 5, 6, 7, 10],      formula: '3H · W · H · H · 3H · W',       mood: 'Gritty, vocal, iconic ♭5 blue note' },
+        majorBlues:       { name: 'Major Blues',                 intervals: [0, 2, 3, 4, 7, 9],       formula: 'W · H · H · 3H · W · 3H',       mood: 'Upbeat rockabilly & country-rock ♭3 slide' },
+
+        // Symmetric Scales
+        wholeTone:        { name: 'Whole Tone',                  intervals: [0, 2, 4, 6, 8, 10],      formula: 'W · W · W · W · W · W',         mood: 'Dreamy, floating, ambiguous augmented symmetry' },
+        dimHalfWhole:     { name: 'Diminished (Half–Whole)',     intervals: [0, 1, 3, 4, 6, 7, 9, 10], formula: 'H · W · H · W · H · W · H · W', mood: 'Edgy dominant tension, fusion & prog-rock symmetry' },
+        dimWholeHalf:     { name: 'Diminished (Whole–Half)',     intervals: [0, 2, 3, 5, 6, 8, 9, 11], formula: 'W · H · W · H · W · H · W · H', mood: 'Suspenseful, dark, diminished-7th symmetry' },
+        augmented:        { name: 'Augmented (Hexatonic)',       intervals: [0, 3, 4, 7, 8, 11],      formula: '3H · H · 3H · H · 3H · H',      mood: 'Angular, futuristic, symmetrical augmented triads' },
+
+        // World & Exotic
+        doubleHarmonic:   { name: 'Double Harmonic (Byzantine)', intervals: [0, 1, 4, 5, 7, 8, 11],   formula: 'H · 3H · H · W · H · 3H · H',   mood: 'Hypnotic surf-rock (Misirlou) & Middle Eastern drama' },
+        hungarianMinor:   { name: 'Hungarian Minor',             intervals: [0, 2, 3, 6, 7, 8, 11],   formula: 'W · H · 3H · H · H · 3H · H',   mood: 'Intense, gothic metal & Eastern European mystery' },
+        hirajoshi:        { name: 'Hirajoshi (Japanese)',        intervals: [0, 2, 3, 7, 8],          formula: 'W · H · 4H · H · 4H',           mood: 'Haunting, resonant Japanese pentatonic (metal/prog fav)' },
+        insen:            { name: 'In Sen (Japanese)',           intervals: [0, 1, 5, 7, 10],         formula: 'H · 4H · W · 3H · W',           mood: 'Stark, atmospheric, Phrygian-tinged pentatonic' },
       };
 
       const INTERVAL_NAMES = {
@@ -890,32 +941,41 @@
       };
 
       const CHORD_PATTERNS = [
-        { intervals: [0, 4, 7],          suffix: '',       label: 'Major' },
-        { intervals: [0, 3, 7],          suffix: 'm',      label: 'Minor' },
-        { intervals: [0, 3, 6],          suffix: 'dim',    label: 'Diminished' },
-        { intervals: [0, 4, 8],          suffix: 'aug',    label: 'Augmented' },
-        { intervals: [0, 2, 7],          suffix: 'sus2',   label: 'Suspended 2nd' },
-        { intervals: [0, 5, 7],          suffix: 'sus4',   label: 'Suspended 4th' },
-        { intervals: [0, 4, 7, 11],      suffix: 'maj7',   label: 'Major 7th' },
-        { intervals: [0, 3, 7, 10],      suffix: 'm7',     label: 'Minor 7th' },
-        { intervals: [0, 4, 7, 10],      suffix: '7',      label: 'Dominant 7th' },
-        { intervals: [0, 3, 6, 10],      suffix: 'm7♭5',   label: 'Half-Diminished 7th' },
-        { intervals: [0, 3, 6, 9],       suffix: 'dim7',   label: 'Diminished 7th' },
+        { intervals: [0, 4, 7],          suffix: '',        label: 'Major' },
+        { intervals: [0, 3, 7],          suffix: 'm',       label: 'Minor' },
+        { intervals: [0, 3, 6],          suffix: 'dim',     label: 'Diminished' },
+        { intervals: [0, 4, 8],          suffix: 'aug',     label: 'Augmented' },
+        { intervals: [0, 4, 6],          suffix: '♭5',      label: 'Major ♭5' },
+        { intervals: [0, 2, 7],          suffix: 'sus2',    label: 'Suspended 2nd' },
+        { intervals: [0, 5, 7],          suffix: 'sus4',    label: 'Suspended 4th' },
+        { intervals: [0, 4, 7, 11],      suffix: 'maj7',    label: 'Major 7th' },
+        { intervals: [0, 3, 7, 10],      suffix: 'm7',      label: 'Minor 7th' },
+        { intervals: [0, 4, 7, 10],      suffix: '7',       label: 'Dominant 7th' },
+        { intervals: [0, 3, 6, 10],      suffix: 'm7♭5',    label: 'Half-Diminished 7th' },
+        { intervals: [0, 3, 6, 9],       suffix: 'dim7',    label: 'Diminished 7th' },
         { intervals: [0, 3, 7, 11],      suffix: 'm(maj7)', label: 'Minor-Major 7th' },
-        { intervals: [0, 4, 8, 11],      suffix: 'maj7♯5', label: 'Augmented Major 7th' },
-        { intervals: [0, 4, 7, 9],       suffix: '6',      label: 'Major 6th' },
-        { intervals: [0, 3, 7, 9],       suffix: 'm6',     label: 'Minor 6th' },
-        { intervals: [0, 2, 4, 7],       suffix: 'add9',   label: 'Major add9' },
+        { intervals: [0, 4, 8, 11],      suffix: 'maj7♯5',  label: 'Augmented Major 7th' },
+        { intervals: [0, 4, 8, 10],      suffix: '7♯5',     label: 'Augmented Dominant 7th' },
+        { intervals: [0, 4, 6, 10],      suffix: '7♭5',     label: 'Dominant 7♭5' },
+        { intervals: [0, 4, 6, 11],      suffix: 'maj7♭5',  label: 'Major 7♭5' },
+        { intervals: [0, 4, 7, 9],       suffix: '6',       label: 'Major 6th' },
+        { intervals: [0, 3, 7, 9],       suffix: 'm6',      label: 'Minor 6th' },
+        { intervals: [0, 2, 4, 7],       suffix: 'add9',    label: 'Major add9' },
         { intervals: [0, 2, 3, 7],       suffix: 'm(add9)', label: 'Minor add9' },
-        { intervals: [0, 2, 4, 7, 11],   suffix: 'maj9',   label: 'Major 9th' },
-        { intervals: [0, 2, 3, 7, 10],   suffix: 'm9',     label: 'Minor 9th' },
-        { intervals: [0, 2, 4, 7, 10],   suffix: '9',      label: 'Dominant 9th' },
-        { intervals: [0, 5, 7, 10],      suffix: '7sus4',  label: 'Dominant 7sus4' },
+        { intervals: [0, 2, 4, 7, 11],   suffix: 'maj9',    label: 'Major 9th' },
+        { intervals: [0, 2, 3, 7, 10],   suffix: 'm9',      label: 'Minor 9th' },
+        { intervals: [0, 2, 4, 7, 10],   suffix: '9',       label: 'Dominant 9th' },
+        { intervals: [0, 5, 7, 10],      suffix: '7sus4',   label: 'Dominant 7sus4' },
       ];
 
       function useFlatsForScale(root, scaleKey) {
         if (FLAT_ROOTS.has(root)) return true;
-        if (['minor', 'dorian', 'phrygian', 'harmonicMinor', 'pentMinor', 'blues'].includes(scaleKey) && (root === 0 || root === 2 || root === 7)) {
+        const FLAT_LEANING = [
+          'minor', 'dorian', 'phrygian', 'locrian', 'harmonicMinor', 'melodicMinor',
+          'phrygianDominant', 'mixolydianFlat6', 'altered', 'pentMinor', 'blues',
+          'dimHalfWhole', 'dimWholeHalf', 'hirajoshi', 'insen',
+        ];
+        if (FLAT_LEANING.includes(scaleKey) && (root === 0 || root === 2 || root === 7)) {
           return true;
         }
         return false;
@@ -1024,15 +1084,91 @@
         };
       }
 
+      function labelIntervalsAsChord(rootName, relIntervals) {
+        const sorted = [...new Set(relIntervals.map(iv => ((iv % 12) + 12) % 12))].sort((a, b) => a - b);
+        for (const pat of CHORD_PATTERNS) {
+          if (pat.intervals.length === sorted.length && pat.intervals.every((v, i) => v === sorted[i])) {
+            return { symbol: `${rootName}${pat.suffix}`, suffix: pat.suffix };
+          }
+        }
+        return { symbol: `${rootName}(${sorted.slice(1).join(',')})`, suffix: '' };
+      }
+
       function buildDiatonicChords(root, scaleKey, useSevenths) {
         const scale = SCALES[scaleKey];
         const preferFlat = useFlatsForScale(root, scaleKey);
         const ivs = scale.intervals;
         const n = ivs.length;
-        const ROMAN_UPPER = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-        const ROMAN_LOWER = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
+        const ROMAN_UPPER = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+        const ROMAN_LOWER = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii'];
         const baseOctaveMidi = 48 + root; // C3..B3
+        const scalePcSet = new Set(ivs.map(iv => (root + iv) % 12));
+        const hasRel = (basePc, semi) => scalePcSet.has((basePc + semi) % 12);
 
+        // 1. Whole Tone Scale (6 notes): every degree yields an Augmented triad (+) or 7♯5
+        if (scaleKey === 'wholeTone') {
+          return ivs.map((semi, deg) => {
+            const pc = (root + semi) % 12;
+            const mRoot = baseOctaveMidi + semi;
+            const intervals = useSevenths ? [0, 4, 8, 10] : [0, 4, 8];
+            const notes = intervals.map(iv => mRoot + iv).map(m => m > 76 ? m - 12 : m);
+            const rootName = pcName(pc, preferFlat);
+            return {
+              degree: deg + 1,
+              roman: useSevenths ? `${ROMAN_UPPER[deg]}+7` : `${ROMAN_UPPER[deg]}+`,
+              symbol: `${rootName}${useSevenths ? '7♯5' : 'aug'}`,
+              notes,
+            };
+          });
+        }
+
+        // 2. Augmented (Hexatonic) Scale (6 notes): alternating Major/Aug & Minor/Aug chords strictly inside scale
+        if (scaleKey === 'augmented') {
+          return ivs.map((semi, deg) => {
+            const pc = (root + semi) % 12;
+            const mRoot = baseOctaveMidi + semi;
+            let intervals;
+            if (hasRel(pc, 4) && hasRel(pc, 8)) {
+              intervals = useSevenths && hasRel(pc, 11) ? [0, 4, 8, 11] : [0, 4, 8];
+            } else if (hasRel(pc, 3) && hasRel(pc, 7)) {
+              intervals = useSevenths && hasRel(pc, 11) ? [0, 3, 7, 11] : [0, 3, 7];
+            } else {
+              intervals = [0, 4, 8];
+            }
+            const notes = intervals.map(iv => mRoot + iv).map(m => m > 76 ? m - 12 : m);
+            const rootName = pcName(pc, preferFlat);
+            const { symbol, suffix } = labelIntervalsAsChord(rootName, intervals);
+            const isMin = suffix.startsWith('m') && !suffix.startsWith('maj');
+            return { degree: deg + 1, roman: `${isMin ? ROMAN_LOWER[deg] : ROMAN_UPPER[deg]}`, symbol, notes };
+          });
+        }
+
+        // 3. Diminished (Octatonic, 8 notes): scale-pure Dom7 / m7 / dim7 chords on each degree
+        if (n === 8) {
+          return ivs.map((semi, deg) => {
+            const pc = (root + semi) % 12;
+            const mRoot = baseOctaveMidi + semi;
+            let intervals;
+            if (hasRel(pc, 4) && hasRel(pc, 7)) {
+              intervals = useSevenths && hasRel(pc, 10) ? [0, 4, 7, 10] : [0, 4, 7];
+            } else if (hasRel(pc, 3) && hasRel(pc, 7)) {
+              intervals = useSevenths && hasRel(pc, 10) ? [0, 3, 7, 10] : [0, 3, 7];
+            } else {
+              intervals = useSevenths && hasRel(pc, 9) ? [0, 3, 6, 9] : [0, 3, 6];
+            }
+            const notes = intervals.map(iv => mRoot + iv).map(m => m > 76 ? m - 12 : m);
+            const rootName = pcName(pc, preferFlat);
+            const { symbol, suffix } = labelIntervalsAsChord(rootName, intervals);
+            const isLow = suffix.startsWith('m') && !suffix.startsWith('maj') || suffix.startsWith('dim');
+            let roman = isLow ? ROMAN_LOWER[deg] : ROMAN_UPPER[deg];
+            if (suffix === 'dim') roman += '°';
+            else if (suffix === 'dim7') roman += '°7';
+            else if (suffix === '7' || suffix === 'm7') roman += '7';
+            return { degree: deg + 1, roman, symbol, notes };
+          });
+        }
+
+        // 4. All 7-note Diatonic, Minor, Jazz/Rock & Exotic Modes (stacking scale thirds)
         if (n === 7) {
           return ivs.map((semi, deg) => {
             const getNote = (stepOffset) => {
@@ -1056,6 +1192,13 @@
             else if (d3 === 3 && d5 === 7) { quality = 'm'; isMinor = true; }
             else if (d3 === 3 && d5 === 6) { quality = '°'; isDim = true; }
             else if (d3 === 4 && d5 === 8) { quality = '+'; isAug = true; }
+            else if (d3 === 4 && d5 === 6) { quality = '♭5'; }
+            else if (d3 === 2 && d5 === 7) { quality = 'sus2'; }
+            else if (d3 === 5 && d5 === 7) { quality = 'sus4'; }
+            else {
+              const matched = labelIntervalsAsChord('', [0, d3, d5]);
+              quality = matched.suffix || '•';
+            }
 
             let seventhLabel = '';
             if (useSevenths) {
@@ -1069,24 +1212,35 @@
               else if (d3 === 3 && d5 === 6 && d7 === 10) seventhLabel = 'ø7';
               else if (d3 === 3 && d5 === 6 && d7 === 9) seventhLabel = '°7';
               else if (d3 === 4 && d5 === 8 && d7 === 11) seventhLabel = 'maj7♯5';
+              else if (d3 === 4 && d5 === 8 && d7 === 10) seventhLabel = '7♯5';
+              else if (d3 === 4 && d5 === 6 && d7 === 10) seventhLabel = '7♭5';
+              else if (d3 === 4 && d5 === 6 && d7 === 11) seventhLabel = 'maj7♭5';
+              else if (d3 === 5 && d5 === 7 && d7 === 10) seventhLabel = '7sus4';
+              else {
+                const matched = labelIntervalsAsChord('', [0, d3, d5, d7]);
+                seventhLabel = matched.suffix || `${quality === '°' ? 'dim' : quality}7`;
+              }
             }
 
             let roman = (isMinor || isDim) ? ROMAN_LOWER[deg] : ROMAN_UPPER[deg];
-            if (isDim && !useSevenths) roman += '°';
-            if (isAug && !useSevenths) roman += '+';
-            if (useSevenths) {
+            if (!useSevenths) {
+              if (isDim) roman += '°';
+              else if (isAug) roman += '+';
+              else if (quality === '♭5') roman += '♭5';
+            } else {
               if (seventhLabel === 'ø7') roman += 'ø7';
               else if (seventhLabel === '°7') roman += '°7';
               else if (seventhLabel === 'maj7') roman += 'maj7';
               else if (seventhLabel === 'mM7') roman += 'M7';
-              else if (seventhLabel === 'maj7♯5') roman += '+7';
+              else if (seventhLabel === 'maj7♯5' || seventhLabel === '7♯5') roman += '+7';
+              else if (seventhLabel === '7♭5' || seventhLabel === 'maj7♭5') roman += '♭5';
               else roman += '7';
             }
 
             const rootName = pcName((root + semi) % 12, preferFlat);
             const symbol = useSevenths
               ? `${rootName}${seventhLabel}`
-              : `${rootName}${quality === '°' ? 'dim' : quality}`;
+              : `${rootName}${quality === '°' ? 'dim' : quality === '+' ? 'aug' : quality}`;
 
             // Keep pad voicings comfortably centered around C3–E5
             const shiftedNotes = notes.map(m => m > 76 ? m - 12 : m);
@@ -1094,15 +1248,26 @@
           });
         }
 
-        // For 5-note / 6-note scales (Pentatonic / Blues), provide musical chords on each degree
+        // 5. 5-note & 6-note Pentatonic / Blues / Japanese scales
         return ivs.map((semi, deg) => {
           const pc = (root + semi) % 12;
-          const mRoot = 48 + root + semi;
-          const isMinorish = scaleKey !== 'pentMajor' && (deg === 0 || deg === 2);
-          const third = isMinorish ? 3 : 4;
-          const notes = useSevenths ? [mRoot, mRoot + third, mRoot + 7, mRoot + 10] : [mRoot, mRoot + third, mRoot + 7];
+          const mRoot = baseOctaveMidi + semi;
+          let intervals;
+          if (scaleKey === 'hirajoshi' || scaleKey === 'insen') {
+            if (hasRel(pc, 3) && hasRel(pc, 7)) intervals = useSevenths && hasRel(pc, 10) ? [0, 3, 7, 10] : [0, 3, 7];
+            else if (hasRel(pc, 4) && hasRel(pc, 7)) intervals = useSevenths && hasRel(pc, 11) ? [0, 4, 7, 11] : [0, 4, 7];
+            else if (hasRel(pc, 5) && hasRel(pc, 7)) intervals = useSevenths && hasRel(pc, 10) ? [0, 5, 7, 10] : [0, 5, 7];
+            else if (hasRel(pc, 2) && hasRel(pc, 7)) intervals = [0, 2, 7];
+            else intervals = [0, 5, 7];
+          } else {
+            const isMajorScale = scaleKey === 'pentMajor' || scaleKey === 'majorBlues';
+            const isMinorish = isMajorScale ? (deg === n - 1 || deg === 1) : (deg === 0 || deg === 2);
+            const third = isMinorish ? 3 : 4;
+            intervals = useSevenths ? [0, third, 7, 10] : [0, third, 7];
+          }
+          const notes = intervals.map(iv => mRoot + iv).map(m => m > 76 ? m - 12 : m);
           const rootName = pcName(pc, preferFlat);
-          const symbol = `${rootName}${isMinorish ? 'm' : ''}${useSevenths ? '7' : ''}`;
+          const { symbol } = labelIntervalsAsChord(rootName, intervals);
           return { degree: deg + 1, roman: `${deg + 1}`, symbol, notes };
         });
       }
@@ -2601,6 +2766,13 @@
         const padsGrid = document.getElementById('chordPadsGrid');
         padsGrid.innerHTML = '';
         const chords = buildDiatonicChords(state.scaleRoot, state.scaleType, state.useSevenths);
+        const SM_COLS = {
+          5: 'sm:grid-cols-5',
+          6: 'sm:grid-cols-6',
+          7: 'sm:grid-cols-7',
+          8: 'sm:grid-cols-8',
+        };
+        padsGrid.className = `grid grid-cols-4 ${SM_COLS[chords.length] || 'sm:grid-cols-7'} gap-1.5 sm:gap-2`;
 
         chords.forEach((ch, idx) => {
           const btn = document.createElement('button');
@@ -2967,7 +3139,26 @@
         if (qualityKey === 'diatonic_triad' || qualityKey === 'diatonic_7th') {
           const ivs = SCALES[state.scaleType].intervals;
           const useSeventh = qualityKey === 'diatonic_7th';
-          if (ivs.length === 7) {
+          const scalePcSet = new Set(ivs.map(iv => (state.scaleRoot + iv) % 12));
+          const hasRel = (basePc, semi) => scalePcSet.has((basePc + semi) % 12);
+          const rootPc = rootMidi % 12;
+
+          if (state.scaleType === 'wholeTone') {
+            notes = (useSeventh ? [0, 4, 8, 10] : [0, 4, 8]).map(iv => rootMidi + iv);
+          } else if (state.scaleType === 'augmented') {
+            const rel = (hasRel(rootPc, 4) && hasRel(rootPc, 8))
+              ? (useSeventh && hasRel(rootPc, 11) ? [0, 4, 8, 11] : [0, 4, 8])
+              : (hasRel(rootPc, 3) && hasRel(rootPc, 7))
+                ? (useSeventh && hasRel(rootPc, 11) ? [0, 3, 7, 11] : [0, 3, 7])
+                : [0, 4, 8];
+            notes = rel.map(iv => rootMidi + iv);
+          } else if (ivs.length === 8) {
+            let rel;
+            if (hasRel(rootPc, 4) && hasRel(rootPc, 7)) rel = useSeventh && hasRel(rootPc, 10) ? [0, 4, 7, 10] : [0, 4, 7];
+            else if (hasRel(rootPc, 3) && hasRel(rootPc, 7)) rel = useSeventh && hasRel(rootPc, 10) ? [0, 3, 7, 10] : [0, 3, 7];
+            else rel = useSeventh && hasRel(rootPc, 9) ? [0, 3, 6, 9] : [0, 3, 6];
+            notes = rel.map(iv => rootMidi + iv);
+          } else if (ivs.length === 7) {
             const scaleMidis = [];
             for (let oct = 0; oct <= 9; oct++) {
               for (const iv of ivs) {
@@ -2983,11 +3174,20 @@
             }
             const offsets = useSeventh ? [0, 2, 4, 6] : [0, 2, 4];
             notes = offsets.map(o => scaleMidis[idx + o]).filter(m => m !== undefined);
+          } else if (state.scaleType === 'hirajoshi' || state.scaleType === 'insen') {
+            let rel;
+            if (hasRel(rootPc, 3) && hasRel(rootPc, 7)) rel = useSeventh && hasRel(rootPc, 10) ? [0, 3, 7, 10] : [0, 3, 7];
+            else if (hasRel(rootPc, 4) && hasRel(rootPc, 7)) rel = useSeventh && hasRel(rootPc, 11) ? [0, 4, 7, 11] : [0, 4, 7];
+            else if (hasRel(rootPc, 5) && hasRel(rootPc, 7)) rel = useSeventh && hasRel(rootPc, 10) ? [0, 5, 7, 10] : [0, 5, 7];
+            else if (hasRel(rootPc, 2) && hasRel(rootPc, 7)) rel = [0, 2, 7];
+            else rel = [0, 5, 7];
+            notes = rel.map(iv => rootMidi + iv);
           } else {
             // Pentatonic / Blues fallback matching buildDiatonicChords
-            const relPc = ((rootMidi % 12) - state.scaleRoot + 12) % 12;
+            const relPc = (rootPc - state.scaleRoot + 12) % 12;
             const deg = Math.max(0, ivs.indexOf(relPc));
-            const isMinorish = state.scaleType !== 'pentMajor' && (deg === 0 || deg === 2);
+            const isMajorScale = state.scaleType === 'pentMajor' || state.scaleType === 'majorBlues';
+            const isMinorish = isMajorScale ? (deg === ivs.length - 1 || deg === 1) : (deg === 0 || deg === 2);
             const third = isMinorish ? 3 : 4;
             notes = useSeventh
               ? [rootMidi, rootMidi + third, rootMidi + 7, rootMidi + 10]
