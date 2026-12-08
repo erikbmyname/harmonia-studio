@@ -314,6 +314,44 @@
       pointer-events: none;
       z-index: 12;
     }
+
+    .pr-loop-band {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(59, 130, 246, 0.14);
+      border-left: 2px solid var(--primary);
+      border-right: 2px solid var(--primary);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .pr-section-flag {
+      position: absolute;
+      top: 1px;
+      padding: 0 5px;
+      border-radius: 3px;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 14px;
+      background: var(--primary);
+      color: var(--primary-foreground);
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0.92;
+    }
+
+    .overview-viewport-box {
+      position: absolute;
+      top: 1px;
+      bottom: 1px;
+      border-radius: 3px;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.55);
+      pointer-events: none;
+      z-index: 8;
+    }
   
   </style>
 </head>
@@ -340,7 +378,11 @@
 
         <!-- Primary Transport Controls -->
         <div class="flex flex-wrap items-center gap-2">
-          <button id="btnPlay" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:scale-[0.98] transition cursor-pointer" title="Play / Stop Loop (Space)">
+          <button id="btnRewind" type="button" class="inline-flex items-center justify-center px-2 py-1.5 rounded-lg text-xs font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer transition" title="Return to Bar 1.1 (Home)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="5" width="3" height="14" rx="1"></rect><polygon points="20 5 9 12 20 19 20 5"></polygon></svg>
+          </button>
+
+          <button id="btnPlay" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:scale-[0.98] transition cursor-pointer" title="Play / Stop from cursor (Space)">
             <svg id="iconPlay" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
             <svg id="iconStop" class="hidden" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"></rect></svg>
             <span id="labelPlay">Play</span>
@@ -351,21 +393,29 @@
             <span id="labelRecord">Record</span>
           </button>
 
-          <!-- Live Bar.Beat Readout -->
+          <!-- Live Bar.Beat & Total Song Duration Readout -->
           <div class="px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] font-mono text-xs tabular-nums flex items-center gap-2">
             <span id="transportClock" class="font-semibold">1.1</span>
             <span class="text-[var(--muted-foreground)]">/</span>
-            <span id="loopDurationReadout" class="text-[var(--muted-foreground)]">4.4s</span>
+            <span id="loopDurationReadout" class="text-[var(--muted-foreground)]">0:35</span>
           </div>
 
           <!-- Preset Example Loader -->
-          <select id="presetSelect" aria-label="Load starter rock progression" class="px-2.5 py-1.5 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer focus:outline-none">
+          <select id="presetSelect" aria-label="Load starter rock song or progression" class="px-2.5 py-1.5 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer focus:outline-none">
             <option value="">Load Rock Example…</option>
-            <option value="classic_rock">Classic Rock Anthem (A Mixolydian)</option>
-            <option value="pop_rock">Pop-Rock Chorus (I–V–vi–IV in C)</option>
-            <option value="blues_rock">Blues-Rock Riff (E Blues)</option>
-            <option value="rock_ballad">Rock Ballad (A Minor 6/8)</option>
+            <option value="full_rock_song">Full Rock Song (16 Bars: Intro–Verse–Chorus–Outro)</option>
+            <option value="classic_rock">Classic Rock Anthem (4 Bars · A Mixolydian)</option>
+            <option value="pop_rock">Pop-Rock Chorus (4 Bars · I–V–vi–IV in C)</option>
+            <option value="blues_rock">Blues-Rock Riff (2 Bars · E Blues)</option>
+            <option value="rock_ballad">Rock Ballad (4 Bars · A Minor 6/8)</option>
           </select>
+
+          <!-- Save / Load Song JSON -->
+          <div class="inline-flex items-center rounded-lg bg-[var(--content)] border border-[var(--border)] overflow-hidden">
+            <button id="btnSaveProject" type="button" class="px-2 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--card)] cursor-pointer transition" title="Export full song project as JSON file">Save</button>
+            <button id="btnLoadProject" type="button" class="px-2 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--card)] border-l border-[var(--card-border)] cursor-pointer transition" title="Load a saved Harmonia song JSON file">Load</button>
+            <input id="projectFileInput" type="file" accept=".json,application/json" class="hidden" />
+          </div>
 
           <!-- Hardware MIDI Controller Toggle -->
           <button id="btnToggleMidi" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer transition" title="Connect USB / Bluetooth MIDI keyboard (e.g., Donner Starrykey-37 Play)">
@@ -400,28 +450,43 @@
         <textarea id="exportTextarea" readonly="" rows="5" class="w-full p-2 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"></textarea>
       </div>
 
-      <!-- Preset Interval & Timing Bar -->
+      <!-- Song Length, Loop Range & Timing Bar -->
       <div id="timingBar" class="hidden sm:flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mt-3 pt-3 border-t border-[var(--card-border)] text-xs">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <!-- Loop Interval Preset -->
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <!-- Full-Song Length Controls (1 to 256 Bars) -->
           <div class="flex items-center gap-1.5">
-            <span class="text-[var(--muted-foreground)] font-medium">Loop Interval</span>
-            <div id="loopBarsGroup" class="inline-flex rounded-lg bg-[var(--content)] border border-[var(--card-border)] p-0.5" role="group" aria-label="Loop Length">
-              <button type="button" data-bars="1" class="loop-bar-btn px-2 py-1 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">1 Bar</button>
-              <button type="button" data-bars="2" class="loop-bar-btn px-2 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition">2 Bars</button>
-              <button type="button" data-bars="4" class="loop-bar-btn px-2 py-1 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">4 Bars</button>
+            <span class="text-[var(--muted-foreground)] font-medium">Song Bars</span>
+            <div id="loopBarsGroup" class="inline-flex rounded-lg bg-[var(--content)] border border-[var(--card-border)] p-0.5" role="group" aria-label="Song Length Presets">
+              <button type="button" data-bars="4" class="loop-bar-btn px-1.5 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">4</button>
+              <button type="button" data-bars="8" class="loop-bar-btn px-1.5 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">8</button>
+              <button type="button" data-bars="16" class="loop-bar-btn px-1.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition">16</button>
+              <button type="button" data-bars="32" class="loop-bar-btn px-1.5 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">32</button>
+              <button type="button" data-bars="64" class="loop-bar-btn px-1.5 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">64</button>
             </div>
+            <input id="songBarsInput" type="number" min="1" max="256" value="16" aria-label="Custom song length in bars" class="w-14 px-1.5 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] text-xs font-mono tabular-nums text-[var(--foreground)]" title="Total bars in the song (1–256)" />
+            <button id="btnAdd4Bars" type="button" class="px-1.5 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] text-xs font-mono cursor-pointer transition" title="Append 4 more bars to the song">+4</button>
+          </div>
+
+          <!-- Cycle Loop Range (Work on a specific section of a long song) -->
+          <div class="flex items-center gap-1.5">
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none" title="Loop only the selected bar range instead of the entire song">
+              <input id="chkLoopRange" type="checkbox" class="accent-[var(--primary)] cursor-pointer">
+              <span class="text-[var(--muted-foreground)] font-medium">Loop</span>
+            </label>
+            <input id="loopStartBarInput" type="number" min="1" max="256" value="1" aria-label="Loop start bar" class="w-12 px-1.5 py-0.5 rounded-md bg-[var(--content)] border border-[var(--border)] text-xs font-mono tabular-nums text-[var(--foreground)]" title="Loop start bar" />
+            <span class="text-[var(--muted-foreground)]">–</span>
+            <input id="loopEndBarInput" type="number" min="1" max="256" value="4" aria-label="Loop end bar" class="w-12 px-1.5 py-0.5 rounded-md bg-[var(--content)] border border-[var(--border)] text-xs font-mono tabular-nums text-[var(--foreground)]" title="Loop end bar (inclusive)" />
           </div>
 
           <!-- Quantize / Snap Interval Preset -->
           <div class="flex items-center gap-1.5">
-            <label for="quantizeSelect" class="text-[var(--muted-foreground)] font-medium">Snap Grid</label>
+            <label for="quantizeSelect" class="text-[var(--muted-foreground)] font-medium">Rec Snap</label>
             <select id="quantizeSelect" class="px-2 py-1 rounded-md text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
-              <option value="0">Free (Unquantized)</option>
-              <option value="1">1/4 Note (Quarter)</option>
-              <option value="0.5" selected="">1/8 Note (Eighth)</option>
-              <option value="0.25">1/16 Note (Sixteenth)</option>
-              <option value="0.3333333">1/8 Triplet</option>
+              <option value="0">Free</option>
+              <option value="1">1/4</option>
+              <option value="0.5" selected="">1/8</option>
+              <option value="0.25">1/16</option>
+              <option value="0.3333333">1/8T</option>
             </select>
           </div>
 
@@ -436,9 +501,9 @@
           </div>
 
           <!-- Tempo BPM -->
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5">
             <label for="bpmSlider" class="text-[var(--muted-foreground)] font-medium">BPM</label>
-            <input id="bpmSlider" type="range" min="60" max="180" value="110" class="w-24 cursor-pointer">
+            <input id="bpmSlider" type="range" min="60" max="180" value="110" class="w-20 cursor-pointer">
             <span id="bpmValue" class="font-mono tabular-nums font-semibold w-8">110</span>
             <button id="btnTapTempo" type="button" class="px-2 py-1 rounded-md bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--border)] text-xs cursor-pointer transition">Tap</button>
           </div>
@@ -454,9 +519,9 @@
             <input id="chkCountIn" type="checkbox" checked="" class="accent-[var(--primary)] cursor-pointer">
             <span>Count-In</span>
           </label>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none" title="Automatically finish recording after one full loop interval and continue playback">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none" title="Automatically finish recording after one pass of the loop range or song">
             <input id="chkAutoStopRec" type="checkbox" checked="" class="accent-[var(--primary)] cursor-pointer">
-            <span>1-Pass Auto-Play</span>
+            <span>1-Pass Rec</span>
           </label>
         </div>
       </div>
@@ -660,10 +725,13 @@
 
         <div class="flex flex-wrap items-center gap-1.5">
           <span id="recordStatusBadge" class="hidden px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--error)] text-[var(--primary-foreground)]"></span>
+          <button id="btnToggleArrange" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition" title="Show or hide Bar Copy / Duplicate arrangement tools">
+            Arrange Bars
+          </button>
           <button id="btnTogglePianoRoll" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition" title="Show or hide the interactive Piano-Roll note &amp; chord editor">
             <span>Piano Roll</span>
           </button>
-          <button id="btnUndoTake" type="button" disabled="" class="px-2.5 py-1 rounded-lg text-xs bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition" title="Undo last recorded take or manual note/chord entry">
+          <button id="btnUndoTake" type="button" disabled="" class="px-2.5 py-1 rounded-lg text-xs bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition" title="Undo last recorded take, manual entry, or bar copy">
             Undo
           </button>
           <button id="btnQuantizeTrack" type="button" class="px-2.5 py-1 rounded-lg text-xs bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--border)] text-[var(--foreground)] cursor-pointer transition" title="Snap active track notes to current grid interval">
@@ -675,24 +743,66 @@
         </div>
       </div>
 
-      <!-- Loop Timeline / Multi-Track Lanes -->
+      <!-- Song Sections Strip (Click to jump, ↻ to loop that section) -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-xs">
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+          <span class="text-[var(--muted-foreground)] font-medium shrink-0">Sections</span>
+          <div id="sectionsStrip" class="flex flex-wrap items-center gap-1"></div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <input id="sectionNameInput" type="text" list="rockSectionSuggestions" placeholder="Section name…" class="w-28 sm:w-32 px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+          <datalist id="rockSectionSuggestions">
+            <option value="Intro"></option>
+            <option value="Verse 1"></option>
+            <option value="Pre-Chorus"></option>
+            <option value="Chorus"></option>
+            <option value="Verse 2"></option>
+            <option value="Bridge"></option>
+            <option value="Guitar Solo"></option>
+            <option value="Outro"></option>
+          </datalist>
+          <button id="btnAddSection" type="button" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition" title="Add section marker at current cursor bar">+ Mark Bar</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Arrange / Copy & Duplicate Bars Drawer -->
+      <div id="arrangeBar" class="hidden px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-semibold text-[var(--foreground)]">Arrange Phrase:</span>
+          <span class="text-[var(--muted-foreground)]">Bars</span>
+          <input id="copyFromBar" type="number" min="1" max="256" value="1" class="w-12 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono tabular-nums text-[var(--foreground)]" aria-label="Source start bar" />
+          <span class="text-[var(--muted-foreground)]">–</span>
+          <input id="copyToBar" type="number" min="1" max="256" value="4" class="w-12 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono tabular-nums text-[var(--foreground)]" aria-label="Source end bar" />
+          <span class="text-[var(--muted-foreground)]">→ Bar</span>
+          <input id="copyDestBar" type="number" min="1" max="256" value="5" class="w-12 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono tabular-nums text-[var(--foreground)]" aria-label="Destination start bar" />
+          <select id="copyScopeSelect" class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+            <option value="all">Full Band (All 6 Tracks)</option>
+            <option value="active">Active Track Only</option>
+          </select>
+          <button id="btnCopyBars" type="button" class="px-2.5 py-0.5 rounded-md font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition" title="Copy notes from source bars to destination bar (auto-expands song length if needed)">Copy</button>
+          <button id="btnClearBars" type="button" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] hover:border-[var(--error)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition" title="Clear notes within the source bar range">Clear Range</button>
+        </div>
+        <span id="arrangeStatusText" class="font-mono text-[var(--muted-foreground)]">Duplicate verses, choruses &amp; drum grooves across the song</span>
+      </div>
+
+      <!-- Full-Song Arrangement Overview / Minimap -->
       <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg overflow-hidden">
-        <!-- Beat Ruler Header -->
+        <!-- Clickable Overview Beat Ruler Header -->
         <div class="flex items-center border-b border-[var(--card-border)] bg-[var(--card)]/50">
           <div class="w-40 sm:w-48 shrink-0 px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] border-r border-[var(--card-border)] flex items-center justify-between">
-            <span>Tracks</span>
+            <span>Song Map</span>
             <span id="totalNotesBadge" class="font-mono tabular-nums text-[var(--muted-foreground)]">0 notes</span>
           </div>
-          <div id="timelineRuler" class="relative flex-1 h-7 overflow-hidden"></div>
+          <div id="timelineRuler" class="relative flex-1 h-7 overflow-hidden cursor-pointer" title="Click anywhere on Song Map ruler to seek &amp; scroll Piano Roll"></div>
         </div>
 
         <!-- Track Lanes Container -->
         <div id="tracksContainer" class="divide-y divide-[var(--card-border)] relative"></div>
       </div>
 
-      <!-- Interactive Mini Piano-Roll Grid (Manual Note & Whole-Chord Editor) -->
+      <!-- Interactive Full-Song Piano-Roll / Drum Grid (Horizontal Scroll + Zoom) -->
       <div id="pianoRollPanel" class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg overflow-hidden">
-        <!-- Row 1: Brush Mode (Note / Chord), Chord Options, Duration & Grid -->
+        <!-- Row 1: Brush Mode (Note / Chord), Chord Options, Duration, Grid, Zoom & Follow -->
         <div class="px-3 py-2 bg-[var(--card)]/70 border-b border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-semibold text-[var(--foreground)] inline-flex items-center gap-1.5">
@@ -739,20 +849,20 @@
 
           <div class="flex flex-wrap items-center gap-2">
             <label class="inline-flex items-center gap-1">
-              <span class="text-[var(--muted-foreground)]">Length</span>
-              <select id="prDurationSelect" class="px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+              <span class="text-[var(--muted-foreground)]">Len</span>
+              <select id="prDurationSelect" class="px-1.5 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
                 <option value="0.25">1/16</option>
                 <option value="0.5">1/8</option>
-                <option value="1" selected="">1/4 (1 beat)</option>
-                <option value="2">1/2 (2 beats)</option>
-                <option value="3">3/4 (3 beats)</option>
+                <option value="1" selected="">1/4</option>
+                <option value="2">1/2</option>
+                <option value="3">3/4</option>
                 <option value="bar">1 Bar</option>
               </select>
             </label>
 
             <label class="inline-flex items-center gap-1">
               <span class="text-[var(--muted-foreground)]">Grid</span>
-              <select id="prGridSelect" class="px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+              <select id="prGridSelect" class="px-1.5 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
                 <option value="1">1/4</option>
                 <option value="0.5" selected="">1/8</option>
                 <option value="0.25">1/16</option>
@@ -760,7 +870,19 @@
               </select>
             </label>
 
-            <label id="prScaleFoldLabel" class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[var(--foreground)]" title="Show only rows belonging to the active scale">
+            <!-- Horizontal Zoom Controls -->
+            <div class="inline-flex items-center gap-1" title="Horizontal zoom (pixels per beat)">
+              <button id="btnPrZoomOut" type="button" class="w-5 h-5 rounded bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] font-mono cursor-pointer flex items-center justify-center">−</button>
+              <input id="prZoomSlider" type="range" min="20" max="120" value="56" class="w-16 cursor-pointer" aria-label="Piano roll horizontal zoom" />
+              <button id="btnPrZoomIn" type="button" class="w-5 h-5 rounded bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] font-mono cursor-pointer flex items-center justify-center">+</button>
+            </div>
+
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none text-[var(--foreground)]" title="Automatically scroll the Piano Roll to follow the playhead">
+              <input id="chkPrFollow" type="checkbox" checked="" class="accent-[var(--primary)] cursor-pointer">
+              <span>Follow</span>
+            </label>
+
+            <label id="prScaleFoldLabel" class="inline-flex items-center gap-1 cursor-pointer select-none text-[var(--foreground)]" title="Show only rows belonging to the active scale">
               <input id="chkPrScaleFold" type="checkbox" class="accent-[var(--primary)] cursor-pointer">
               <span>Scale Rows</span>
             </label>
@@ -799,21 +921,21 @@
           </div>
         </div>
 
-        <!-- Scrollable Vertical Piano / Drum Kit + Clickable Pitch×Beat Grid -->
-        <div id="prScrollViewport" class="pr-viewport studio-scroll">
-          <div class="min-w-[640px]">
+        <!-- Horizontally & Vertically Scrollable Full-Song Piano Roll / Drum Grid -->
+        <div id="prScrollViewport" class="pr-viewport studio-scroll" style="max-height: 340px;">
+          <div id="prScrollInner" style="min-width: 720px;">
             <!-- Sticky Piano Roll Beat Ruler -->
             <div class="sticky top-0 z-30 flex items-stretch bg-[var(--card)] border-b border-[var(--border)]">
-              <div id="prKeyColHeader" class="w-20 shrink-0 px-1.5 py-1 text-[10px] font-mono text-[var(--muted-foreground)] border-r border-[var(--border)] flex items-center justify-center">
+              <div id="prKeyColHeader" class="sticky left-0 z-40 w-20 shrink-0 px-1.5 py-1 text-[10px] font-mono text-[var(--muted-foreground)] bg-[var(--card)] border-r border-[var(--border)] flex items-center justify-center">
                 Pitch
               </div>
-              <div id="pianoRollRuler" class="relative flex-1 h-6 cursor-pointer overflow-hidden" title="Click ruler to move Step Cursor"></div>
+              <div id="pianoRollRuler" class="relative shrink-0 h-7 cursor-pointer overflow-hidden" title="Click ruler to seek playback &amp; move Step Cursor"></div>
             </div>
 
-            <!-- Piano Keys / Drum Labels Column + Grid Body -->
+            <!-- Piano Keys / Drum Labels Column + Pixel-Scaled Grid Body -->
             <div class="flex items-stretch">
               <div id="pianoRollKeys" class="sticky left-0 z-20 w-20 shrink-0 border-r border-[var(--border)] bg-[var(--card)]"></div>
-              <div id="pianoRollGrid" class="relative flex-1 cursor-crosshair overflow-hidden"></div>
+              <div id="pianoRollGrid" class="relative shrink-0 cursor-crosshair overflow-hidden"></div>
             </div>
           </div>
         </div>
@@ -1941,14 +2063,25 @@
         takeCounter: 0,
         takeHistory: [], // array of { takeId, instrumentId }
 
-        // Transport & Interval Settings
+        // Transport & Full-Song Settings
         bpm: 110,
         beatsPerBar: 4,
-        loopBars: 2,
+        loopBars: 16, // Total song length in bars (1..256)
+        loopRange: {
+          enabled: false,
+          startBar: 1,
+          endBar: 4,
+        },
+        sections: [
+          { id: 'sec_1', name: 'Intro',   bar: 1 },
+          { id: 'sec_2', name: 'Verse 1', bar: 5 },
+          { id: 'sec_3', name: 'Chorus',  bar: 9 },
+          { id: 'sec_4', name: 'Outro',   bar: 13 },
+        ],
         quantizeBeats: 0.5, // 1/8 note default
         metronome: true,
         countIn: true,
-        autoStopRecord: true, // 1-Pass Auto-Play: stop recording after 1 full loop interval & keep looping playback
+        autoStopRecord: true, // 1-Pass Rec: stop recording after 1 pass of loop range or song
 
         // Live Transport Runtime
         isPlaying: false,
@@ -1978,18 +2111,21 @@
           mappings: {}, // target -> { type: 'cc'|'note', number, channel }
         },
 
-        // Mini Piano-Roll Manual Note & Chord Editor State
+        // Full-Song Piano-Roll / Drum Grid Editor State
         editor: {
           open: true,
+          arrangeOpen: false,
           brushMode: 'note',            // 'note' | 'chord'
           chordQuality: 'diatonic_triad',
           chordInversion: 0,            // 0..3
           durationBeats: 1,             // numeric beats or 'bar'
           gridStep: 0.5,                // 1, 0.5, 0.25, 1/3
+          pxPerBeat: 56,                // horizontal zoom (20..120 px/beat)
+          followPlayhead: true,         // auto-scroll horizontally during playback
           scaleFold: false,             // filter rows to active scale pitches only
           minMidi: 36,                  // C2
           maxMidi: 84,                  // C6
-          cursorBeat: 0,                // step cursor position in beats
+          cursorBeat: 0,                // step cursor & playback start position in beats
           stepStampPads: false,         // clicking Diatonic Chord Pads stamps at cursor
           initialScrolled: false,
         },
@@ -1997,6 +2133,26 @@
 
       function getLoopBeats() {
         return state.loopBars * state.beatsPerBar;
+      }
+
+      function getPlaybackWindow() {
+        const totalBeats = getLoopBeats();
+        if (state.loopRange.enabled) {
+          const sBar = Math.max(1, Math.min(state.loopBars, Math.floor(state.loopRange.startBar) || 1));
+          const eBar = Math.max(sBar, Math.min(state.loopBars, Math.floor(state.loopRange.endBar) || sBar));
+          return {
+            startBeat: (sBar - 1) * state.beatsPerBar,
+            endBeat: eBar * state.beatsPerBar,
+            startBar: sBar,
+            endBar: eBar,
+          };
+        }
+        return {
+          startBeat: 0,
+          endBeat: totalBeats,
+          startBar: 1,
+          endBar: state.loopBars,
+        };
       }
 
       function secondsPerBeat() {
@@ -2013,13 +2169,21 @@
         return Math.round(b * 1000) / 1000;
       }
 
+      function formatSongDuration(totalSec) {
+        const sec = Math.max(0, Math.round(totalSec));
+        const mins = Math.floor(sec / 60);
+        const rem = sec % 60;
+        return `${mins}:${String(rem).padStart(2, '0')}`;
+      }
+
       /* =========================================================================
-       * 4. LOOKAHEAD LOOP SCHEDULER (EXACT INTEGER-STEP WEB AUDIO TIMING)
+       * 4. LOOKAHEAD FULL-SONG SCHEDULER (EXACT INTEGER-STEP WEB AUDIO TIMING)
        * ========================================================================= */
       let schedulerTimer = null;
       const STEPS_PER_BEAT = 12;   // exact integer substeps per beat (supports 16ths & triplets with zero drift)
       let nextStepIndex = 0;       // monotonic integer step counter (negative during count-in)
       let transportOriginSec = 0;  // audioCtx.currentTime when stepIndex === 0
+      let transportStartBeat = 0;  // song beat at stepIndex === 0
       const LOOKAHEAD_SEC = 0.11;
       const pendingVisualTimeouts = [];
 
@@ -2037,18 +2201,33 @@
       }
 
       function getCurrentLoopBeat() {
-        if (!audio.ctx || (!state.isPlaying && !state.isCountingIn)) return 0;
+        if (!audio.ctx || (!state.isPlaying && !state.isCountingIn)) return state.editor.cursorBeat;
         const elapsedBeats = (audio.ctx.currentTime - transportOriginSec) / secondsPerBeat();
         if (elapsedBeats < 0) return elapsedBeats;
-        const total = getLoopBeats();
-        return ((elapsedBeats % total) + total) % total;
+        const win = getPlaybackWindow();
+        const rawBeat = transportStartBeat + elapsedBeats;
+        if (rawBeat < win.endBeat) return rawBeat;
+        const span = Math.max(0.25, win.endBeat - win.startBeat);
+        return win.startBeat + ((rawBeat - win.startBeat) % span);
       }
 
-      function startTransport({ record = false } = {}) {
+      function startTransport({ record = false, fromBeat = null } = {}) {
         const ctx = audio.ensureContext();
         stopTransport(false);
 
         const spb = secondsPerBeat();
+        const totalBeats = getLoopBeats();
+        const win = getPlaybackWindow();
+
+        // Determine starting beat: explicit fromBeat, else cursorBeat (clamped inside loop range if Loop Range is ON)
+        let startBeat = fromBeat !== null ? fromBeat : state.editor.cursorBeat;
+        startBeat = Math.max(0, Math.min(totalBeats - 0.001, startBeat));
+        if (state.loopRange.enabled && (startBeat < win.startBeat || startBeat >= win.endBeat)) {
+          startBeat = win.startBeat;
+        }
+        // Align start beat cleanly to step grid
+        transportStartBeat = Math.round(startBeat * STEPS_PER_BEAT) / STEPS_PER_BEAT;
+
         state.isPlaying = true;
         state.recordAutoStopStep = null;
 
@@ -2057,7 +2236,8 @@
           state.currentTakeId = state.takeCounter;
           state.takeHistory.push({ takeId: state.currentTakeId, instrumentId: state.activeInstrument });
           if (state.autoStopRecord) {
-            state.recordAutoStopStep = getLoopBeats() * STEPS_PER_BEAT;
+            const passBeats = Math.max(1, win.endBeat - win.startBeat);
+            state.recordAutoStopStep = Math.round(passBeats * STEPS_PER_BEAT);
           }
         }
 
@@ -2074,9 +2254,29 @@
           transportOriginSec = ctx.currentTime + 0.05;
         }
 
+        state.currentBeat = transportStartBeat;
         updateTransportUI();
         schedulerTick();
         schedulerTimer = setInterval(schedulerTick, 25);
+      }
+
+      function seekTransport(targetBeat) {
+        const totalBeats = getLoopBeats();
+        const clamped = Math.max(0, Math.min(totalBeats - 0.001, targetBeat));
+        setEditorCursor(clamped);
+        if (state.isPlaying && audio.ctx) {
+          clearPendingVisuals();
+          sendMidiAllNotesOff();
+          transportStartBeat = Math.round(clamped * STEPS_PER_BEAT) / STEPS_PER_BEAT;
+          transportOriginSec = audio.ctx.currentTime + 0.02;
+          nextStepIndex = 0;
+          state.currentBeat = transportStartBeat;
+          updatePlayheadUI(transportStartBeat);
+          schedulerTick();
+        } else {
+          state.currentBeat = clamped;
+          updatePlayheadUI(clamped);
+        }
       }
 
       function stopTransport(flushOpen = true) {
@@ -2093,9 +2293,9 @@
         state.isRecording = false;
         state.isCountingIn = false;
         state.recordAutoStopStep = null;
-        state.currentBeat = 0;
+        state.currentBeat = state.editor.cursorBeat;
         updateTransportUI();
-        updatePlayheadUI(0);
+        updatePlayheadUI(state.editor.cursorBeat);
         refreshPianoHighlights();
         updateTheoryInspector();
       }
@@ -2117,14 +2317,15 @@
         }
 
         if (state.isPlaying) {
-          // Punch-in recording on the fly while loop keeps playing
+          // Punch-in recording on the fly while playback keeps rolling
           state.takeCounter += 1;
           state.currentTakeId = state.takeCounter;
           state.takeHistory.push({ takeId: state.currentTakeId, instrumentId: state.activeInstrument });
           state.isRecording = true;
           if (state.autoStopRecord) {
+            const win = getPlaybackWindow();
             const curElapsedSteps = Math.max(0, Math.round(((audio.ctx.currentTime - transportOriginSec) / secondsPerBeat()) * STEPS_PER_BEAT));
-            state.recordAutoStopStep = curElapsedSteps + getLoopBeats() * STEPS_PER_BEAT;
+            state.recordAutoStopStep = curElapsedSteps + Math.round((win.endBeat - win.startBeat) * STEPS_PER_BEAT);
           } else {
             state.recordAutoStopStep = null;
           }
@@ -2139,7 +2340,11 @@
         const ctx = audio.ctx;
         const spb = secondsPerBeat();
         const totalBeats = getLoopBeats();
-        const totalSteps = totalBeats * STEPS_PER_BEAT;
+        const win = getPlaybackWindow();
+        const winStartSteps = Math.round(win.startBeat * STEPS_PER_BEAT);
+        const winEndSteps = Math.round(win.endBeat * STEPS_PER_BEAT);
+        const winLenSteps = Math.max(1, winEndSteps - winStartSteps);
+        const startOffsetSteps = Math.round(transportStartBeat * STEPS_PER_BEAT);
 
         while (true) {
           const stepIdx = nextStepIndex;
@@ -2147,7 +2352,7 @@
           const stepTime = transportOriginSec + prevBeat * spb;
           if (stepTime > ctx.currentTime + LOOKAHEAD_SEC) break;
 
-          // Auto-finish 1-Pass recording right at the end of one full loop interval
+          // Auto-finish 1-Pass recording right at the end of one full pass
           if (state.recordAutoStopStep !== null && stepIdx === state.recordAutoStopStep) {
             state.recordAutoStopStep = null;
             const delayMs = Math.max(0, (stepTime - ctx.currentTime) * 1000);
@@ -2158,40 +2363,47 @@
             }, delayMs));
           }
 
+          // Compute song step index for stepIdx >= 0
+          let songStep = 0;
+          if (stepIdx >= 0) {
+            const rawStep = startOffsetSteps + stepIdx;
+            songStep = rawStep < winEndSteps
+              ? rawStep
+              : winStartSteps + ((rawStep - winStartSteps) % winLenSteps);
+          }
+
           // 1. Metronome / Count-in clicks on exact integer beats
-          if (stepIdx % STEPS_PER_BEAT === 0) {
+          if (stepIdx < 0 && stepIdx % STEPS_PER_BEAT === 0) {
             const beatInt = stepIdx / STEPS_PER_BEAT;
-            if (beatInt < 0) {
-              const countBeatNum = state.beatsPerBar + beatInt + 1;
-              audio.playClick(countBeatNum === 1, stepTime);
+            const countBeatNum = state.beatsPerBar + beatInt + 1;
+            audio.playClick(countBeatNum === 1, stepTime);
+            const delayMs = Math.max(0, (stepTime - ctx.currentTime) * 1000);
+            pendingVisualTimeouts.push(setTimeout(() => {
+              if (!state.isPlaying) return;
+              state.countInRemaining = Math.abs(beatInt);
+              updateTransportUI();
+            }, delayMs));
+          } else if (stepIdx >= 0) {
+            if (stepIdx === 0 && state.isCountingIn) {
               const delayMs = Math.max(0, (stepTime - ctx.currentTime) * 1000);
               pendingVisualTimeouts.push(setTimeout(() => {
                 if (!state.isPlaying) return;
-                state.countInRemaining = Math.abs(beatInt);
+                state.isCountingIn = false;
+                state.isRecording = true;
                 updateTransportUI();
               }, delayMs));
-            } else {
-              if (beatInt === 0 && state.isCountingIn) {
-                const delayMs = Math.max(0, (stepTime - ctx.currentTime) * 1000);
-                pendingVisualTimeouts.push(setTimeout(() => {
-                  if (!state.isPlaying) return;
-                  state.isCountingIn = false;
-                  state.isRecording = true;
-                  updateTransportUI();
-                }, delayMs));
-              }
-              if (state.metronome) {
-                const beatInBar = ((beatInt % state.beatsPerBar) + state.beatsPerBar) % state.beatsPerBar;
-                audio.playClick(beatInBar === 0, stepTime);
-              }
+            }
+            if (state.metronome && songStep % STEPS_PER_BEAT === 0) {
+              const songBeatInt = songStep / STEPS_PER_BEAT;
+              const beatInBar = ((songBeatInt % state.beatsPerBar) + state.beatsPerBar) % state.beatsPerBar;
+              audio.playClick(beatInBar === 0, stepTime);
             }
           }
 
-          // 2. Schedule recorded notes when stepIdx >= 0
+          // 2. Schedule track notes when stepIdx >= 0
           if (stepIdx >= 0) {
-            const loopStep = ((stepIdx % totalSteps) + totalSteps) % totalSteps;
-            const winStart = loopStep / STEPS_PER_BEAT;
-            const winEnd = (loopStep + 1) / STEPS_PER_BEAT;
+            const winStart = songStep / STEPS_PER_BEAT;
+            const winEnd = (songStep + 1) / STEPS_PER_BEAT;
 
             for (const track of Object.values(state.tracks)) {
               if (!track.notes.length || !isTrackAudible(track)) continue;
@@ -2843,27 +3055,158 @@
         document.getElementById('activeInstName').textContent = inst.name;
       }
 
+      function getPianoRollGridWidthPx() {
+        return Math.max(640, Math.round(getLoopBeats() * state.editor.pxPerBeat));
+      }
+
+      function scrollPianoRollToBeat(beat, { align = 'left' } = {}) {
+        const vp = document.getElementById('prScrollViewport');
+        if (!vp || !state.editor.open) return;
+        const x = beat * getEffectivePxPerBeat();
+        const visibleGridW = Math.max(200, vp.clientWidth - 80);
+        if (align === 'center') {
+          vp.scrollLeft = Math.max(0, x - visibleGridW * 0.35);
+        } else {
+          vp.scrollLeft = Math.max(0, x - 24);
+        }
+        updateOverviewViewportBox();
+      }
+
+      function updateOverviewViewportBox() {
+        const box = document.getElementById('overviewViewportBox');
+        const vp = document.getElementById('prScrollViewport');
+        if (!box || !vp) return;
+        const gridW = getPianoRollGridWidthPx();
+        const visibleW = Math.max(60, vp.clientWidth - 80);
+        const leftPct = Math.max(0, Math.min(100, (vp.scrollLeft / gridW) * 100));
+        const widthPct = Math.max(2, Math.min(100 - leftPct, (visibleW / gridW) * 100));
+        box.style.left = `${leftPct}%`;
+        box.style.width = `${widthPct}%`;
+      }
+
+      function renderSectionsStrip() {
+        const strip = document.getElementById('sectionsStrip');
+        if (!strip) return;
+        strip.innerHTML = '';
+
+        // Sort & filter sections cleanly within song length
+        state.sections = state.sections
+          .filter(s => s.bar >= 1 && s.bar <= state.loopBars)
+          .sort((a, b) => a.bar - b.bar);
+
+        if (state.sections.length === 0) {
+          strip.innerHTML = '<span class="text-[var(--muted-foreground)] opacity-75">No markers yet — use + Mark Bar to label Intro, Verse, Chorus, Solo…</span>';
+          return;
+        }
+
+        state.sections.forEach((sec, idx) => {
+          const nextBar = idx + 1 < state.sections.length ? state.sections[idx + 1].bar - 1 : state.loopBars;
+          const endBar = Math.max(sec.bar, nextBar);
+          const isLooped = state.loopRange.enabled && state.loopRange.startBar === sec.bar && state.loopRange.endBar === endBar;
+
+          const wrap = document.createElement('div');
+          wrap.className = isLooped
+            ? 'inline-flex items-center rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] overflow-hidden border border-[var(--primary)]'
+            : 'inline-flex items-center rounded-md bg-[var(--card)] text-[var(--foreground)] overflow-hidden border border-[var(--border)]';
+
+          const jumpBtn = document.createElement('button');
+          jumpBtn.type = 'button';
+          jumpBtn.className = 'px-2 py-0.5 text-xs font-medium cursor-pointer hover:opacity-85 transition flex items-center gap-1';
+          jumpBtn.title = `Jump to ${sec.name} (Bar ${sec.bar})`;
+          jumpBtn.innerHTML = `<span>${sec.name}</span><span class="font-mono opacity-65 text-[10px]">${sec.bar}</span>`;
+          jumpBtn.addEventListener('click', () => {
+            const beat = (sec.bar - 1) * state.beatsPerBar;
+            seekTransport(beat);
+            scrollPianoRollToBeat(beat, { align: 'left' });
+          });
+
+          const loopBtn = document.createElement('button');
+          loopBtn.type = 'button';
+          loopBtn.className = 'px-1.5 py-0.5 text-[11px] border-l border-current/15 cursor-pointer hover:opacity-80 transition';
+          loopBtn.textContent = '↻';
+          loopBtn.title = isLooped ? `Turn off Loop for ${sec.name}` : `Loop ${sec.name} (Bars ${sec.bar}–${endBar})`;
+          loopBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isLooped) {
+              state.loopRange.enabled = false;
+            } else {
+              state.loopRange.enabled = true;
+              state.loopRange.startBar = sec.bar;
+              state.loopRange.endBar = endBar;
+              const beat = (sec.bar - 1) * state.beatsPerBar;
+              seekTransport(beat);
+              scrollPianoRollToBeat(beat, { align: 'left' });
+            }
+            syncControlsFromState();
+            renderTracks();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'px-1 py-0.5 text-[10px] opacity-60 hover:opacity-100 cursor-pointer transition';
+          delBtn.textContent = '×';
+          delBtn.title = `Remove ${sec.name} marker`;
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.sections = state.sections.filter(s => s.id !== sec.id);
+            renderTracks();
+          });
+
+          wrap.append(jumpBtn, loopBtn, delBtn);
+          strip.appendChild(wrap);
+        });
+      }
+
       function renderTimelineRuler() {
         const ruler = document.getElementById('timelineRuler');
         ruler.innerHTML = '';
         const total = getLoopBeats();
+        const bars = state.loopBars;
 
-        for (let b = 0; b < total; b++) {
-          const pct = (b / total) * 100;
-          const isBar = b % state.beatsPerBar === 0;
+        // Loop Range shaded bracket on overview ruler
+        if (state.loopRange.enabled) {
+          const win = getPlaybackWindow();
+          const band = document.createElement('div');
+          band.className = 'pr-loop-band';
+          band.style.left = `${(win.startBeat / total) * 100}%`;
+          band.style.width = `${((win.endBeat - win.startBeat) / total) * 100}%`;
+          ruler.appendChild(band);
+        }
+
+        // Adaptive bar tick density so 16, 32, 64, 128+ bars stay crisp and readable
+        const labelStep = bars <= 16 ? 1 : bars <= 32 ? 2 : bars <= 64 ? 4 : bars <= 128 ? 8 : 16;
+        for (let bar = 0; bar < bars; bar++) {
+          const pct = ((bar * state.beatsPerBar) / total) * 100;
+          const showLabel = bar % labelStep === 0;
+          if (!showLabel && bars > 64) continue;
           const tick = document.createElement('div');
-          tick.className = 'absolute top-0 bottom-0 border-l flex items-center pl-1 text-xs font-mono tabular-nums select-none';
+          tick.className = 'absolute top-0 bottom-0 border-l flex items-end pb-0.5 pl-1 text-[10px] font-mono tabular-nums pointer-events-none select-none';
           tick.style.left = `${pct}%`;
-          tick.style.borderColor = isBar ? 'var(--border)' : 'var(--card-border)';
-          if (isBar) {
-            tick.innerHTML = `<span class="font-semibold text-[var(--foreground)]">Bar ${Math.floor(b / state.beatsPerBar) + 1}</span>`;
-          } else if (total <= 12) {
-            tick.innerHTML = `<span class="text-[var(--muted-foreground)] opacity-70">.${(b % state.beatsPerBar) + 1}</span>`;
+          tick.style.borderColor = showLabel ? 'var(--border)' : 'var(--card-border)';
+          if (showLabel) {
+            tick.innerHTML = `<span class="font-semibold text-[var(--foreground)]">${bars <= 12 ? 'Bar ' : ''}${bar + 1}</span>`;
           }
           ruler.appendChild(tick);
         }
 
-        // Playhead indicator on ruler
+        // Section marker flags along top of overview ruler
+        state.sections.forEach(sec => {
+          if (sec.bar < 1 || sec.bar > bars) return;
+          const pct = (((sec.bar - 1) * state.beatsPerBar) / total) * 100;
+          const flag = document.createElement('div');
+          flag.className = 'pr-section-flag';
+          flag.style.left = `${pct}%`;
+          flag.textContent = sec.name;
+          ruler.appendChild(flag);
+        });
+
+        // Visible Piano Roll viewport indicator box
+        const vpBox = document.createElement('div');
+        vpBox.id = 'overviewViewportBox';
+        vpBox.className = 'overview-viewport-box';
+        ruler.appendChild(vpBox);
+
+        // Playhead indicator on overview ruler
         const head = document.createElement('div');
         head.id = 'rulerPlayhead';
         head.className = 'absolute top-0 bottom-0 w-0.5 bg-[var(--primary)] pointer-events-none z-20';
@@ -2872,6 +3215,7 @@
       }
 
       function renderTracks() {
+        renderSectionsStrip();
         renderTimelineRuler();
         const container = document.getElementById('tracksContainer');
         container.innerHTML = '';
@@ -2888,14 +3232,20 @@
         Object.values(state.tracks).forEach(t => { totalNotes += t.notes.length; });
         document.getElementById('totalNotesBadge').textContent = `${totalNotes} note${totalNotes === 1 ? '' : 's'}`;
 
+        // Lightweight CSS bar dividers for overview lanes (scales effortlessly to 256 bars)
+        const barDivPct = (1 / Math.max(1, state.loopBars)) * 100;
+        const laneBgStyle = state.loopBars <= 64
+          ? `repeating-linear-gradient(to right, var(--card-border) 0 1px, transparent 1px ${barDivPct}%)`
+          : `repeating-linear-gradient(to right, var(--card-border) 0 1px, transparent 1px ${barDivPct * 4}%)`;
+
         visibleTracks.forEach(({ inst, track }) => {
           const isActive = inst.id === state.activeInstrument;
           const row = document.createElement('div');
-          row.className = `flex items-stretch min-h-[54px] ${isActive ? 'bg-[var(--card)]/70' : ''}`;
+          row.className = `flex items-stretch min-h-[48px] ${isActive ? 'bg-[var(--card)]/70' : ''}`;
 
           // Left Track Control Column
           const ctrl = document.createElement('div');
-          ctrl.className = 'w-40 sm:w-48 shrink-0 px-2.5 py-2 border-r border-[var(--card-border)] flex flex-col justify-center gap-1.5';
+          ctrl.className = 'w-40 sm:w-48 shrink-0 px-2.5 py-1.5 border-r border-[var(--card-border)] flex flex-col justify-center gap-1';
 
           const topRow = document.createElement('div');
           topRow.className = 'flex items-center justify-between gap-1';
@@ -2967,28 +3317,32 @@
           volSlider.setAttribute('aria-label', `${inst.name} volume`);
           volSlider.addEventListener('input', () => {
             track.volume = Number(volSlider.value) / 100;
+            scheduleAutoSave();
           });
           volRow.appendChild(volSlider);
 
           ctrl.append(topRow, volRow);
 
-          // Right Piano-Roll Lane
+          // Right Overview Minimap Lane (click anywhere on empty space to jump & edit that track there!)
           const lane = document.createElement('div');
-          lane.className = `relative flex-1 overflow-hidden ${!isTrackAudible(track) ? 'opacity-35' : ''}`;
+          lane.className = `relative flex-1 overflow-hidden cursor-pointer ${!isTrackAudible(track) ? 'opacity-35' : ''}`;
+          lane.style.backgroundImage = laneBgStyle;
 
-          // Background grid lines at beats & preset snap intervals
-          const gridStep = state.quantizeBeats > 0 ? Math.max(state.quantizeBeats, 0.25) : 1;
-          for (let b = 0; b < totalBeats; b += gridStep) {
-            const pct = (b / totalBeats) * 100;
-            const isBar = Math.abs(b % state.beatsPerBar) < 0.001;
-            const isBeat = Math.abs(b % 1) < 0.001;
-            const line = document.createElement('div');
-            line.className = 'absolute top-0 bottom-0 border-l pointer-events-none';
-            line.style.left = `${pct}%`;
-            line.style.borderColor = isBar ? 'var(--border)' : 'var(--card-border)';
-            line.style.opacity = isBar ? '0.9' : isBeat ? '0.55' : '0.28';
-            lane.appendChild(line);
-          }
+          lane.addEventListener('click', (e) => {
+            const rect = lane.getBoundingClientRect();
+            if (rect.width <= 0) return;
+            const relX = Math.max(0, Math.min(0.9999, (e.clientX - rect.left) / rect.width));
+            const targetBar = Math.floor(relX * state.loopBars);
+            const targetBeat = targetBar * state.beatsPerBar;
+            if (state.activeInstrument !== inst.id) {
+              state.activeInstrument = inst.id;
+              updateActiveInstrumentHeader();
+              renderInstrumentPicker();
+              renderTracks();
+            }
+            seekTransport(targetBeat);
+            scrollPianoRollToBeat(targetBeat, { align: 'left' });
+          });
 
           // Render Note Blocks (pitch mapped vertically within track range)
           if (track.notes.length === 0) {
@@ -3008,25 +3362,16 @@
             track.notes.forEach(note => {
               if (note.startBeat >= totalBeats) return;
               const leftPct = (note.startBeat / totalBeats) * 100;
-              const widthPct = Math.max((Math.min(note.durationBeats, totalBeats - note.startBeat) / totalBeats) * 100, 1.4);
-              const normY = 1 - (note.midi - minMidi) / span; // higher pitch near top
-              const topPct = 12 + normY * 68;
+              const widthPct = Math.max((Math.min(note.durationBeats, totalBeats - note.startBeat) / totalBeats) * 100, 0.55);
+              const normY = 1 - (note.midi - minMidi) / span;
+              const topPct = 10 + normY * 72;
 
-              const bar = document.createElement('button');
-              bar.type = 'button';
-              bar.className = 'absolute h-2.5 rounded-sm cursor-pointer hover:brightness-110 transition-transform hover:scale-y-125';
+              const bar = document.createElement('div');
+              bar.className = 'absolute h-2 rounded-[2px] pointer-events-none';
               bar.style.left = `${leftPct}%`;
               bar.style.width = `${widthPct}%`;
               bar.style.top = `${topPct}%`;
               bar.style.background = `var(${inst.colorVar})`;
-              const noteLabel = inst.isDrum ? getDrumInfo(note.midi).name : midiToName(note.midi, preferFlat);
-              bar.title = `${noteLabel} · Beat ${(note.startBeat + 1).toFixed(2)} (click to remove)`;
-              bar.addEventListener('click', (e) => {
-                e.stopPropagation();
-                track.notes = track.notes.filter(n => n.id !== note.id);
-                renderInstrumentPicker();
-                renderTracks();
-              });
               lane.appendChild(bar);
             });
           }
@@ -3043,25 +3388,42 @@
 
         renderPianoRoll();
         updatePlayheadUI(state.currentBeat);
+        updateOverviewViewportBox();
+        scheduleAutoSave();
       }
 
       function updatePlayheadUI(beat) {
         const total = getLoopBeats();
         const clamped = beat < 0 ? 0 : (((beat % total) + total) % total);
         const pct = `${(clamped / total) * 100}%`;
+        const effPx = getEffectivePxPerBeat();
+        const prPx = `${clamped * effPx}px`;
 
         const rulerHead = document.getElementById('rulerPlayhead');
         if (rulerHead) rulerHead.style.left = pct;
 
         const prRulerHead = document.getElementById('prRulerPlayhead');
-        if (prRulerHead) prRulerHead.style.left = pct;
+        if (prRulerHead) prRulerHead.style.left = prPx;
 
         const prPlayhead = document.getElementById('prPlayhead');
-        if (prPlayhead) prPlayhead.style.left = pct;
+        if (prPlayhead) prPlayhead.style.left = prPx;
 
         document.querySelectorAll('.lane-playhead').forEach(el => {
           el.style.left = pct;
         });
+
+        // Auto-follow playhead horizontally in Piano Roll during playback
+        if (state.isPlaying && state.editor.followPlayhead && state.editor.open && beat >= 0) {
+          const vp = document.getElementById('prScrollViewport');
+          if (vp) {
+            const x = clamped * effPx;
+            const visibleW = Math.max(200, vp.clientWidth - 80);
+            if (x > vp.scrollLeft + visibleW * 0.85 || x < vp.scrollLeft) {
+              vp.scrollLeft = Math.max(0, x - visibleW * 0.15);
+              updateOverviewViewportBox();
+            }
+          }
+        }
 
         const clock = document.getElementById('transportClock');
         if (state.isCountingIn) {
@@ -3371,16 +3733,21 @@
         updatePianoRollCursorUI();
       }
 
+      function getEffectivePxPerBeat() {
+        const total = Math.max(1, getLoopBeats());
+        return getPianoRollGridWidthPx() / total;
+      }
+
       function updatePianoRollCursorUI() {
         const total = getLoopBeats();
         const b = Math.min(Math.max(0, state.editor.cursorBeat), Math.max(0, total - 0.001));
-        const pct = `${(b / total) * 100}%`;
+        const px = `${b * getEffectivePxPerBeat()}px`;
         const readout = document.getElementById('prCursorReadout');
         if (readout) readout.textContent = `Step ${formatBarBeat(b)}`;
         const rulerCur = document.getElementById('prRulerCursor');
-        if (rulerCur) rulerCur.style.left = pct;
+        if (rulerCur) rulerCur.style.left = px;
         const gridCur = document.getElementById('prGridCursor');
-        if (gridCur) gridCur.style.left = pct;
+        if (gridCur) gridCur.style.left = px;
       }
 
       function insertNotesAtBeat(midis, startBeat, durationBeats, {
@@ -3438,7 +3805,9 @@
         }
 
         if (advanceCursor) {
-          setEditorCursor((cleanStart + clippedDur) % totalBeats);
+          const nextBeat = (cleanStart + clippedDur) % totalBeats;
+          setEditorCursor(nextBeat);
+          scrollPianoRollToBeat(nextBeat, { align: 'center' });
         } else {
           setEditorCursor(cleanStart);
         }
@@ -3466,21 +3835,32 @@
         const track = state.tracks[state.activeInstrument];
         const totalBeats = getLoopBeats();
         const gridStep = getEditorGridStep();
+        const pxPerBeat = getEffectivePxPerBeat();
+        const gridWidthPx = getPianoRollGridWidthPx();
         const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
         const scaleIntervals = SCALES[state.scaleType].intervals;
         const scaleSet = new Set(scaleIntervals.map(iv => (state.scaleRoot + iv) % 12));
         const visibleMidis = getEditorVisibleMidis();
         const midiToRowIdx = new Map(visibleMidis.map((m, idx) => [m, idx]));
 
-        // Keep cursor within current loop bounds
+        // Keep cursor within current song bounds
         if (state.editor.cursorBeat >= totalBeats) {
           state.editor.cursorBeat = 0;
         }
+
+        // Apply exact pixel width for full-song horizontal scrolling
+        const innerWrap = document.getElementById('prScrollInner');
+        if (innerWrap) innerWrap.style.width = `${80 + gridWidthPx}px`;
 
         // Header track label & brush UI state
         document.getElementById('prInstDot').style.background = `var(${inst.colorVar})`;
         document.getElementById('prTrackName').textContent = isDrum ? `${inst.name} (Kit Grid)` : inst.name;
         document.getElementById('prKeyColHeader').textContent = isDrum ? 'Drum' : 'Pitch';
+
+        const zoomSlider = document.getElementById('prZoomSlider');
+        if (zoomSlider) zoomSlider.value = String(state.editor.pxPerBeat);
+        const followChk = document.getElementById('chkPrFollow');
+        if (followChk) followChk.checked = state.editor.followPlayhead;
 
         const brushGroup = document.getElementById('prBrushGroup');
         const scaleFoldLabel = document.getElementById('prScaleFoldLabel');
@@ -3515,21 +3895,52 @@
           : 'px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
         if (isDrum) stampBtn.classList.add('hidden');
 
-        // 1. Render Sticky Piano Roll Ruler
+        // 1. Render Sticky Pixel-Scaled Piano Roll Ruler
         const ruler = document.getElementById('pianoRollRuler');
         ruler.innerHTML = '';
-        for (let b = 0; b < totalBeats; b++) {
-          const pct = (b / totalBeats) * 100;
-          const isBar = b % state.beatsPerBar === 0;
-          const tick = document.createElement('div');
-          tick.className = 'absolute top-0 bottom-0 border-l flex items-center pl-1 text-[10px] font-mono tabular-nums pointer-events-none select-none';
-          tick.style.left = `${pct}%`;
-          tick.style.borderColor = isBar ? 'var(--border)' : 'var(--card-border)';
-          tick.innerHTML = isBar
-            ? `<span class="font-semibold text-[var(--foreground)]">Bar ${Math.floor(b / state.beatsPerBar) + 1}</span>`
-            : `<span class="text-[var(--muted-foreground)] opacity-75">.${(b % state.beatsPerBar) + 1}</span>`;
-          ruler.appendChild(tick);
+        ruler.style.width = `${gridWidthPx}px`;
+
+        if (state.loopRange.enabled) {
+          const win = getPlaybackWindow();
+          const band = document.createElement('div');
+          band.className = 'pr-loop-band';
+          band.style.left = `${win.startBeat * pxPerBeat}px`;
+          band.style.width = `${(win.endBeat - win.startBeat) * pxPerBeat}px`;
+          ruler.appendChild(band);
         }
+
+        // Bar labels & beat ticks (1 DOM node per bar, plus beat numbers when zoomed in comfortably)
+        const showSubBeats = pxPerBeat >= 38;
+        for (let bar = 0; bar < state.loopBars; bar++) {
+          const barBeat = bar * state.beatsPerBar;
+          const tick = document.createElement('div');
+          tick.className = 'absolute top-0 bottom-0 border-l flex items-end pb-0.5 pl-1 text-[10px] font-mono tabular-nums pointer-events-none select-none';
+          tick.style.left = `${barBeat * pxPerBeat}px`;
+          tick.style.borderColor = 'var(--border)';
+          tick.innerHTML = `<span class="font-semibold text-[var(--foreground)]">Bar ${bar + 1}</span>`;
+          ruler.appendChild(tick);
+
+          if (showSubBeats) {
+            for (let b = 1; b < state.beatsPerBar; b++) {
+              const bt = document.createElement('div');
+              bt.className = 'absolute top-2 bottom-0 border-l flex items-end pb-0.5 pl-0.5 text-[9px] font-mono tabular-nums pointer-events-none select-none';
+              bt.style.left = `${(barBeat + b) * pxPerBeat}px`;
+              bt.style.borderColor = 'var(--card-border)';
+              bt.innerHTML = `<span class="text-[var(--muted-foreground)] opacity-70">.${b + 1}</span>`;
+              ruler.appendChild(bt);
+            }
+          }
+        }
+
+        // Section marker flags along top of Piano Roll ruler
+        state.sections.forEach(sec => {
+          if (sec.bar < 1 || sec.bar > state.loopBars) return;
+          const flag = document.createElement('div');
+          flag.className = 'pr-section-flag';
+          flag.style.left = `${(sec.bar - 1) * state.beatsPerBar * pxPerBeat + 2}px`;
+          flag.textContent = sec.name;
+          ruler.appendChild(flag);
+        });
 
         const rCursor = document.createElement('div');
         rCursor.id = 'prRulerCursor';
@@ -3541,7 +3952,7 @@
         rPlay.className = 'absolute top-0 bottom-0 w-0.5 bg-[var(--primary)] pointer-events-none z-20';
         ruler.appendChild(rPlay);
 
-        // 2. Render Left Vertical Piano Keys or Rock Drum Kit Labels
+        // 2. Render Left Sticky Vertical Piano Keys or Rock Drum Kit Labels
         const keysCol = document.getElementById('pianoRollKeys');
         keysCol.innerHTML = '';
         visibleMidis.forEach((midi, rowIdx) => {
@@ -3582,9 +3993,10 @@
           keysCol.appendChild(row);
         });
 
-        // 3. Render Clickable Grid Background, Ghost Layer & Note Bars
+        // 3. Render Pixel-Scaled Clickable Grid (Zero-DOM-Bloat CSS Vertical Gridlines!)
         const grid = document.getElementById('pianoRollGrid');
         grid.innerHTML = '';
+        grid.style.width = `${gridWidthPx}px`;
         grid.style.height = `${visibleMidis.length * PR_ROW_HEIGHT}px`;
 
         // Horizontal pitch / drum rows
@@ -3602,22 +4014,36 @@
           grid.appendChild(r);
         });
 
-        // Vertical beat / subdivision lines
-        const colCount = Math.round(totalBeats / gridStep);
-        for (let i = 0; i < colCount; i++) {
-          const b = i * gridStep;
-          const pct = (b / totalBeats) * 100;
-          const isBar = Math.abs(b % state.beatsPerBar) < 0.005;
-          const isBeat = Math.abs(b % 1) < 0.005;
-          const line = document.createElement('div');
-          line.className = 'absolute top-0 bottom-0 border-l pointer-events-none';
-          line.style.left = `${pct}%`;
-          line.style.borderColor = isBar ? 'var(--border)' : 'var(--card-border)';
-          line.style.opacity = isBar ? '0.95' : isBeat ? '0.6' : '0.32';
-          grid.appendChild(line);
+        // Single-node layered CSS vertical gridlines (blazing fast even at 256 bars!)
+        const barPx = state.beatsPerBar * pxPerBeat;
+        const beatPx = pxPerBeat;
+        const subPx = gridStep * pxPerBeat;
+        const gridLines = document.createElement('div');
+        gridLines.className = 'absolute inset-0 pointer-events-none';
+        const layers = [
+          `repeating-linear-gradient(to right, rgba(140, 145, 160, 0.45) 0 1px, transparent 1px ${barPx}px)`,
+          `repeating-linear-gradient(to right, rgba(140, 145, 160, 0.22) 0 1px, transparent 1px ${beatPx}px)`,
+        ];
+        if (subPx >= 10) {
+          layers.push(`repeating-linear-gradient(to right, rgba(140, 145, 160, 0.11) 0 1px, transparent 1px ${subPx}px)`);
+        }
+        gridLines.style.backgroundImage = layers.join(', ');
+        grid.appendChild(gridLines);
+
+        // Subtle loop range highlight across grid body when Loop Range is enabled
+        if (state.loopRange.enabled) {
+          const win = getPlaybackWindow();
+          const band = document.createElement('div');
+          band.className = 'absolute top-0 bottom-0 pointer-events-none';
+          band.style.left = `${win.startBeat * pxPerBeat}px`;
+          band.style.width = `${(win.endBeat - win.startBeat) * pxPerBeat}px`;
+          band.style.background = 'rgba(59, 130, 246, 0.045)';
+          band.style.borderLeft = '1.5px solid rgba(59, 130, 246, 0.45)';
+          band.style.borderRight = '1.5px solid rgba(59, 130, 246, 0.45)';
+          grid.appendChild(band);
         }
 
-        // Ghost preview layer (for Note, Whole-Chord & Drum hover previews)
+        // Ghost preview layer
         const ghostLayer = document.createElement('div');
         ghostLayer.id = 'pianoRollGhostLayer';
         ghostLayer.className = 'absolute inset-0 pointer-events-none';
@@ -3635,15 +4061,15 @@
           const rowIdx = midiToRowIdx.get(lookupMidi);
           if (rowIdx === undefined) return;
 
-          const leftPct = (note.startBeat / totalBeats) * 100;
+          const leftPx = note.startBeat * pxPerBeat;
           const durDisplay = isDrum ? Math.min(note.durationBeats, gridStep) : note.durationBeats;
           const durClamped = Math.min(durDisplay, totalBeats - note.startBeat);
-          const widthPct = Math.max((durClamped / totalBeats) * 100, isDrum ? 2.2 : 1.5);
+          const widthPx = Math.max(durClamped * pxPerBeat, isDrum ? 14 : 10);
 
           const el = document.createElement('div');
           el.className = 'pr-note';
-          el.style.left = `${leftPct}%`;
-          el.style.width = `${widthPct}%`;
+          el.style.left = `${leftPx}px`;
+          el.style.width = `${widthPx}px`;
           el.style.top = `${rowIdx * PR_ROW_HEIGHT + 2}px`;
           el.style.background = `var(${inst.colorVar})`;
           el.dataset.noteId = note.id;
@@ -3666,7 +4092,6 @@
             resizeHandle.addEventListener('pointerdown', (e) => {
               e.stopPropagation();
               e.preventDefault();
-              const rect = grid.getBoundingClientRect();
               const targets = e.shiftKey
                 ? track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) < 0.025)
                 : [note];
@@ -3674,7 +4099,7 @@
                 targets,
                 origDurs: targets.map(n => n.durationBeats),
                 startX: e.clientX,
-                gridWidth: rect.width,
+                pxPerBeat,
                 totalBeats,
                 gridStep,
               };
@@ -3716,26 +4141,28 @@
         grid.appendChild(gPlay);
 
         updatePianoRollCursorUI();
+        updateOverviewViewportBox();
 
-        // Center scroll around C4 (MIDI 60) once on initial open for pitched tracks
+        // Center vertical scroll around C4 (MIDI 60) once on initial open for pitched tracks
         if (!isDrum && !state.editor.initialScrolled) {
           state.editor.initialScrolled = true;
           const vp = document.getElementById('prScrollViewport');
           const c4Idx = midiToRowIdx.get(60);
           if (vp && c4Idx !== undefined) {
-            vp.scrollTop = Math.max(0, c4Idx * PR_ROW_HEIGHT - 120);
+            vp.scrollTop = Math.max(0, c4Idx * PR_ROW_HEIGHT - 135);
           }
         }
       }
 
-      // Compute grid cell (midi, stepBeat) from pointer coordinates
+      // Compute grid cell (midi, stepBeat) from pixel pointer coordinates
       function getPianoRollCellFromEvent(e) {
         const grid = document.getElementById('pianoRollGrid');
         const rect = grid.getBoundingClientRect();
         const visibleMidis = getEditorVisibleMidis();
         if (!visibleMidis.length || rect.width <= 0) return null;
 
-        const relX = Math.max(0, Math.min(0.9999, (e.clientX - rect.left) / rect.width));
+        const pxPerBeat = getEffectivePxPerBeat();
+        const relX = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
         const relY = Math.max(0, Math.min(rect.height - 1, e.clientY - rect.top));
 
         const rowIdx = Math.min(visibleMidis.length - 1, Math.max(0, Math.floor(relY / PR_ROW_HEIGHT)));
@@ -3743,10 +4170,11 @@
 
         const totalBeats = getLoopBeats();
         const gridStep = getEditorGridStep();
-        const stepIdx = Math.floor((relX * totalBeats) / gridStep);
+        const beatRaw = relX / pxPerBeat;
+        const stepIdx = Math.floor(beatRaw / gridStep);
         const stepBeat = Math.round(Math.min(totalBeats - gridStep, Math.max(0, stepIdx * gridStep)) * 1000) / 1000;
 
-        return { midi, stepBeat, visibleMidis, totalBeats };
+        return { midi, stepBeat, visibleMidis, totalBeats, pxPerBeat };
       }
 
       function getBrushMidisForRoot(rootMidi) {
@@ -3755,6 +4183,22 @@
         }
         return [rootMidi];
       }
+
+      // Sync Overview Viewport Indicator whenever user scrolls the Piano Roll
+      document.getElementById('prScrollViewport').addEventListener('scroll', updateOverviewViewportBox);
+      window.addEventListener('resize', updateOverviewViewportBox);
+
+      // Overview Song Map Ruler Click -> Seek Playback & Scroll Piano Roll
+      document.getElementById('timelineRuler').addEventListener('pointerdown', (e) => {
+        const ruler = e.currentTarget;
+        const rect = ruler.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const relX = Math.max(0, Math.min(0.9999, (e.clientX - rect.left) / rect.width));
+        const totalBeats = getLoopBeats();
+        const targetBeat = Math.floor(relX * totalBeats); // snap neatly to integer beat on minimap
+        seekTransport(targetBeat);
+        scrollPianoRollToBeat(targetBeat, { align: 'left' });
+      });
 
       // Piano Roll / Drum Grid Hover (ghost preview) & Click-to-Insert
       document.getElementById('pianoRollGrid').addEventListener('pointermove', (e) => {
@@ -3775,8 +4219,8 @@
         const dur = isDrum
           ? Math.min(getEditorGridStep(), 0.5)
           : Math.min(getEditorDurationBeats(), cell.totalBeats - cell.stepBeat);
-        const leftPct = (cell.stepBeat / cell.totalBeats) * 100;
-        const widthPct = Math.max((dur / cell.totalBeats) * 100, isDrum ? 2.2 : 1.5);
+        const leftPx = cell.stepBeat * cell.pxPerBeat;
+        const widthPx = Math.max(dur * cell.pxPerBeat, isDrum ? 14 : 10);
         const midiToRowIdx = new Map(cell.visibleMidis.map((m, idx) => [m, idx]));
 
         ghostLayer.innerHTML = '';
@@ -3785,8 +4229,8 @@
           if (rowIdx === undefined) return;
           const g = document.createElement('div');
           g.className = 'pr-ghost';
-          g.style.left = `${leftPct}%`;
-          g.style.width = `${widthPct}%`;
+          g.style.left = `${leftPx}px`;
+          g.style.width = `${widthPx}px`;
           g.style.top = `${rowIdx * PR_ROW_HEIGHT + 2}px`;
           ghostLayer.appendChild(g);
         });
@@ -3831,8 +4275,8 @@
       // Global Drag-to-Resize Handlers for Piano Roll Note Edges
       window.addEventListener('pointermove', (e) => {
         if (!prResizeState) return;
-        const { targets, origDurs, startX, gridWidth, totalBeats, gridStep } = prResizeState;
-        const deltaBeats = ((e.clientX - startX) / gridWidth) * totalBeats;
+        const { targets, origDurs, startX, pxPerBeat, totalBeats, gridStep } = prResizeState;
+        const deltaBeats = (e.clientX - startX) / pxPerBeat;
         targets.forEach((n, idx) => {
           const rawDur = origDurs[idx] + deltaBeats;
           const snapped = Math.max(gridStep, Math.round(rawDur / gridStep) * gridStep);
@@ -3840,8 +4284,8 @@
           n.durationBeats = Math.round(Math.min(snapped, maxDur) * 1000) / 1000;
           const barEl = document.querySelector(`#pianoRollNotesLayer [data-note-id="${n.id}"]`);
           if (barEl) {
-            const widthPct = Math.max((Math.min(n.durationBeats, totalBeats - n.startBeat) / totalBeats) * 100, 1.5);
-            barEl.style.width = `${widthPct}%`;
+            const widthPx = Math.max(Math.min(n.durationBeats, totalBeats - n.startBeat) * pxPerBeat, 10);
+            barEl.style.width = `${widthPx}px`;
           }
         });
       });
@@ -3852,16 +4296,161 @@
         renderTracks();
       });
 
-      // Piano Roll Ruler Click -> Move Step Cursor
+      // Piano Roll Ruler Click -> Move Step Cursor & Seek Playback Live
       document.getElementById('pianoRollRuler').addEventListener('pointerdown', (e) => {
         const ruler = e.currentTarget;
         const rect = ruler.getBoundingClientRect();
         if (rect.width <= 0) return;
-        const relX = Math.max(0, Math.min(0.9999, (e.clientX - rect.left) / rect.width));
-        const totalBeats = getLoopBeats();
+        const relX = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
+        const pxPerBeat = getEffectivePxPerBeat();
         const gridStep = getEditorGridStep();
-        const stepBeat = Math.floor((relX * totalBeats) / gridStep) * gridStep;
-        setEditorCursor(stepBeat);
+        const stepBeat = Math.floor((relX / pxPerBeat) / gridStep) * gridStep;
+        seekTransport(stepBeat);
+      });
+
+      // Zoom & Follow Controls
+      function setPianoRollZoom(newPx) {
+        const clamped = Math.max(20, Math.min(120, Math.round(newPx)));
+        const vp = document.getElementById('prScrollViewport');
+        const oldPx = getEffectivePxPerBeat();
+        const centerBeat = vp ? (vp.scrollLeft + Math.max(100, vp.clientWidth - 80) * 0.35) / oldPx : 0;
+        state.editor.pxPerBeat = clamped;
+        renderPianoRoll();
+        if (vp) {
+          const newEff = getEffectivePxPerBeat();
+          vp.scrollLeft = Math.max(0, centerBeat * newEff - Math.max(100, vp.clientWidth - 80) * 0.35);
+          updateOverviewViewportBox();
+        }
+        updatePlayheadUI(state.currentBeat);
+      }
+
+      document.getElementById('prZoomSlider').addEventListener('input', (e) => {
+        setPianoRollZoom(Number(e.target.value));
+      });
+      document.getElementById('btnPrZoomOut').addEventListener('click', () => {
+        setPianoRollZoom(state.editor.pxPerBeat - 12);
+      });
+      document.getElementById('btnPrZoomIn').addEventListener('click', () => {
+        setPianoRollZoom(state.editor.pxPerBeat + 12);
+      });
+      document.getElementById('chkPrFollow').addEventListener('change', (e) => {
+        state.editor.followPlayhead = e.target.checked;
+      });
+
+      // Song Sections Adder
+      function addSectionMarkerAtCursor() {
+        const input = document.getElementById('sectionNameInput');
+        const bar = Math.floor(state.editor.cursorBeat / state.beatsPerBar) + 1;
+        const name = (input.value || '').trim() || `Section ${state.sections.length + 1}`;
+        // Replace existing marker at same bar, or add new
+        const existing = state.sections.find(s => s.bar === bar);
+        if (existing) {
+          existing.name = name;
+        } else {
+          state.sections.push({ id: `sec_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, name, bar });
+        }
+        input.value = '';
+        renderTracks();
+      }
+
+      document.getElementById('btnAddSection').addEventListener('click', addSectionMarkerAtCursor);
+      document.getElementById('sectionNameInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addSectionMarkerAtCursor();
+        }
+      });
+
+      // Arrange / Copy & Duplicate Bars Drawer
+      document.getElementById('btnToggleArrange').addEventListener('click', () => {
+        state.editor.arrangeOpen = !state.editor.arrangeOpen;
+        const bar = document.getElementById('arrangeBar');
+        bar.classList.toggle('hidden', !state.editor.arrangeOpen);
+        bar.classList.toggle('flex', state.editor.arrangeOpen);
+      });
+
+      document.getElementById('btnCopyBars').addEventListener('click', () => {
+        const fromBar = Math.max(1, Math.min(256, Math.floor(Number(document.getElementById('copyFromBar').value)) || 1));
+        const toBar = Math.max(fromBar, Math.min(256, Math.floor(Number(document.getElementById('copyToBar').value)) || fromBar));
+        const destBar = Math.max(1, Math.min(256, Math.floor(Number(document.getElementById('copyDestBar').value)) || (toBar + 1)));
+        const scope = document.getElementById('copyScopeSelect').value;
+        const barSpan = toBar - fromBar + 1;
+        const neededBars = Math.min(256, destBar + barSpan - 1);
+
+        if (neededBars > state.loopBars) {
+          state.loopBars = neededBars;
+        }
+
+        const srcStartBeat = (fromBar - 1) * state.beatsPerBar;
+        const srcEndBeat = toBar * state.beatsPerBar;
+        const beatOffset = (destBar - fromBar) * state.beatsPerBar;
+
+        const targetTracks = scope === 'all'
+          ? Object.values(state.tracks)
+          : [state.tracks[state.activeInstrument]].filter(Boolean);
+
+        state.takeCounter += 1;
+        const takeId = state.takeCounter;
+        state.takeHistory.push({ takeId, instrumentId: scope === 'all' ? 'all' : state.activeInstrument });
+
+        let copiedCount = 0;
+        const maxBeat = getLoopBeats();
+
+        targetTracks.forEach(track => {
+          const srcNotes = track.notes.filter(n => n.startBeat >= srcStartBeat - 0.001 && n.startBeat < srcEndBeat - 0.001);
+          const additions = [];
+          srcNotes.forEach(n => {
+            const newStart = Math.round((n.startBeat + beatOffset) * 1000) / 1000;
+            if (newStart < 0 || newStart >= maxBeat) return;
+            const newDur = Math.min(n.durationBeats, maxBeat - newStart);
+            additions.push({
+              id: `cpy_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              midi: n.midi,
+              startBeat: newStart,
+              durationBeats: Math.round(newDur * 1000) / 1000,
+              velocity: n.velocity ?? 0.85,
+              takeId,
+            });
+            copiedCount += 1;
+          });
+          // Replace any overlapping destination notes in destination bar range before pasting
+          const destStartBeat = (destBar - 1) * state.beatsPerBar;
+          const destEndBeat = (destBar + barSpan - 1) * state.beatsPerBar;
+          track.notes = track.notes.filter(n => n.startBeat < destStartBeat - 0.001 || n.startBeat >= destEndBeat - 0.001);
+          track.notes.push(...additions);
+        });
+
+        // Advance destination bar input for fast consecutive phrase stacking!
+        const nextDest = Math.min(256, destBar + barSpan);
+        document.getElementById('copyDestBar').value = String(nextDest);
+        document.getElementById('arrangeStatusText').textContent =
+          `Copied ${copiedCount} notes (Bars ${fromBar}–${toBar} → Bar ${destBar}${scope === 'all' ? ', Full Band' : ''})`;
+
+        syncControlsFromState();
+        updateUndoButton();
+        renderInstrumentPicker();
+        renderTracks();
+        scrollPianoRollToBeat((destBar - 1) * state.beatsPerBar, { align: 'left' });
+      });
+
+      document.getElementById('btnClearBars').addEventListener('click', () => {
+        const fromBar = Math.max(1, Math.min(256, Math.floor(Number(document.getElementById('copyFromBar').value)) || 1));
+        const toBar = Math.max(fromBar, Math.min(256, Math.floor(Number(document.getElementById('copyToBar').value)) || fromBar));
+        const scope = document.getElementById('copyScopeSelect').value;
+        const startBeat = (fromBar - 1) * state.beatsPerBar;
+        const endBeat = toBar * state.beatsPerBar;
+
+        const targetTracks = scope === 'all'
+          ? Object.values(state.tracks)
+          : [state.tracks[state.activeInstrument]].filter(Boolean);
+
+        targetTracks.forEach(track => {
+          track.notes = track.notes.filter(n => n.startBeat < startBeat - 0.001 || n.startBeat >= endBeat - 0.001);
+        });
+        document.getElementById('arrangeStatusText').textContent =
+          `Cleared Bars ${fromBar}–${toBar} (${scope === 'all' ? 'Full Band' : getInst(state.activeInstrument).short})`;
+        renderInstrumentPicker();
+        renderTracks();
       });
 
       // Piano Roll Toolbar Controls
@@ -4068,6 +4657,151 @@
       }
 
       const STARTER_PRESETS = {
+        full_rock_song: (() => {
+          // 16-bar Traditional Rock Song in A Mixolydian (124 BPM, 4/4)
+          // Intro (Bars 1-4): Guitar + Drums + Bass build on A5 - G5 - D5 - A5
+          // Verse (Bars 5-8): Driving palm-muted rhythm, bass, vocals enter
+          // Chorus (Bars 9-12): Full band anthemic lift on D5 - A5 - G5 - A5 with Ride cymbal + Backing Vocals + Lead hook
+          // Outro (Bars 13-16): Soaring lead guitar solo over A5 - G5 - D5 - A5 + big ending chord
+          const rhythm = [];
+          const bass = [];
+          const lead = [];
+          const vocal = [];
+          const backing = [];
+          const drums = [];
+
+          const addChord = (arr, midis, s, d) => midis.forEach(m => arr.push({ midi: m, s, d }));
+          const A5 = [57, 64, 69];
+          const G5 = [55, 62, 67];
+          const D5 = [50, 57, 62];
+          const E5 = [52, 59, 64];
+
+          // --- INTRO (Bars 1–4, beats 0..15) ---
+          const introChords = [A5, G5, D5, A5];
+          const introRoots = [45, 43, 50, 45];
+          introChords.forEach((ch, i) => {
+            const b = i * 4;
+            addChord(rhythm, ch, b, 1.4);
+            addChord(rhythm, ch, b + 1.5, 0.45);
+            addChord(rhythm, ch, b + 2, 1.7);
+            if (i >= 2) {
+              for (let k = 0; k < 8; k++) bass.push({ midi: introRoots[i], s: b + k * 0.5, d: 0.42 });
+            } else {
+              bass.push({ midi: introRoots[i], s: b, d: 1.8 }, { midi: introRoots[i], s: b + 2, d: 1.8 });
+            }
+          });
+          // Lead intro riff
+          lead.push(
+            { midi: 69, s: 0, d: 0.45 }, { midi: 73, s: 0.5, d: 0.45 }, { midi: 76, s: 1, d: 0.9 }, { midi: 74, s: 2.5, d: 0.45 }, { midi: 73, s: 3, d: 0.8 },
+            { midi: 71, s: 4, d: 0.9 }, { midi: 67, s: 5, d: 0.9 }, { midi: 69, s: 6.5, d: 1.2 },
+            { midi: 74, s: 8, d: 0.9 }, { midi: 76, s: 9, d: 0.45 }, { midi: 74, s: 9.5, d: 0.45 }, { midi: 73, s: 10, d: 1.5 },
+            { midi: 69, s: 12.5, d: 0.45 }, { midi: 71, s: 13, d: 0.45 }, { midi: 73, s: 13.5, d: 0.45 }, { midi: 69, s: 14, d: 1.6 }
+          );
+          // Intro drums (bars 1-4: hi-hat groove with snare build at bar 4)
+          drums.push(...buildRockDrums44(4));
+
+          // --- VERSE (Bars 5–8, beats 16..31) ---
+          const verseChords = [A5, A5, G5, D5];
+          const verseRoots = [45, 45, 43, 50];
+          verseChords.forEach((ch, i) => {
+            const b = 16 + i * 4;
+            // Chugging 8th-note verse rhythm
+            for (let k = 0; k < 4; k++) addChord(rhythm, ch, b + k, 0.8);
+            for (let k = 0; k < 8; k++) {
+              const r = (i === 3 && k >= 6) ? 43 : verseRoots[i];
+              bass.push({ midi: r, s: b + k * 0.5, d: 0.42 });
+            }
+          });
+          // Verse vocal melody
+          vocal.push(
+            { midi: 64, s: 16, d: 0.9 }, { midi: 69, s: 17, d: 0.9 }, { midi: 69, s: 18, d: 1.4 },
+            { midi: 69, s: 20, d: 0.45 }, { midi: 71, s: 20.5, d: 0.45 }, { midi: 73, s: 21, d: 0.9 }, { midi: 69, s: 22, d: 1.5 },
+            { midi: 67, s: 24, d: 0.9 }, { midi: 64, s: 25, d: 0.9 }, { midi: 62, s: 26, d: 1.5 },
+            { midi: 62, s: 28, d: 0.9 }, { midi: 66, s: 29, d: 0.9 }, { midi: 69, s: 30, d: 1.6 }
+          );
+          // Sparse lead fills in verse
+          lead.push(
+            { midi: 73, s: 19, d: 0.45 }, { midi: 71, s: 19.5, d: 0.45 },
+            { midi: 67, s: 27, d: 0.45 }, { midi: 69, s: 27.5, d: 0.45 }
+          );
+          drums.push(...buildRockDrums44(4).map(h => ({ ...h, s: h.s + 16 })));
+
+          // --- CHORUS (Bars 9–12, beats 32..47) ---
+          const chorusChords = [D5, A5, G5, E5];
+          const chorusRoots = [50, 45, 43, 40];
+          chorusChords.forEach((ch, i) => {
+            const b = 32 + i * 4;
+            addChord(rhythm, ch, b, 1.8);
+            addChord(rhythm, ch, b + 2, 1.8);
+            for (let k = 0; k < 8; k++) bass.push({ midi: chorusRoots[i], s: b + k * 0.5, d: 0.42 });
+          });
+          // Soaring chorus vocal + 2-part backing harmonies
+          vocal.push(
+            { midi: 74, s: 32, d: 1.4 }, { midi: 73, s: 33.5, d: 0.45 }, { midi: 74, s: 34, d: 1.7 },
+            { midi: 73, s: 36, d: 1.4 }, { midi: 71, s: 37.5, d: 0.45 }, { midi: 69, s: 38, d: 1.7 },
+            { midi: 71, s: 40, d: 1.4 }, { midi: 69, s: 41.5, d: 0.45 }, { midi: 67, s: 42, d: 1.7 },
+            { midi: 71, s: 44, d: 0.9 }, { midi: 73, s: 45, d: 0.9 }, { midi: 76, s: 46, d: 1.8 }
+          );
+          addChord(backing, [62, 66], 32, 3.6);
+          addChord(backing, [61, 64], 36, 3.6);
+          addChord(backing, [59, 62], 40, 3.6);
+          addChord(backing, [59, 64], 44, 3.6);
+          // Chorus lead counter-hook
+          lead.push(
+            { midi: 78, s: 32.5, d: 0.45 }, { midi: 76, s: 33, d: 0.45 }, { midi: 74, s: 34, d: 1.2 },
+            { midi: 76, s: 36.5, d: 0.45 }, { midi: 73, s: 37, d: 0.45 }, { midi: 69, s: 38, d: 1.2 },
+            { midi: 74, s: 40.5, d: 0.45 }, { midi: 71, s: 41, d: 0.45 }, { midi: 67, s: 42, d: 1.2 },
+            { midi: 76, s: 44, d: 0.9 }, { midi: 74, s: 45, d: 0.9 }, { midi: 76, s: 46, d: 1.8 }
+          );
+          // Ride cymbal chorus groove!
+          drums.push(...buildRockDrums44(4, { ride: true }).map(h => ({ ...h, s: h.s + 32 })));
+
+          // --- OUTRO / SOLO (Bars 13–16, beats 48..63) ---
+          const outroChords = [A5, G5, D5, A5];
+          const outroRoots = [45, 43, 50, 45];
+          outroChords.forEach((ch, i) => {
+            const b = 48 + i * 4;
+            if (i === 3) {
+              // Big sustained final rock chord
+              addChord(rhythm, ch, b, 3.8);
+              bass.push({ midi: 45, s: b, d: 3.8 });
+            } else {
+              addChord(rhythm, ch, b, 1.4);
+              addChord(rhythm, ch, b + 1.5, 0.45);
+              addChord(rhythm, ch, b + 2, 1.8);
+              for (let k = 0; k < 8; k++) bass.push({ midi: outroRoots[i], s: b + k * 0.5, d: 0.42 });
+            }
+          });
+          // Lead guitar outro solo
+          lead.push(
+            { midi: 76, s: 48, d: 0.45 }, { midi: 79, s: 48.5, d: 0.45 }, { midi: 81, s: 49, d: 0.9 }, { midi: 79, s: 50, d: 0.9 }, { midi: 76, s: 51, d: 0.9 },
+            { midi: 74, s: 52, d: 0.9 }, { midi: 76, s: 53, d: 0.45 }, { midi: 74, s: 53.5, d: 0.45 }, { midi: 71, s: 54, d: 1.8 },
+            { midi: 74, s: 56, d: 0.45 }, { midi: 76, s: 56.5, d: 0.45 }, { midi: 78, s: 57, d: 0.9 }, { midi: 76, s: 58, d: 0.9 }, { midi: 74, s: 59, d: 0.9 },
+            { midi: 73, s: 60, d: 0.45 }, { midi: 76, s: 60.5, d: 0.45 }, { midi: 81, s: 61, d: 2.8 }
+          );
+          addChord(backing, [61, 64, 69], 60, 3.6);
+          drums.push(...buildRockDrums44(3, { ride: true }).map(h => ({ ...h, s: h.s + 48 })));
+          // Final bar crash + kick hit
+          drums.push({ midi: 49, s: 60, d: 0.5 }, { midi: 36, s: 60, d: 0.4 });
+
+          return {
+            scaleRoot: 9, scaleType: 'mixolydian', bpm: 124, beatsPerBar: 4, loopBars: 16, quantizeBeats: 0.5,
+            sections: [
+              { id: 'sec_intro',  name: 'Intro',  bar: 1 },
+              { id: 'sec_verse',  name: 'Verse',  bar: 5 },
+              { id: 'sec_chorus', name: 'Chorus', bar: 9 },
+              { id: 'sec_outro',  name: 'Outro',  bar: 13 },
+            ],
+            tracks: {
+              rhythm_guitar: rhythm,
+              bass_guitar: bass,
+              drums,
+              lead_guitar: lead,
+              vocal,
+              backing_vocal: backing,
+            }
+          };
+        })(),
         classic_rock: {
           scaleRoot: 9, scaleType: 'mixolydian', bpm: 122, beatsPerBar: 4, loopBars: 4, quantizeBeats: 0.5,
           tracks: {
@@ -4258,6 +4992,13 @@
         state.beatsPerBar = preset.beatsPerBar;
         state.loopBars = preset.loopBars;
         state.quantizeBeats = preset.quantizeBeats;
+        state.sections = preset.sections
+          ? preset.sections.map(s => ({ ...s }))
+          : [{ id: 'sec_1', name: 'Main', bar: 1 }];
+        state.loopRange.enabled = false;
+        state.loopRange.startBar = 1;
+        state.loopRange.endBar = Math.min(4, preset.loopBars);
+        state.editor.cursorBeat = 0;
 
         for (const t of Object.values(state.tracks)) {
           t.notes = [];
@@ -4282,14 +5023,15 @@
 
         syncControlsFromState();
         renderAll();
-        startTransport({ record: false });
+        scrollPianoRollToBeat(0);
+        scheduleAutoSave();
+        startTransport({ record: false, fromBeat: 0 });
       }
 
       /* =========================================================================
        * 12. UI CONTROLS & EVENT WIRING
        * ========================================================================= */
       function updateTransportUI() {
-        const btnPlay = document.getElementById('btnPlay');
         const iconPlay = document.getElementById('iconPlay');
         const iconStop = document.getElementById('iconStop');
         const labelPlay = document.getElementById('labelPlay');
@@ -4318,13 +5060,29 @@
         }
 
         const totalSec = getLoopBeats() * secondsPerBeat();
-        document.getElementById('loopDurationReadout').textContent = `${totalSec.toFixed(1)}s`;
+        document.getElementById('loopDurationReadout').textContent = formatSongDuration(totalSec);
+
+        const barsInput = document.getElementById('songBarsInput');
+        if (barsInput) barsInput.value = String(state.loopBars);
+
+        const chkLoop = document.getElementById('chkLoopRange');
+        const loopStartInput = document.getElementById('loopStartBarInput');
+        const loopEndInput = document.getElementById('loopEndBarInput');
+        if (chkLoop) chkLoop.checked = state.loopRange.enabled;
+        if (loopStartInput) {
+          loopStartInput.max = String(state.loopBars);
+          loopStartInput.value = String(state.loopRange.startBar);
+        }
+        if (loopEndInput) {
+          loopEndInput.max = String(state.loopBars);
+          loopEndInput.value = String(state.loopRange.endBar);
+        }
 
         document.querySelectorAll('.loop-bar-btn').forEach(btn => {
           const active = Number(btn.dataset.bars) === state.loopBars;
           btn.className = active
-            ? 'loop-bar-btn px-2 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
-            : 'loop-bar-btn px-2 py-1 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
+            ? 'loop-bar-btn px-1.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
+            : 'loop-bar-btn px-1.5 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
         });
 
         updateUndoButton();
@@ -4335,6 +5093,23 @@
         btn.disabled = state.takeHistory.length === 0;
       }
 
+      function setSongBars(newBars) {
+        const clamped = Math.max(1, Math.min(256, Math.round(Number(newBars) || 16)));
+        state.loopBars = clamped;
+        state.loopRange.startBar = Math.max(1, Math.min(clamped, state.loopRange.startBar));
+        state.loopRange.endBar = Math.max(state.loopRange.startBar, Math.min(clamped, state.loopRange.endBar));
+        const maxBeats = getLoopBeats();
+        if (state.editor.cursorBeat >= maxBeats) {
+          state.editor.cursorBeat = Math.max(0, maxBeats - state.beatsPerBar);
+        }
+        if (state.currentBeat >= maxBeats) {
+          seekTransport(0);
+        }
+        updateTransportUI();
+        renderTracks();
+        scheduleAutoSave();
+      }
+
       function syncControlsFromState() {
         document.getElementById('scaleRootSelect').value = String(state.scaleRoot);
         document.getElementById('scaleTypeSelect').value = state.scaleType;
@@ -4342,6 +5117,13 @@
         document.getElementById('bpmValue').textContent = String(state.bpm);
         document.getElementById('timeSigSelect').value = String(state.beatsPerBar);
         document.getElementById('quantizeSelect').value = String(state.quantizeBeats);
+        document.getElementById('chkMetronome').checked = state.metronome;
+        document.getElementById('chkCountIn').checked = state.countIn;
+        document.getElementById('chkAutoStopRec').checked = state.autoStopRecord;
+        const zoomEl = document.getElementById('prZoomSlider');
+        if (zoomEl) zoomEl.value = String(state.editor.pxPerBeat);
+        const followEl = document.getElementById('chkPrFollow');
+        if (followEl) followEl.checked = state.editor.followPlayhead;
         updateTransportUI();
       }
 
@@ -4356,6 +5138,11 @@
       }
 
       // Transport Buttons
+      document.getElementById('btnRewind').addEventListener('click', () => {
+        seekTransport(0);
+        scrollPianoRollToBeat(0);
+      });
+
       document.getElementById('btnPlay').addEventListener('click', () => {
         if (state.isPlaying) stopTransport(true);
         else startTransport({ record: false });
@@ -4371,35 +5158,79 @@
 
       document.querySelectorAll('.loop-bar-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.loopBars = Number(btn.dataset.bars);
-          updateTransportUI();
-          renderTracks();
+          setSongBars(Number(btn.dataset.bars));
         });
       });
+
+      document.getElementById('songBarsInput').addEventListener('change', (e) => {
+        setSongBars(e.target.value);
+      });
+
+      document.getElementById('btnAdd4Bars').addEventListener('click', () => {
+        const prevEndBeat = getLoopBeats();
+        setSongBars(Math.min(256, state.loopBars + 4));
+        scrollPianoRollToBeat(Math.max(0, prevEndBeat - state.beatsPerBar));
+      });
+
+      document.getElementById('chkLoopRange').addEventListener('change', (e) => {
+        state.loopRange.enabled = e.target.checked;
+        if (state.loopRange.enabled) {
+          const startBeat = (state.loopRange.startBar - 1) * state.beatsPerBar;
+          const endBeat = state.loopRange.endBar * state.beatsPerBar;
+          if (state.currentBeat < startBeat || state.currentBeat >= endBeat) {
+            seekTransport(startBeat);
+          }
+        }
+        updateTransportUI();
+        renderTracks();
+        scheduleAutoSave();
+      });
+
+      function updateLoopRangeFromInputs() {
+        let s = Math.max(1, Math.min(state.loopBars, Math.round(Number(document.getElementById('loopStartBarInput').value) || 1)));
+        let e = Math.max(1, Math.min(state.loopBars, Math.round(Number(document.getElementById('loopEndBarInput').value) || s)));
+        if (e < s) e = s;
+        state.loopRange.startBar = s;
+        state.loopRange.endBar = e;
+        state.loopRange.enabled = true;
+        updateTransportUI();
+        renderTracks();
+        scheduleAutoSave();
+      }
+
+      document.getElementById('loopStartBarInput').addEventListener('change', updateLoopRangeFromInputs);
+      document.getElementById('loopEndBarInput').addEventListener('change', updateLoopRangeFromInputs);
 
       document.getElementById('quantizeSelect').addEventListener('change', (e) => {
         state.quantizeBeats = Number(e.target.value);
         renderTracks();
+        scheduleAutoSave();
       });
 
       document.getElementById('timeSigSelect').addEventListener('change', (e) => {
         state.beatsPerBar = Number(e.target.value);
+        const maxBeats = getLoopBeats();
+        if (state.editor.cursorBeat >= maxBeats) state.editor.cursorBeat = 0;
         updateTransportUI();
         renderTracks();
+        scheduleAutoSave();
       });
 
       function setBpm(newBpm) {
+        const clamped = Math.max(60, Math.min(180, Math.round(Number(newBpm) || 110)));
         if (state.isPlaying && audio.ctx) {
           const curBeat = getCurrentLoopBeat();
-          state.bpm = newBpm;
-          transportOriginSec = audio.ctx.currentTime - curBeat * secondsPerBeat();
-          nextStepIndex = Math.ceil(curBeat * STEPS_PER_BEAT);
+          state.bpm = clamped;
+          transportStartBeat = Math.round(curBeat * STEPS_PER_BEAT) / STEPS_PER_BEAT;
+          transportOriginSec = audio.ctx.currentTime;
+          nextStepIndex = 0;
         } else {
-          state.bpm = newBpm;
+          state.bpm = clamped;
         }
         document.getElementById('bpmSlider').value = String(state.bpm);
         document.getElementById('bpmValue').textContent = String(state.bpm);
         updateTransportUI();
+        scheduleAutoSave();
       }
 
       document.getElementById('bpmSlider').addEventListener('input', (e) => {
@@ -4445,6 +5276,7 @@
         renderPiano();
         renderPianoRoll();
         updateTheoryInspector();
+        scheduleAutoSave();
       });
       document.getElementById('scaleTypeSelect').addEventListener('change', (e) => {
         state.scaleType = e.target.value;
@@ -4452,6 +5284,7 @@
         renderPiano();
         renderPianoRoll();
         updateTheoryInspector();
+        scheduleAutoSave();
       });
       document.getElementById('chkHighlightScale').addEventListener('change', (e) => {
         state.highlightScale = e.target.checked;
@@ -4495,9 +5328,15 @@
       document.getElementById('btnUndoTake').addEventListener('click', () => {
         const last = state.takeHistory.pop();
         if (!last) return;
-        const track = state.tracks[last.instrumentId];
-        if (track) {
-          track.notes = track.notes.filter(n => n.takeId !== last.takeId);
+        if (last.instrumentId === 'all') {
+          for (const t of Object.values(state.tracks)) {
+            t.notes = t.notes.filter(n => n.takeId !== last.takeId);
+          }
+        } else {
+          const track = state.tracks[last.instrumentId];
+          if (track) {
+            track.notes = track.notes.filter(n => n.takeId !== last.takeId);
+          }
         }
         updateUndoButton();
         renderInstrumentPicker();
@@ -4526,9 +5365,14 @@
           t.solo = false;
         }
         state.takeHistory = [];
+        state.loopRange.enabled = false;
+        state.editor.cursorBeat = 0;
+        seekTransport(0);
+        scrollPianoRollToBeat(0);
         updateUndoButton();
         renderInstrumentPicker();
         renderTracks();
+        scheduleAutoSave();
       });
 
       // Piano Controls
@@ -4583,6 +5427,12 @@
           e.preventDefault();
           if (state.isPlaying) stopTransport(true);
           else startTransport({ record: false });
+          return;
+        }
+        if (e.code === 'Home') {
+          e.preventDefault();
+          seekTransport(0);
+          scrollPianoRollToBeat(0);
           return;
         }
         if (e.key === 'r' || e.key === 'R') {
@@ -5008,10 +5858,215 @@
         }).catch(() => {});
       }
 
+      /* =========================================================================
+       * 14. FULL-SONG PROJECT PERSISTENCE (AUTO-SAVE + SAVE/LOAD JSON)
+       * ========================================================================= */
+      const PROJECT_STORAGE_KEY = 'harmonia_rock_project_v1';
+      let autoSaveTimer = null;
+      let suppressAutoSave = false;
+
+      function serializeProject() {
+        const tracksOut = {};
+        INSTRUMENTS.forEach(inst => {
+          const t = state.tracks[inst.id];
+          if (!t) return;
+          tracksOut[inst.id] = {
+            muted: Boolean(t.muted),
+            solo: Boolean(t.solo),
+            volume: Math.round((t.volume ?? 0.85) * 1000) / 1000,
+            notes: t.notes.map(n => ({
+              midi: n.midi,
+              startBeat: Math.round(n.startBeat * 1000) / 1000,
+              durationBeats: Math.round(n.durationBeats * 1000) / 1000,
+              velocity: n.velocity != null ? Math.round(n.velocity * 1000) / 1000 : 0.85,
+            })),
+          };
+        });
+        return {
+          version: 2,
+          app: 'Harmonia Rock Studio',
+          savedAt: new Date().toISOString(),
+          scaleRoot: state.scaleRoot,
+          scaleType: state.scaleType,
+          bpm: state.bpm,
+          beatsPerBar: state.beatsPerBar,
+          loopBars: state.loopBars,
+          quantizeBeats: state.quantizeBeats,
+          loopRange: { ...state.loopRange },
+          sections: state.sections.map(s => ({ id: s.id, name: s.name, bar: s.bar })),
+          activeInstrument: state.activeInstrument,
+          editor: {
+            pxPerBeat: state.editor.pxPerBeat,
+            followPlayhead: state.editor.followPlayhead,
+            gridStep: state.editor.gridStep,
+            durationBeats: state.editor.durationBeats,
+          },
+          tracks: tracksOut,
+        };
+      }
+
+      function applyProjectData(data) {
+        if (!data || typeof data !== 'object') return false;
+        suppressAutoSave = true;
+        try {
+          stopTransport(true);
+          if (typeof data.scaleRoot === 'number' && data.scaleRoot >= 0 && data.scaleRoot <= 11) {
+            state.scaleRoot = data.scaleRoot;
+          }
+          if (typeof data.scaleType === 'string' && SCALES[data.scaleType]) {
+            state.scaleType = data.scaleType;
+          }
+          if (typeof data.bpm === 'number') {
+            state.bpm = Math.max(60, Math.min(180, Math.round(data.bpm)));
+          }
+          if ([3, 4, 6].includes(Number(data.beatsPerBar))) {
+            state.beatsPerBar = Number(data.beatsPerBar);
+          }
+          if (typeof data.loopBars === 'number') {
+            state.loopBars = Math.max(1, Math.min(256, Math.round(data.loopBars)));
+          }
+          if (typeof data.quantizeBeats === 'number' && data.quantizeBeats >= 0) {
+            state.quantizeBeats = data.quantizeBeats;
+          }
+          if (data.loopRange && typeof data.loopRange === 'object') {
+            const sb = Math.max(1, Math.min(state.loopBars, Math.round(Number(data.loopRange.startBar) || 1)));
+            const eb = Math.max(sb, Math.min(state.loopBars, Math.round(Number(data.loopRange.endBar) || sb)));
+            state.loopRange = {
+              enabled: Boolean(data.loopRange.enabled),
+              startBar: sb,
+              endBar: eb,
+            };
+          } else {
+            state.loopRange = { enabled: false, startBar: 1, endBar: Math.min(4, state.loopBars) };
+          }
+          if (Array.isArray(data.sections) && data.sections.length > 0) {
+            state.sections = data.sections
+              .filter(s => s && typeof s.name === 'string' && Number.isFinite(Number(s.bar)))
+              .map((s, idx) => ({
+                id: s.id || `sec_loaded_${idx}`,
+                name: s.name.trim().slice(0, 24) || 'Section',
+                bar: Math.max(1, Math.min(state.loopBars, Math.round(Number(s.bar)))),
+              }));
+            if (state.sections.length === 0) state.sections = [{ id: 'sec_1', name: 'Intro', bar: 1 }];
+          }
+          if (typeof data.activeInstrument === 'string' && state.tracks[data.activeInstrument]) {
+            state.activeInstrument = data.activeInstrument;
+          }
+          if (data.editor && typeof data.editor === 'object') {
+            if (typeof data.editor.pxPerBeat === 'number') {
+              state.editor.pxPerBeat = Math.max(20, Math.min(120, Math.round(data.editor.pxPerBeat)));
+            }
+            if (typeof data.editor.followPlayhead === 'boolean') {
+              state.editor.followPlayhead = data.editor.followPlayhead;
+            }
+          }
+
+          if (data.tracks && typeof data.tracks === 'object') {
+            INSTRUMENTS.forEach(inst => {
+              const t = state.tracks[inst.id];
+              const src = data.tracks[inst.id];
+              if (!t) return;
+              if (src && typeof src === 'object') {
+                t.muted = Boolean(src.muted);
+                t.solo = Boolean(src.solo);
+                t.volume = typeof src.volume === 'number' ? Math.max(0, Math.min(1, src.volume)) : 0.85;
+                t.notes = Array.isArray(src.notes)
+                  ? src.notes
+                      .filter(n => n && Number.isFinite(Number(n.midi)) && Number.isFinite(Number(n.startBeat)))
+                      .map((n, i) => ({
+                        id: `load_${inst.id}_${Date.now()}_${i}`,
+                        midi: Math.max(21, Math.min(108, Math.round(Number(n.midi)))),
+                        startBeat: Math.max(0, Number(n.startBeat)),
+                        durationBeats: Math.max(0.125, Number(n.durationBeats) || 0.5),
+                        velocity: typeof n.velocity === 'number' ? Math.max(0.1, Math.min(1, n.velocity)) : 0.85,
+                        takeId: 0,
+                      }))
+                  : [];
+              } else {
+                t.muted = false;
+                t.solo = false;
+                t.notes = [];
+              }
+            });
+          }
+
+          state.takeHistory = [];
+          state.editor.cursorBeat = 0;
+          state.currentBeat = 0;
+          return true;
+        } finally {
+          suppressAutoSave = false;
+        }
+      }
+
+      function scheduleAutoSave() {
+        if (suppressAutoSave) return;
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(() => {
+          try {
+            localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(serializeProject()));
+          } catch (_) {}
+        }, 400);
+      }
+
+      function loadAutoSavedProject() {
+        try {
+          const raw = localStorage.getItem(PROJECT_STORAGE_KEY);
+          if (!raw) return false;
+          const parsed = JSON.parse(raw);
+          return applyProjectData(parsed);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      document.getElementById('btnSaveProject').addEventListener('click', () => {
+        const json = JSON.stringify(serializeProject(), null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const rootName = NOTE_NAMES_SHARP[state.scaleRoot].replace('#', 'sharp');
+        a.href = url;
+        a.download = `harmonia-song-${rootName}-${state.bpm}bpm-${state.loopBars}bars.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const btn = document.getElementById('btnSaveProject');
+        btn.textContent = 'Saved';
+        setTimeout(() => { btn.textContent = 'Save'; }, 1500);
+      });
+
+      document.getElementById('btnLoadProject').addEventListener('click', () => {
+        document.getElementById('projectFileInput').click();
+      });
+
+      document.getElementById('projectFileInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            if (applyProjectData(parsed)) {
+              syncControlsFromState();
+              renderAll();
+              scrollPianoRollToBeat(0);
+              scheduleAutoSave();
+            }
+          } catch (_) {
+            const status = document.getElementById('arrangeStatusText');
+            if (status) status.textContent = 'Could not read song JSON file.';
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
       // Sandbox-Proof Standalone Laptop HTML Export (opens drawer with Copy + auto-selected Ctrl+C fallback)
       function buildStandaloneHtml() {
         const rootClone = document.getElementById('harmonia-root').cloneNode(true);
-        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg', 'pianoRollRuler', 'pianoRollKeys', 'pianoRollGrid'].forEach(id => {
+        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'sectionsStrip', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg', 'pianoRollRuler', 'pianoRollKeys', 'pianoRollGrid'].forEach(id => {
           const el = rootClone.querySelector('#' + id);
           if (el) el.innerHTML = '';
         });
@@ -5117,7 +6172,9 @@
         document.getElementById('exportBar').classList.add('hidden');
       });
 
-      // Initial Render & Animation Start
+      // Hydrate Auto-Saved Song, Initial Render & Animation Start
+      loadAutoSavedProject();
+      syncControlsFromState();
       renderAll();
       requestAnimationFrame(animFrame);
     })();
