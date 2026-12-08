@@ -224,6 +224,29 @@
       color: var(--muted-foreground);
     }
 
+    .pr-key-row.is-in-scale {
+      background: rgba(59, 130, 246, 0.13);
+      border-left: 3px solid rgba(59, 130, 246, 0.65);
+      color: var(--foreground);
+      font-weight: 500;
+    }
+
+    .pr-key-row.is-black.is-in-scale {
+      background: rgba(59, 130, 246, 0.18);
+      color: var(--foreground);
+    }
+
+    .pr-key-row.is-scale-root {
+      background: rgba(59, 130, 246, 0.26);
+      border-left: 3px solid var(--primary);
+      color: var(--foreground);
+      font-weight: 700;
+    }
+
+    .pr-key-row.is-out-scale {
+      opacity: 0.56;
+    }
+
     .pr-key-row.is-c {
       border-bottom: 1px solid var(--border);
       font-weight: 600;
@@ -231,21 +254,28 @@
 
     .pr-key-row:hover {
       background: var(--accent);
+      opacity: 1;
     }
 
-    .pr-scale-dot {
-      width: 5px;
-      height: 5px;
+    .pr-scale-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 14px;
+      height: 13px;
+      padding: 0 3px;
       border-radius: 9999px;
-      background: var(--primary);
-      opacity: 0.72;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      background: rgba(59, 130, 246, 0.22);
+      color: var(--primary);
       flex-shrink: 0;
     }
 
-    .pr-scale-dot.is-root {
-      width: 6px;
-      height: 6px;
-      opacity: 1;
+    .pr-scale-badge.is-root {
+      background: var(--primary);
+      color: var(--primary-foreground);
     }
 
     .pr-grid-row {
@@ -258,8 +288,25 @@
       background: rgba(128, 128, 140, 0.08);
     }
 
+    .pr-grid-row.is-in-scale {
+      background: rgba(59, 130, 246, 0.09);
+    }
+
+    .pr-grid-row.is-black.is-in-scale {
+      background: rgba(59, 130, 246, 0.13);
+    }
+
     .pr-grid-row.is-scale-root {
-      background: rgba(59, 130, 246, 0.08);
+      background: rgba(59, 130, 246, 0.19);
+      box-shadow: inset 0 1px 0 rgba(59, 130, 246, 0.30), inset 0 -1px 0 rgba(59, 130, 246, 0.30);
+    }
+
+    .pr-grid-row.is-out-scale {
+      background: rgba(120, 125, 140, 0.13);
+    }
+
+    .pr-grid-row.is-black.is-out-scale {
+      background: rgba(120, 125, 140, 0.20);
     }
 
     .pr-grid-row.is-c {
@@ -272,7 +319,9 @@
       border-radius: 4px;
       display: flex;
       align-items: center;
-      padding: 0 8px 0 4px;
+      justify-content: space-between;
+      gap: 3px;
+      padding: 0 8px 0 5px;
       font-size: 10px;
       font-weight: 600;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -283,6 +332,32 @@
       white-space: nowrap;
       z-index: 15;
       transition: filter 80ms ease;
+    }
+
+    .pr-note.is-in-scale {
+      box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 2px rgba(0, 0, 0, 0.22);
+    }
+
+    .pr-note.is-scale-root {
+      box-shadow: inset 3.5px 0 0 #ffffff, 0 0 0 1px rgba(255, 255, 255, 0.48), 0 1px 3px rgba(0, 0, 0, 0.28);
+    }
+
+    .pr-note.is-out-scale {
+      outline: 1.5px dashed rgba(245, 158, 11, 0.92);
+      outline-offset: -1px;
+      opacity: 0.84;
+    }
+
+    .pr-note-deg {
+      font-size: 8.5px;
+      font-weight: 700;
+      line-height: 11px;
+      padding: 0 3px;
+      border-radius: 3px;
+      background: rgba(0, 0, 0, 0.26);
+      color: rgba(255, 255, 255, 0.95);
+      pointer-events: none;
+      flex-shrink: 0;
     }
 
     .pr-note:hover {
@@ -802,9 +877,22 @@
 
       <!-- Interactive Full-Song Piano-Roll / Drum Grid (Horizontal Scroll + Zoom) -->
       <div id="pianoRollPanel" class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg overflow-hidden">
-        <!-- Row 1: Brush Mode (Note / Chord), Chord Options, Duration, Grid, Zoom & Follow -->
+        <!-- Row 1: Inline Transport (Play/Pause/Stop), Track, Brush Mode, Duration, Grid, Zoom & Scale Highlight -->
         <div class="px-3 py-2 bg-[var(--card)]/70 border-b border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-2">
+            <!-- Inline Piano Roll Play / Pause & Stop Controls -->
+            <div class="inline-flex items-center rounded-lg bg-[var(--content)] border border-[var(--border)] p-0.5 gap-0.5">
+              <button id="btnPrPlayPause" type="button" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:scale-[0.98] cursor-pointer transition" title="Play or Pause at current piano roll position (Space)">
+                <svg id="iconPrPlay" width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                <svg id="iconPrPause" class="hidden" width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"></rect><rect x="14" y="4" width="5" height="16" rx="1"></rect></svg>
+                <span id="labelPrPlayPause">Play</span>
+              </button>
+              <button id="btnPrStop" type="button" class="inline-flex items-center justify-center px-1.5 py-1 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--card)] cursor-pointer transition" title="Stop and return to Bar 1 (or Loop Range start)">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"></rect></svg>
+              </button>
+              <span id="prTransportClock" class="px-1.5 font-mono text-[11px] tabular-nums text-[var(--muted-foreground)] select-none" title="Current playback bar.beat">1.1</span>
+            </div>
+
             <span class="font-semibold text-[var(--foreground)] inline-flex items-center gap-1.5">
               <span id="prInstDot" class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-6);"></span>
               <span id="prTrackName">Rhythm Guitar</span>
@@ -881,6 +969,13 @@
               <input id="chkPrFollow" type="checkbox" checked="" class="accent-[var(--primary)] cursor-pointer">
               <span>Follow</span>
             </label>
+
+            <label id="prScaleHighlightLabel" class="inline-flex items-center gap-1 cursor-pointer select-none text-[var(--foreground)]" title="Highlight rows, pitch labels, and notes belonging to the active scale">
+              <input id="chkPrHighlightScale" type="checkbox" checked="" class="accent-[var(--primary)] cursor-pointer">
+              <span>Scale Highlight</span>
+            </label>
+
+            <span id="prActiveScaleBadge" class="px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-[var(--accent)] text-[var(--primary)] border border-[var(--primary)]/25 select-none">C Major</span>
 
             <label id="prScaleFoldLabel" class="inline-flex items-center gap-1 cursor-pointer select-none text-[var(--foreground)]" title="Show only rows belonging to the active scale">
               <input id="chkPrScaleFold" type="checkbox" class="accent-[var(--primary)] cursor-pointer">
@@ -2300,6 +2395,33 @@
         updateTheoryInspector();
       }
 
+      function pauseTransport() {
+        if (!state.isPlaying && !state.isCountingIn) return;
+        const totalBeats = getLoopBeats();
+        const rawBeat = getCurrentLoopBeat();
+        const pausedBeat = rawBeat < 0
+          ? state.editor.cursorBeat
+          : Math.max(0, Math.min(totalBeats - 0.001, Math.round(rawBeat * STEPS_PER_BEAT) / STEPS_PER_BEAT));
+        finalizeAllRecordingNotes();
+        if (schedulerTimer) {
+          clearInterval(schedulerTimer);
+          schedulerTimer = null;
+        }
+        clearPendingVisuals();
+        sendMidiAllNotesOff();
+        state.isPlaying = false;
+        state.isRecording = false;
+        state.isCountingIn = false;
+        state.recordAutoStopStep = null;
+        state.editor.cursorBeat = pausedBeat;
+        state.currentBeat = pausedBeat;
+        updatePianoRollCursorUI();
+        updateTransportUI();
+        updatePlayheadUI(pausedBeat);
+        refreshPianoHighlights();
+        updateTheoryInspector();
+      }
+
       function finishRecordingIntoPlayback() {
         finalizeAllRecordingNotes();
         state.isRecording = false;
@@ -3426,13 +3548,17 @@
         }
 
         const clock = document.getElementById('transportClock');
+        const prClock = document.getElementById('prTransportClock');
+        let clockText;
         if (state.isCountingIn) {
-          clock.textContent = `-${state.countInRemaining}`;
+          clockText = `-${state.countInRemaining}`;
         } else {
           const barNum = Math.floor(clamped / state.beatsPerBar) + 1;
           const beatNum = Math.floor(clamped % state.beatsPerBar) + 1;
-          clock.textContent = `${barNum}.${beatNum}`;
+          clockText = `${barNum}.${beatNum}`;
         }
+        if (clock) clock.textContent = clockText;
+        if (prClock) prClock.textContent = clockText;
       }
 
       /* =========================================================================
@@ -3838,8 +3964,11 @@
         const pxPerBeat = getEffectivePxPerBeat();
         const gridWidthPx = getPianoRollGridWidthPx();
         const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
-        const scaleIntervals = SCALES[state.scaleType].intervals;
+        const scaleObj = SCALES[state.scaleType];
+        const scaleIntervals = scaleObj.intervals;
         const scaleSet = new Set(scaleIntervals.map(iv => (state.scaleRoot + iv) % 12));
+        const degreeMap = new Map(scaleIntervals.map((iv, idx) => [(state.scaleRoot + iv) % 12, idx + 1]));
+        const scaleDisplayName = `${pcToName(state.scaleRoot, preferFlat)} ${scaleObj.name}`;
         const visibleMidis = getEditorVisibleMidis();
         const midiToRowIdx = new Map(visibleMidis.map((m, idx) => [m, idx]));
 
@@ -3864,10 +3993,19 @@
 
         const brushGroup = document.getElementById('prBrushGroup');
         const scaleFoldLabel = document.getElementById('prScaleFoldLabel');
+        const scaleHighlightLabel = document.getElementById('prScaleHighlightLabel');
+        const activeScaleBadge = document.getElementById('prActiveScaleBadge');
+        const prHighlightChk = document.getElementById('chkPrHighlightScale');
         const stampBtn = document.getElementById('btnPrStepStamp');
         const quickInput = document.getElementById('prQuickInput');
         if (brushGroup) brushGroup.classList.toggle('hidden', isDrum);
         if (scaleFoldLabel) scaleFoldLabel.classList.toggle('hidden', isDrum);
+        if (scaleHighlightLabel) scaleHighlightLabel.classList.toggle('hidden', isDrum);
+        if (activeScaleBadge) {
+          activeScaleBadge.classList.toggle('hidden', isDrum || !state.highlightScale);
+          activeScaleBadge.textContent = scaleDisplayName;
+        }
+        if (prHighlightChk) prHighlightChk.checked = state.highlightScale;
         if (stampBtn) stampBtn.classList.toggle('hidden', isDrum);
         if (quickInput) {
           quickInput.placeholder = isDrum
@@ -3969,20 +4107,27 @@
           } else {
             const pc = midi % 12;
             const isWhite = WHITE_PCS.has(pc);
-            const inScale = state.highlightScale && scaleSet.has(pc);
+            const inScale = scaleSet.has(pc);
             const isRoot = inScale && pc === state.scaleRoot;
+            const deg = degreeMap.get(pc);
+            const scaleCls = state.highlightScale
+              ? (isRoot ? 'is-scale-root' : (inScale ? 'is-in-scale' : 'is-out-scale'))
+              : '';
 
-            row.className = `pr-key-row ${isWhite ? 'is-white' : 'is-black'} ${pc === 0 ? 'is-c' : ''}`;
-            row.title = `Click to audition ${midiToName(midi, preferFlat)}`;
+            row.className = `pr-key-row ${isWhite ? 'is-white' : 'is-black'} ${scaleCls} ${pc === 0 ? 'is-c' : ''}`;
+            row.title = inScale
+              ? `${midiToName(midi, preferFlat)} — Scale degree ${deg}${isRoot ? ' (Root)' : ''} in ${scaleDisplayName} · Click to audition`
+              : `${midiToName(midi, preferFlat)} — Outside ${scaleDisplayName} · Click to audition`;
 
             const nameSpan = document.createElement('span');
             nameSpan.textContent = midiToName(midi, preferFlat);
             row.appendChild(nameSpan);
 
-            if (inScale) {
-              const dot = document.createElement('span');
-              dot.className = `pr-scale-dot ${isRoot ? 'is-root' : ''}`;
-              row.appendChild(dot);
+            if (state.highlightScale && inScale && deg !== undefined) {
+              const badge = document.createElement('span');
+              badge.className = `pr-scale-badge ${isRoot ? 'is-root' : ''}`;
+              badge.textContent = String(deg);
+              row.appendChild(badge);
             }
           }
 
@@ -3999,7 +4144,7 @@
         grid.style.width = `${gridWidthPx}px`;
         grid.style.height = `${visibleMidis.length * PR_ROW_HEIGHT}px`;
 
-        // Horizontal pitch / drum rows
+        // Horizontal pitch / drum rows (with clear scale-based row highlighting)
         visibleMidis.forEach((midi, rowIdx) => {
           const r = document.createElement('div');
           if (isDrum) {
@@ -4008,8 +4153,12 @@
           } else {
             const pc = midi % 12;
             const isWhite = WHITE_PCS.has(pc);
-            const isRoot = state.highlightScale && pc === state.scaleRoot;
-            r.className = `pr-grid-row ${!isWhite ? 'is-black' : ''} ${isRoot ? 'is-scale-root' : ''} ${pc === 0 ? 'is-c' : ''}`;
+            const inScale = scaleSet.has(pc);
+            const isRoot = inScale && pc === state.scaleRoot;
+            const scaleCls = state.highlightScale
+              ? (isRoot ? 'is-scale-root' : (inScale ? 'is-in-scale' : 'is-out-scale'))
+              : '';
+            r.className = `pr-grid-row ${!isWhite ? 'is-black' : ''} ${scaleCls} ${pc === 0 ? 'is-c' : ''}`;
           }
           grid.appendChild(r);
         });
@@ -4066,8 +4215,16 @@
           const durClamped = Math.min(durDisplay, totalBeats - note.startBeat);
           const widthPx = Math.max(durClamped * pxPerBeat, isDrum ? 14 : 10);
 
+          const notePc = note.midi % 12;
+          const noteInScale = !isDrum && scaleSet.has(notePc);
+          const noteIsRoot = noteInScale && notePc === state.scaleRoot;
+          const noteDeg = !isDrum ? degreeMap.get(notePc) : undefined;
+          const noteScaleCls = (!isDrum && state.highlightScale)
+            ? (noteIsRoot ? 'is-scale-root' : (noteInScale ? 'is-in-scale' : 'is-out-scale'))
+            : '';
+
           const el = document.createElement('div');
-          el.className = 'pr-note';
+          el.className = `pr-note ${noteScaleCls}`.trim();
           el.style.left = `${leftPx}px`;
           el.style.width = `${widthPx}px`;
           el.style.top = `${rowIdx * PR_ROW_HEIGHT + 2}px`;
@@ -4076,14 +4233,24 @@
 
           const noteName = isDrum ? getDrumInfo(lookupMidi).name : midiToName(note.midi, preferFlat);
           const barText = isDrum ? getDrumInfo(lookupMidi).short : noteName;
+          const scaleNoteStatus = isDrum
+            ? ''
+            : (noteInScale ? ` · In ${scaleDisplayName} (deg ${noteDeg}${noteIsRoot ? ', Root' : ''})` : ` · Outside ${scaleDisplayName}`);
           el.title = isDrum
             ? `${noteName} · Bar ${formatBarBeat(note.startBeat)}\nClick to remove · Shift+click removes all hits at this beat`
-            : `${noteName} · Bar ${formatBarBeat(note.startBeat)} · ${note.durationBeats} beat(s)\nClick to remove · Shift+click removes entire chord · Drag right edge to resize (Shift+drag resizes chord)`;
+            : `${noteName}${scaleNoteStatus} · Bar ${formatBarBeat(note.startBeat)} · ${note.durationBeats} beat(s)\nClick to remove · Shift+click removes entire chord · Drag right edge to resize (Shift+drag resizes chord)`;
 
           const lbl = document.createElement('span');
           lbl.className = 'pointer-events-none truncate';
           lbl.textContent = barText;
           el.appendChild(lbl);
+
+          if (!isDrum && state.highlightScale && noteInScale && noteDeg !== undefined && widthPx >= 36) {
+            const degBadge = document.createElement('span');
+            degBadge.className = 'pr-note-deg';
+            degBadge.textContent = String(noteDeg);
+            el.appendChild(degBadge);
+          }
 
           let resizeHandle = null;
           if (!isDrum) {
@@ -4241,7 +4408,12 @@
           } else {
             const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
             const harm = detectHarmony(midis, preferFlat);
-            if (harm) readout.textContent = `${harm.title} · Bar ${formatBarBeat(cell.stepBeat)}`;
+            const scaleIvs = SCALES[state.scaleType].intervals;
+            const degIdx = scaleIvs.findIndex(iv => (state.scaleRoot + iv) % 12 === (cell.midi % 12));
+            const scaleTag = degIdx >= 0
+              ? (degIdx === 0 ? ' · Root (1)' : ` · In Scale (${degIdx + 1})`)
+              : ' · Out of Scale';
+            if (harm) readout.textContent = `${harm.title}${scaleTag} · Bar ${formatBarBeat(cell.stepBeat)}`;
           }
         }
       });
@@ -4335,6 +4507,29 @@
       });
       document.getElementById('chkPrFollow').addEventListener('change', (e) => {
         state.editor.followPlayhead = e.target.checked;
+      });
+      document.getElementById('chkPrHighlightScale').addEventListener('change', (e) => {
+        state.highlightScale = e.target.checked;
+        const mainChk = document.getElementById('chkHighlightScale');
+        if (mainChk) mainChk.checked = state.highlightScale;
+        renderPiano();
+        renderPianoRoll();
+      });
+
+      // Inline Piano Roll Play / Pause & Stop Transport Controls
+      document.getElementById('btnPrPlayPause').addEventListener('click', () => {
+        if (state.isPlaying) {
+          pauseTransport();
+        } else {
+          startTransport({ record: false });
+        }
+      });
+      document.getElementById('btnPrStop').addEventListener('click', () => {
+        const win = getPlaybackWindow();
+        const resetBeat = state.loopRange.enabled ? win.startBeat : 0;
+        stopTransport(true);
+        seekTransport(resetBeat);
+        scrollPianoRollToBeat(resetBeat, { align: 'left' });
       });
 
       // Song Sections Adder
@@ -5035,6 +5230,9 @@
         const iconPlay = document.getElementById('iconPlay');
         const iconStop = document.getElementById('iconStop');
         const labelPlay = document.getElementById('labelPlay');
+        const iconPrPlay = document.getElementById('iconPrPlay');
+        const iconPrPause = document.getElementById('iconPrPause');
+        const labelPrPlayPause = document.getElementById('labelPrPlayPause');
         const recDot = document.getElementById('recDot');
         const labelRecord = document.getElementById('labelRecord');
         const recBadge = document.getElementById('recordStatusBadge');
@@ -5042,6 +5240,10 @@
         iconPlay.classList.toggle('hidden', state.isPlaying);
         iconStop.classList.toggle('hidden', !state.isPlaying);
         labelPlay.textContent = state.isPlaying ? 'Stop' : 'Play';
+
+        if (iconPrPlay) iconPrPlay.classList.toggle('hidden', state.isPlaying);
+        if (iconPrPause) iconPrPause.classList.toggle('hidden', !state.isPlaying);
+        if (labelPrPlayPause) labelPrPlayPause.textContent = state.isPlaying ? 'Pause' : 'Play';
 
         const activeRec = state.isRecording || state.isCountingIn;
         recDot.classList.toggle('rec-dot-active', activeRec);
@@ -5120,6 +5322,9 @@
         document.getElementById('chkMetronome').checked = state.metronome;
         document.getElementById('chkCountIn').checked = state.countIn;
         document.getElementById('chkAutoStopRec').checked = state.autoStopRecord;
+        document.getElementById('chkHighlightScale').checked = state.highlightScale;
+        const prHighlightEl = document.getElementById('chkPrHighlightScale');
+        if (prHighlightEl) prHighlightEl.checked = state.highlightScale;
         const zoomEl = document.getElementById('prZoomSlider');
         if (zoomEl) zoomEl.value = String(state.editor.pxPerBeat);
         const followEl = document.getElementById('chkPrFollow');
@@ -5288,6 +5493,8 @@
       });
       document.getElementById('chkHighlightScale').addEventListener('change', (e) => {
         state.highlightScale = e.target.checked;
+        const prChk = document.getElementById('chkPrHighlightScale');
+        if (prChk) prChk.checked = state.highlightScale;
         renderPiano();
         renderPianoRoll();
       });
@@ -5425,7 +5632,7 @@
 
         if (e.code === 'Space') {
           e.preventDefault();
-          if (state.isPlaying) stopTransport(true);
+          if (state.isPlaying) pauseTransport();
           else startTransport({ record: false });
           return;
         }
