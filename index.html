@@ -3968,7 +3968,7 @@
         const scaleIntervals = scaleObj.intervals;
         const scaleSet = new Set(scaleIntervals.map(iv => (state.scaleRoot + iv) % 12));
         const degreeMap = new Map(scaleIntervals.map((iv, idx) => [(state.scaleRoot + iv) % 12, idx + 1]));
-        const scaleDisplayName = `${pcToName(state.scaleRoot, preferFlat)} ${scaleObj.name}`;
+        const scaleDisplayName = `${pcName(state.scaleRoot, preferFlat)} ${scaleObj.name}`;
         const visibleMidis = getEditorVisibleMidis();
         const midiToRowIdx = new Map(visibleMidis.map((m, idx) => [m, idx]));
 
@@ -6232,7 +6232,7 @@
         const blob = new Blob([json], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        const rootName = NOTE_NAMES_SHARP[state.scaleRoot].replace('#', 'sharp');
+        const rootName = SHARP_NAMES[state.scaleRoot].replace('♯', 'sharp');
         a.href = url;
         a.download = `harmonia-song-${rootName}-${state.bpm}bpm-${state.loopBars}bars.json`;
         document.body.appendChild(a);
