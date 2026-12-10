@@ -670,11 +670,13 @@
             <option value="rock_ballad">Rock Ballad (4 Bars · A Minor 6/8)</option>
           </select>
 
-          <!-- Save / Load Song JSON -->
+          <!-- Save / Load JSON & Import MIDI / Guitar Pro -->
           <div class="inline-flex items-center rounded-lg bg-[var(--content)] border border-[var(--border)] overflow-hidden">
             <button id="btnSaveProject" type="button" class="px-2 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--card)] cursor-pointer transition" title="Export full song project as JSON file">Save</button>
             <button id="btnLoadProject" type="button" class="px-2 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--card)] border-l border-[var(--card-border)] cursor-pointer transition" title="Load a saved Harmonia song JSON file">Load</button>
+            <button id="btnImportSong" type="button" class="px-2.5 py-1.5 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--card)] border-l border-[var(--card-border)] cursor-pointer transition" title="Import a Standard MIDI (.mid) or Guitar Pro (.gp, .gp5, .gp4, .gp3) file — or drag &amp; drop anywhere">Import</button>
             <input id="projectFileInput" type="file" accept=".json,application/json" class="hidden" />
+            <input id="importFileInput" type="file" accept=".mid,.midi,.gp,.gp5,.gp4,.gp3" class="hidden" />
           </div>
 
           <!-- Hardware MIDI Controller Toggle -->
@@ -1296,6 +1298,76 @@
         <div id="pianoKeyboard" class="piano-bed flex min-w-[660px] w-full rounded-b-lg" style="min-width: 660px;"></div>
       </div>
     </section>
+
+    <!-- Drag & Drop Song Import Overlay -->
+    <div id="dropZoneOverlay" class="hidden fixed inset-0 z-50 bg-[var(--background)]/85 backdrop-blur-xs flex items-center justify-center p-6 pointer-events-none">
+      <div class="border-2 border-dashed border-[var(--primary)] bg-[var(--card)] rounded-2xl px-8 py-7 text-center shadow-lg max-w-md space-y-2">
+        <div class="text-base font-semibold text-[var(--foreground)]">Drop MIDI or Guitar Pro File to Import</div>
+        <p class="text-xs text-[var(--muted-foreground)]">Supports <code class="font-mono text-[var(--foreground)]">.mid</code>, <code class="font-mono text-[var(--foreground)]">.midi</code>, <code class="font-mono text-[var(--foreground)]">.gp</code> (GP7/8), <code class="font-mono text-[var(--foreground)]">.gp5</code>, <code class="font-mono text-[var(--foreground)]">.gp4</code>, and <code class="font-mono text-[var(--foreground)]">.gp3</code></p>
+      </div>
+    </div>
+
+    <!-- Import MIDI / Guitar Pro Track Mapper Modal -->
+    <div id="importModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+        <!-- Modal Header -->
+        <div class="px-4 py-3 border-b border-[var(--card-border)] flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h2 id="importModalTitle" class="text-sm font-semibold text-[var(--foreground)] truncate">Import Song</h2>
+              <span id="importFormatBadge" class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--accent)] text-[var(--primary)]">MIDI</span>
+            </div>
+            <p id="importMetaSummary" class="text-xs text-[var(--muted-foreground)] mt-0.5 font-mono tabular-nums truncate">120 BPM · 4/4 · 32 bars</p>
+          </div>
+          <button id="btnCloseImportModal" type="button" class="px-2 py-1 rounded-md text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--content)] cursor-pointer transition">✕</button>
+        </div>
+
+        <!-- Modal Body -->
+        <div class="p-4 space-y-3 overflow-y-auto studio-scroll text-xs flex-1">
+          <!-- Error Banner (shown only on parse failure) -->
+          <div id="importErrorBox" class="hidden px-3 py-2 rounded-lg bg-[var(--error)]/12 border border-[var(--error)]/40 text-[var(--error)]"></div>
+
+          <!-- Import Range & Options -->
+          <div id="importOptionsRow" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-medium text-[var(--muted-foreground)]">Import Bars</span>
+              <input id="importStartBar" type="number" min="1" max="999" value="1" class="w-14 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono tabular-nums text-[var(--foreground)]" aria-label="Import start bar" />
+              <span class="text-[var(--muted-foreground)]">–</span>
+              <input id="importEndBar" type="number" min="1" max="999" value="32" class="w-14 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono tabular-nums text-[var(--foreground)]" aria-label="Import end bar" />
+              <span id="importMaxBarsHint" class="text-[11px] text-[var(--muted-foreground)]">(max 256 bars)</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="chkImportTabView" type="checkbox" checked="" class="accent-[var(--primary)] cursor-pointer" />
+                <span>Open Guitars/Bass in TAB</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="chkImportAutoScale" type="checkbox" checked="" class="accent-[var(--primary)] cursor-pointer" />
+                <span>Auto-Detect Scale</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Track Mapper List -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px] text-[var(--muted-foreground)] px-1">
+              <span>Source Tracks (assign each track to a Harmonia band slot)</span>
+              <span id="importTrackCountBadge" class="font-mono">0 tracks</span>
+            </div>
+            <div id="importTrackList" class="divide-y divide-[var(--card-border)] border border-[var(--card-border)] rounded-lg bg-[var(--content)]/50 overflow-hidden"></div>
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="px-4 py-3 border-t border-[var(--card-border)] bg-[var(--content)]/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span id="importFooterHint" class="text-[var(--muted-foreground)]">Tip: Multiple tracks assigned to the same slot will be merged cleanly.</span>
+          <div class="flex items-center gap-2">
+            <button id="btnCancelImport" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer transition">Cancel</button>
+            <button id="btnConfirmImport" type="button" class="px-3.5 py-1.5 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition">Import Song</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
   </div>
   <script id="harmonia-script">
@@ -7389,13 +7461,1392 @@
         e.target.value = '';
       });
 
+      /* =========================================================================
+       * 15. SONG IMPORTER ENGINE: STANDARD MIDI (.mid) & GUITAR PRO (.gp/.gp5/.gp4/.gp3)
+       * ========================================================================= */
+      const GM_PROGRAM_NAMES = [
+        'Acoustic Grand Piano','Bright Piano','Electric Grand','Honky-Tonk Piano','Electric Piano 1','Electric Piano 2','Harpsichord','Clavinet',
+        'Celesta','Glockenspiel','Music Box','Vibraphone','Marimba','Xylophone','Tubular Bells','Dulcimer',
+        'Drawbar Organ','Percussive Organ','Rock Organ','Church Organ','Reed Organ','Accordion','Harmonica','Tango Accordion',
+        'Acoustic Guitar (Nylon)','Acoustic Guitar (Steel)','Electric Guitar (Jazz)','Electric Guitar (Clean)','Electric Guitar (Muted)','Overdriven Guitar','Distortion Guitar','Guitar Harmonics',
+        'Acoustic Bass','Electric Bass (Finger)','Electric Bass (Pick)','Fretless Bass','Slap Bass 1','Slap Bass 2','Synth Bass 1','Synth Bass 2',
+        'Violin','Viola','Cello','Contrabass','Tremolo Strings','Pizzicato Strings','Orchestral Harp','Timpani',
+        'String Ensemble 1','String Ensemble 2','Synth Strings 1','Synth Strings 2','Choir Aahs','Voice Oohs','Synth Voice','Orchestra Hit',
+        'Trumpet','Trombone','Tuba','Muted Trumpet','French Horn','Brass Section','Synth Brass 1','Synth Brass 2',
+        'Soprano Sax','Alto Sax','Tenor Sax','Baritone Sax','Oboe','English Horn','Bassoon','Clarinet',
+        'Piccolo','Flute','Recorder','Pan Flute','Blown Bottle','Shakuhachi','Whistle','Ocarina',
+        'Lead 1 (Square)','Lead 2 (Sawtooth)','Lead 3 (Calliope)','Lead 4 (Chiff)','Lead 5 (Charang)','Lead 6 (Voice)','Lead 7 (Fifths)','Lead 8 (Bass + Lead)',
+      ];
+
+      function mapGmDrumPitch(midi) {
+        const m = Math.round(midi);
+        if (m === 35 || m === 36) return 36; // Acoustic / Bass Kick
+        if (m === 37 || m === 38 || m === 39 || m === 40) return 38; // Snare / Side Stick / Clap
+        if (m === 42 || m === 44) return 42; // Closed / Pedal Hi-Hat
+        if (m === 46) return 46; // Open Hi-Hat
+        if (m === 48 || m === 50) return 48; // High Tom
+        if (m === 45 || m === 47) return 45; // Mid Tom
+        if (m === 41 || m === 43) return 43; // Low / Floor Tom
+        if (m === 49 || m === 52 || m === 55 || m === 57) return 49; // Crash / China / Splash
+        if (m === 51 || m === 53 || m === 59) return 51; // Ride / Ride Bell
+        return mapToDrumMidi(m);
+      }
+
+      function matchHarmoniaTuning(openPitchesHighToLow, isBass) {
+        if (!Array.isArray(openPitchesHighToLow) || !openPitchesHighToLow.length) {
+          return isBass ? 'bass_standard' : 'gtr_standard';
+        }
+        const family = isBass ? 'bass' : 'guitar';
+        const candidates = Object.values(TAB_TUNINGS).filter(t => t.family === family);
+        let bestId = isBass ? 'bass_standard' : 'gtr_standard';
+        let bestErr = Infinity;
+        for (const cand of candidates) {
+          if (cand.strings.length !== openPitchesHighToLow.length) continue;
+          let err = 0;
+          for (let i = 0; i < cand.strings.length; i++) {
+            err += Math.abs(cand.strings[i].midi - openPitchesHighToLow[i]);
+          }
+          if (err < bestErr) {
+            bestErr = err;
+            bestId = cand.id;
+          }
+        }
+        return bestId;
+      }
+
+      function detectBestScaleFromNotes(pitchedMidis) {
+        if (!pitchedMidis || pitchedMidis.length < 4) return null;
+        const pcCounts = new Array(12).fill(0);
+        for (const m of pitchedMidis) pcCounts[((m % 12) + 12) % 12]++;
+        const total = pitchedMidis.length;
+        const CANDIDATE_SCALES = ['major', 'minor', 'mixolydian', 'dorian', 'pentMinor', 'pentMajor', 'blues', 'harmonicMinor', 'phrygian', 'lydian'];
+        let bestRoot = 0;
+        let bestType = 'major';
+        let bestScore = -Infinity;
+
+        for (let root = 0; root < 12; root++) {
+          for (const st of CANDIDATE_SCALES) {
+            const ivs = SCALES[st].intervals;
+            const set = new Set(ivs.map(iv => (root + iv) % 12));
+            let inScaleCount = 0;
+            for (let pc = 0; pc < 12; pc++) {
+              if (set.has(pc)) inScaleCount += pcCounts[pc];
+            }
+            const fitRatio = inScaleCount / total;
+            const rootBonus = (pcCounts[root] / total) * 0.22;
+            const fifthBonus = (pcCounts[(root + 7) % 12] / total) * 0.10;
+            // Slight preference for 7-note diatonic scales over pentatonics on ties
+            const sizeBonus = ivs.length === 7 ? 0.03 : 0;
+            const score = fitRatio + rootBonus + fifthBonus + sizeBonus;
+            if (score > bestScore) {
+              bestScore = score;
+              bestRoot = root;
+              bestType = st;
+            }
+          }
+        }
+        return { scaleRoot: bestRoot, scaleType: bestType };
+      }
+
+      function normalizeHarmoniaMeter(num, den) {
+        if (num === 6 && den === 8) return { beatsPerBar: 6, beatScale: 2 }; // 1 beat = eighth note in Harmonia 6/8
+        if (num === 3 && den === 4) return { beatsPerBar: 3, beatScale: 1 };
+        if (num === 12 && den === 8) return { beatsPerBar: 6, beatScale: 2 };
+        return { beatsPerBar: 4, beatScale: 1 };
+      }
+
+      // ---------- 15A. STANDARD MIDI (.mid / .midi) BINARY PARSER ----------
+      function parseMidiFile(arrayBuffer, fileName) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const view = new DataView(arrayBuffer);
+        let pos = 0;
+
+        const readStr = (n) => {
+          let s = '';
+          for (let i = 0; i < n && pos + i < bytes.length; i++) s += String.fromCharCode(bytes[pos + i]);
+          pos += n;
+          return s;
+        };
+        const readU32 = () => { const v = view.getUint32(pos, false); pos += 4; return v; };
+        const readU16 = () => { const v = view.getUint16(pos, false); pos += 2; return v; };
+        const readVarLen = () => {
+          let val = 0;
+          for (let i = 0; i < 4 && pos < bytes.length; i++) {
+            const b = bytes[pos++];
+            val = (val << 7) | (b & 0x7f);
+            if ((b & 0x80) === 0) break;
+          }
+          return val;
+        };
+
+        if (bytes.length < 14 || readStr(4) !== 'MThd') {
+          throw new Error('Not a valid Standard MIDI (.mid) file.');
+        }
+        const headerLen = readU32();
+        const format = readU16();
+        const numTracks = readU16();
+        const division = readU16();
+        if (division & 0x8000) {
+          throw new Error('SMPTE timecode MIDI files are not supported (standard PPQ MIDI required).');
+        }
+        const ppq = division || 480;
+        pos = 8 + headerLen;
+
+        let initialBpm = 120;
+        let bpmFound = false;
+        let timeSigNum = 4;
+        let timeSigDen = 4;
+        let timeSigFound = false;
+        let keySigRoot = null;
+        let keySigMinor = false;
+        const rawMarkers = [];
+        const parsedTracks = [];
+        let maxTick = 0;
+
+        for (let t = 0; t < numTracks && pos + 8 <= bytes.length; t++) {
+          const chunkId = readStr(4);
+          const chunkLen = readU32();
+          const trackEnd = Math.min(bytes.length, pos + chunkLen);
+          if (chunkId !== 'MTrk') {
+            pos = trackEnd;
+            continue;
+          }
+
+          let tick = 0;
+          let runningStatus = 0;
+          let trackName = '';
+          // Group by channel inside each MTrk so Format 0 & multi-channel tracks split cleanly
+          const chBuckets = new Map(); // ch -> { name, program, isDrum, openNotes: Map, notes: [] }
+
+          const getBucket = (ch) => {
+            if (!chBuckets.has(ch)) {
+              chBuckets.set(ch, {
+                channel: ch,
+                program: -1,
+                isDrum: ch === 9,
+                openNotes: new Map(),
+                notes: [],
+              });
+            }
+            return chBuckets.get(ch);
+          };
+
+          while (pos < trackEnd) {
+            const delta = readVarLen();
+            tick += delta;
+            if (pos >= trackEnd) break;
+
+            let status = bytes[pos];
+            if (status < 0x80) {
+              status = runningStatus;
+            } else {
+              pos++;
+              if (status < 0xf0) runningStatus = status;
+            }
+
+            if (status === 0xff) {
+              if (pos >= trackEnd) break;
+              const metaType = bytes[pos++];
+              const len = readVarLen();
+              const dataEnd = Math.min(trackEnd, pos + len);
+              if (metaType === 0x03 && !trackName) {
+                trackName = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(pos, dataEnd)).trim();
+              } else if ((metaType === 0x06 || metaType === 0x07) && len > 0) {
+                const txt = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(pos, dataEnd)).trim();
+                if (txt) rawMarkers.push({ tick, name: txt.slice(0, 24) });
+              } else if (metaType === 0x51 && len === 3 && !bpmFound) {
+                const usPerQuarter = (bytes[pos] << 16) | (bytes[pos + 1] << 8) | bytes[pos + 2];
+                if (usPerQuarter > 0) {
+                  initialBpm = Math.max(60, Math.min(180, Math.round(60000000 / usPerQuarter)));
+                  bpmFound = true;
+                }
+              } else if (metaType === 0x58 && len >= 2 && !timeSigFound) {
+                timeSigNum = bytes[pos];
+                timeSigDen = 1 << bytes[pos + 1];
+                timeSigFound = true;
+              } else if (metaType === 0x59 && len === 2 && keySigRoot === null) {
+                const sf = bytes[pos] > 127 ? bytes[pos] - 256 : bytes[pos];
+                const mi = bytes[pos + 1];
+                keySigMinor = mi === 1;
+                const majRoot = ((sf * 7) % 12 + 12) % 12;
+                keySigRoot = keySigMinor ? (majRoot + 9) % 12 : majRoot;
+              }
+              pos = dataEnd;
+            } else if (status === 0xf0 || status === 0xf7) {
+              const len = readVarLen();
+              pos = Math.min(trackEnd, pos + len);
+            } else {
+              const cmd = status & 0xf0;
+              const ch = status & 0x0f;
+              if (cmd === 0x90 || cmd === 0x80) {
+                const noteNum = bytes[pos++];
+                const vel = bytes[pos++];
+                const bucket = getBucket(ch);
+                if (cmd === 0x90 && vel > 0) {
+                  // Close any already-open note of same pitch first
+                  const prev = bucket.openNotes.get(noteNum);
+                  if (prev) {
+                    const durTicks = Math.max(ppq / 8, tick - prev.startTick);
+                    bucket.notes.push({ midi: noteNum, startTick: prev.startTick, durTicks, velocity: prev.vel / 127 });
+                  }
+                  bucket.openNotes.set(noteNum, { startTick: tick, vel });
+                  if (tick > maxTick) maxTick = tick;
+                } else {
+                  const prev = bucket.openNotes.get(noteNum);
+                  if (prev) {
+                    const durTicks = Math.max(ppq / 8, tick - prev.startTick);
+                    bucket.notes.push({ midi: noteNum, startTick: prev.startTick, durTicks, velocity: prev.vel / 127 });
+                    bucket.openNotes.delete(noteNum);
+                    if (tick > maxTick) maxTick = tick;
+                  }
+                }
+              } else if (cmd === 0xc0) {
+                const prog = bytes[pos++];
+                const bucket = getBucket(ch);
+                if (bucket.program === -1) bucket.program = prog;
+              } else if (cmd === 0xd0) {
+                pos += 1;
+              } else if (cmd === 0xa0 || cmd === 0xb0 || cmd === 0xe0) {
+                pos += 2;
+              }
+            }
+          }
+
+          // Flush any unclosed notes
+          for (const bucket of chBuckets.values()) {
+            for (const [noteNum, open] of bucket.openNotes.entries()) {
+              bucket.notes.push({ midi: noteNum, startTick: open.startTick, durTicks: ppq / 2, velocity: open.vel / 127 });
+            }
+            if (!bucket.notes.length) continue;
+            const progName = bucket.isDrum
+              ? 'Drums (Ch 10)'
+              : (bucket.program >= 0 && GM_PROGRAM_NAMES[bucket.program] ? GM_PROGRAM_NAMES[bucket.program] : `Track ${parsedTracks.length + 1}`);
+            const label = trackName && chBuckets.size === 1
+              ? trackName
+              : (trackName ? `${trackName} · ${progName}` : progName);
+            parsedTracks.push({
+              name: label,
+              isDrum: bucket.isDrum,
+              program: bucket.program,
+              tuningPitches: null,
+              notes: bucket.notes,
+            });
+          }
+
+          pos = trackEnd;
+        }
+
+        const { beatsPerBar, beatScale } = normalizeHarmoniaMeter(timeSigNum, timeSigDen);
+        const totalBeats = Math.max(beatsPerBar, Math.ceil(((maxTick / ppq) * beatScale) / beatsPerBar) * beatsPerBar);
+        const totalBars = Math.max(1, Math.ceil(totalBeats / beatsPerBar));
+
+        // Convert tick-based notes to Harmonia beat coordinates
+        const tracks = parsedTracks.map(tr => ({
+          name: tr.name,
+          isDrum: tr.isDrum,
+          program: tr.program,
+          tuningPitches: null,
+          notes: tr.notes.map(n => ({
+            midi: tr.isDrum ? mapGmDrumPitch(n.midi) : Math.max(21, Math.min(108, n.midi)),
+            startBeat: Math.round(((n.startTick / ppq) * beatScale) * 1000) / 1000,
+            durationBeats: Math.round(Math.max(0.125, (n.durTicks / ppq) * beatScale) * 1000) / 1000,
+            velocity: Math.max(0.15, Math.min(1, n.velocity || 0.85)),
+          })),
+        }));
+
+        const sections = [];
+        const seenBars = new Set();
+        rawMarkers.forEach((mk, idx) => {
+          const bar = Math.max(1, Math.floor(((mk.tick / ppq) * beatScale) / beatsPerBar) + 1);
+          if (!seenBars.has(bar)) {
+            seenBars.add(bar);
+            sections.push({ id: `imp_sec_${idx}`, name: mk.name, bar });
+          }
+        });
+
+        return {
+          format: format === 0 ? 'MIDI (SMF 0)' : 'MIDI (SMF 1)',
+          isGuitarPro: false,
+          title: (fileName || 'Imported MIDI').replace(/\.(mid|midi)$/i, ''),
+          bpm: initialBpm,
+          beatsPerBar,
+          totalBars,
+          keySig: keySigRoot !== null ? { scaleRoot: keySigRoot, scaleType: keySigMinor ? 'minor' : 'major' } : null,
+          sections,
+          tracks,
+        };
+      }
+
+      // ---------- 15B. MINIMAL PURE-JS ZIP READER FOR .gp (GUITAR PRO 7/8) ----------
+      async function extractZipEntry(arrayBuffer, targetFilename) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const view = new DataView(arrayBuffer);
+        // Locate End of Central Directory (PK\x05\x06)
+        let eocd = -1;
+        const minSearch = Math.max(0, bytes.length - 65557);
+        for (let i = bytes.length - 22; i >= minSearch; i--) {
+          if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 0x05 && bytes[i + 3] === 0x06) {
+            eocd = i;
+            break;
+          }
+        }
+        if (eocd === -1) throw new Error('Invalid .gp archive (ZIP directory not found).');
+
+        const cdCount = view.getUint16(eocd + 10, true);
+        let cdOffset = view.getUint32(eocd + 16, true);
+        const targetLower = targetFilename.toLowerCase();
+
+        for (let i = 0; i < cdCount && cdOffset + 46 <= bytes.length; i++) {
+          if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+          const method = view.getUint16(cdOffset + 10, true);
+          const compSize = view.getUint32(cdOffset + 20, true);
+          const nameLen = view.getUint16(cdOffset + 28, true);
+          const extraLen = view.getUint16(cdOffset + 30, true);
+          const commentLen = view.getUint16(cdOffset + 32, true);
+          const localOffset = view.getUint32(cdOffset + 42, true);
+          const entryName = new TextDecoder('utf-8').decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+
+          if (entryName.toLowerCase() === targetLower || entryName.toLowerCase().endsWith('/' + targetLower)) {
+            if (view.getUint32(localOffset, true) !== 0x04034b50) {
+              throw new Error('Corrupted ZIP local header in .gp file.');
+            }
+            const lNameLen = view.getUint16(localOffset + 26, true);
+            const lExtraLen = view.getUint16(localOffset + 28, true);
+            const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+            const compressed = bytes.subarray(dataStart, dataStart + compSize);
+
+            if (method === 0) {
+              return new TextDecoder('utf-8').decode(compressed);
+            }
+            if (method === 8) {
+              if (typeof DecompressionStream === 'undefined') {
+                throw new Error('Your browser does not support DecompressionStream for .gp files. Try exporting as .gp5 or .mid.');
+              }
+              const ds = new DecompressionStream('deflate-raw');
+              const writer = ds.writable.getWriter();
+              writer.write(compressed);
+              writer.close();
+              const outBuf = await new Response(ds.readable).arrayBuffer();
+              return new TextDecoder('utf-8').decode(outBuf);
+            }
+            throw new Error(`Unsupported ZIP compression method (${method}) inside .gp file.`);
+          }
+          cdOffset += 46 + nameLen + extraLen + commentLen;
+        }
+        throw new Error(`Could not find ${targetFilename} inside .gp archive.`);
+      }
+
+      // ---------- 15C. GUITAR PRO 7/8 (.gp -> Content/score.gpif XML) PARSER ----------
+      async function parseGuitarProXml(arrayBuffer, fileName) {
+        const xmlText = await extractZipEntry(arrayBuffer, 'Content/score.gpif');
+        const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+        if (doc.querySelector('parsererror')) {
+          throw new Error('Could not parse Guitar Pro XML (score.gpif).');
+        }
+
+        const textOf = (parent, sel) => {
+          const el = parent ? parent.querySelector(sel) : null;
+          return el ? (el.textContent || '').trim() : '';
+        };
+
+        const title = textOf(doc, 'Score > Title') || (fileName || 'Imported Guitar Pro').replace(/\.gp$/i, '');
+        const artist = textOf(doc, 'Score > Artist');
+
+        // Initial BPM from MasterTrack Automations
+        let initialBpm = 120;
+        doc.querySelectorAll('MasterTrack > Automations > Automation').forEach(auto => {
+          if (textOf(auto, 'Type') === 'Tempo') {
+            const valStr = textOf(auto, 'Value').split(/\s+/)[0];
+            const v = Number(valStr);
+            if (Number.isFinite(v) && v >= 20 && v <= 300) {
+              initialBpm = Math.max(60, Math.min(180, Math.round(v)));
+            }
+          }
+        });
+
+        // Lookup maps for Bars, Voices, Beats, Notes, Rhythms
+        const barsById = new Map();
+        doc.querySelectorAll('Bars > Bar').forEach(b => barsById.set(b.getAttribute('id'), b));
+        const voicesById = new Map();
+        doc.querySelectorAll('Voices > Voice').forEach(v => voicesById.set(v.getAttribute('id'), v));
+        const beatsById = new Map();
+        doc.querySelectorAll('Beats > Beat').forEach(b => beatsById.set(b.getAttribute('id'), b));
+        const notesById = new Map();
+        doc.querySelectorAll('Notes > Note').forEach(n => notesById.set(n.getAttribute('id'), n));
+
+        const NOTE_VAL_BEATS = {
+          Whole: 4, Half: 2, Quarter: 1, Eighth: 0.5, '16th': 0.25, '32nd': 0.125, '64th': 0.0625,
+        };
+        const rhythmsById = new Map();
+        doc.querySelectorAll('Rhythms > Rhythm').forEach(r => {
+          let dur = NOTE_VAL_BEATS[textOf(r, 'NoteValue')] || 1;
+          const dotEl = r.querySelector('AugmentationDot');
+          if (dotEl) {
+            const cnt = Number(dotEl.getAttribute('count') || 1);
+            dur *= cnt >= 2 ? 1.75 : 1.5;
+          }
+          const tup = r.querySelector('PrimaryTuplet');
+          if (tup) {
+            const num = Number(tup.getAttribute('num') || 1);
+            const den = Number(tup.getAttribute('den') || 1);
+            if (num > 0 && den > 0) dur *= (den / num);
+          }
+          rhythmsById.set(r.getAttribute('id'), dur);
+        });
+
+        // Parse Tracks metadata (name, tuning, drums, GM program)
+        const trackOrder = textOf(doc, 'MasterTrack > Tracks').split(/\s+/).filter(Boolean);
+        const tracksById = new Map();
+        doc.querySelectorAll('Tracks > Track').forEach(tr => {
+          const id = tr.getAttribute('id');
+          const name = textOf(tr, 'Name') || `Track ${Number(id) + 1}`;
+          const instType = (textOf(tr, 'InstrumentSet > Type') || textOf(tr, 'InstrumentSet > Name') || '').toLowerCase();
+          const midiCh = Number(textOf(tr, 'MidiConnection > PrimaryChannel') || 0);
+          const program = Number(textOf(tr, 'Sounds > Sound > MIDI > Program') || -1);
+          const isDrum = instType.includes('drum') || instType.includes('percussion') || midiCh === 9 || /drum|perc/i.test(name);
+
+          // Tuning pitches (GPIF stores low-to-high; reverse to Harmonia's high-to-low)
+          let pitchesLowToHigh = null;
+          const props = [...tr.querySelectorAll('Properties > Property')];
+          for (const p of props) {
+            if (p.getAttribute('name') === 'Tuning') {
+              const raw = textOf(p, 'Pitches');
+              if (raw) {
+                const nums = raw.split(/\s+/).map(Number).filter(Number.isFinite);
+                if (nums.length >= 4) { pitchesLowToHigh = nums; break; }
+              }
+            }
+          }
+          const capoProp = props.find(p => p.getAttribute('name') === 'CapoFret');
+          const capo = capoProp ? (Number(textOf(capoProp, 'Fret')) || 0) : 0;
+
+          tracksById.set(id, {
+            id,
+            name,
+            isDrum,
+            program: Number.isFinite(program) ? program : -1,
+            pitchesLowToHigh,
+            tuningPitches: pitchesLowToHigh ? [...pitchesLowToHigh].reverse() : null,
+            capo,
+            notes: [],
+            lastNoteByString: new Map(),
+          });
+        });
+
+        const orderedTracks = (trackOrder.length ? trackOrder : [...tracksById.keys()])
+          .map(id => tracksById.get(id))
+          .filter(Boolean);
+
+        // Iterate MasterBars
+        const masterBars = [...doc.querySelectorAll('MasterBars > MasterBar')];
+        let timeSigNum = 4;
+        let timeSigDen = 4;
+        let meterResolved = false;
+        let beatScale = 1;
+        let beatsPerBar = 4;
+        let curBarStartBeat = 0;
+        const sections = [];
+
+        const mapGpifDrum = (elVal, varVal, midiVal) => {
+          if (Number.isFinite(midiVal) && midiVal >= 27 && midiVal <= 87) return mapGmDrumPitch(midiVal);
+          if (elVal === 0) return 36; // Kick
+          if (elVal === 1) return 38; // Snare
+          if (elVal === 10) return varVal >= 2 ? 46 : 42; // Hi-Hat (open vs closed)
+          if (elVal === 5 || elVal === 6) return 43; // Low / Floor Tom
+          if (elVal === 7 || elVal === 8) return 45; // Mid Tom
+          if (elVal === 9) return 48; // High Tom
+          if (elVal === 11 || elVal === 12 || elVal === 14) return 49; // Crash / Splash / China
+          if (elVal === 13 || elVal === 15) return 51; // Ride
+          return 38;
+        };
+
+        masterBars.forEach((mb, barIdx) => {
+          const timeStr = textOf(mb, 'Time');
+          if (timeStr && timeStr.includes('/')) {
+            const [n, d] = timeStr.split('/').map(Number);
+            if (n > 0 && d > 0) {
+              if (!meterResolved) {
+                timeSigNum = n;
+                timeSigDen = d;
+                const norm = normalizeHarmoniaMeter(n, d);
+                beatsPerBar = norm.beatsPerBar;
+                beatScale = norm.beatScale;
+                meterResolved = true;
+              }
+            }
+          }
+          const secName = textOf(mb, 'Section > Text') || textOf(mb, 'Section > Letter');
+          if (secName) {
+            sections.push({ id: `gp_sec_${barIdx}`, name: secName.slice(0, 24), bar: barIdx + 1 });
+          }
+
+          const barIds = textOf(mb, 'Bars').split(/\s+/).filter(Boolean);
+          barIds.forEach((barId, trIdx) => {
+            const tr = orderedTracks[trIdx];
+            const barEl = barsById.get(barId);
+            if (!tr || !barEl) return;
+
+            const voiceIds = textOf(barEl, 'Voices').split(/\s+/).filter(id => id && id !== '-1');
+            voiceIds.forEach(vid => {
+              const voiceEl = voicesById.get(vid);
+              if (!voiceEl) return;
+              let cursorInBar = 0;
+              const beatIds = textOf(voiceEl, 'Beats').split(/\s+/).filter(Boolean);
+              beatIds.forEach(bid => {
+                const beatEl = beatsById.get(bid);
+                if (!beatEl) return;
+                const rhythmRef = beatEl.querySelector('Rhythm');
+                const rid = rhythmRef ? rhythmRef.getAttribute('ref') : null;
+                const durQuarter = (rid && rhythmsById.has(rid)) ? rhythmsById.get(rid) : 1;
+                const durHarmonia = Math.round(durQuarter * beatScale * 1000) / 1000;
+                const noteIds = textOf(beatEl, 'Notes').split(/\s+/).filter(Boolean);
+
+                noteIds.forEach(nid => {
+                  const nEl = notesById.get(nid);
+                  if (!nEl) return;
+                  const tieEl = nEl.querySelector('Tie');
+                  const isTieDest = tieEl && tieEl.getAttribute('destination') === 'true';
+
+                  let strGpif = null;
+                  let fret = null;
+                  let midiProp = null;
+                  let elemProp = null;
+                  let varProp = 0;
+                  nEl.querySelectorAll('Properties > Property').forEach(p => {
+                    const pn = p.getAttribute('name');
+                    if (pn === 'String') strGpif = Number(textOf(p, 'String'));
+                    else if (pn === 'Fret') fret = Number(textOf(p, 'Fret'));
+                    else if (pn === 'Midi') midiProp = Number(textOf(p, 'Number'));
+                    else if (pn === 'Element') elemProp = Number(textOf(p, 'Element'));
+                    else if (pn === 'Variation') varProp = Number(textOf(p, 'Variation')) || 0;
+                  });
+
+                  const nStrings = tr.pitchesLowToHigh ? tr.pitchesLowToHigh.length : 6;
+                  const harmoniaStrIdx = (!tr.isDrum && Number.isFinite(strGpif) && strGpif >= 0 && strGpif < nStrings)
+                    ? (nStrings - 1 - strGpif)
+                    : undefined;
+
+                  if (isTieDest) {
+                    const tieKey = harmoniaStrIdx !== undefined ? `s_${harmoniaStrIdx}` : `m_${midiProp}`;
+                    const prev = tr.lastNoteByString.get(tieKey);
+                    if (prev) {
+                      prev.durationBeats = Math.round((prev.durationBeats + durHarmonia) * 1000) / 1000;
+                    }
+                    return;
+                  }
+
+                  let midi = null;
+                  if (tr.isDrum) {
+                    midi = mapGpifDrum(elemProp, varProp, midiProp);
+                  } else if (Number.isFinite(midiProp) && midiProp >= 21 && midiProp <= 108) {
+                    midi = midiProp;
+                  } else if (tr.pitchesLowToHigh && Number.isFinite(strGpif) && Number.isFinite(fret)) {
+                    const open = tr.pitchesLowToHigh[strGpif];
+                    if (Number.isFinite(open)) midi = open + fret + tr.capo;
+                  }
+
+                  if (midi === null || midi < 21 || midi > 108) return;
+                  const noteObj = {
+                    midi: Math.round(midi),
+                    startBeat: Math.round((curBarStartBeat + cursorInBar) * 1000) / 1000,
+                    durationBeats: Math.max(0.125, durHarmonia),
+                    velocity: 0.85,
+                  };
+                  if (harmoniaStrIdx !== undefined) noteObj.stringIndex = harmoniaStrIdx;
+                  tr.notes.push(noteObj);
+                  const tieKey = harmoniaStrIdx !== undefined ? `s_${harmoniaStrIdx}` : `m_${midi}`;
+                  tr.lastNoteByString.set(tieKey, noteObj);
+                });
+
+                cursorInBar += durHarmonia;
+              });
+            });
+          });
+
+          curBarStartBeat += beatsPerBar;
+        });
+
+        return {
+          format: 'Guitar Pro (GP7/8)',
+          isGuitarPro: true,
+          title: artist ? `${artist} — ${title}` : title,
+          bpm: initialBpm,
+          beatsPerBar,
+          totalBars: Math.max(1, masterBars.length),
+          keySig: null,
+          sections,
+          tracks: orderedTracks.filter(t => t.notes.length > 0),
+        };
+      }
+
+      // ---------- 15D. GUITAR PRO 3 / 4 / 5 (.gp3, .gp4, .gp5) BINARY PARSER ----------
+      function parseGuitarProBinary(arrayBuffer, fileName) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const view = new DataView(arrayBuffer);
+        let pos = 0;
+
+        const skip = (n) => { pos = Math.min(bytes.length, pos + n); };
+        const readU8 = () => (pos < bytes.length ? bytes[pos++] : 0);
+        const readI8 = () => { const v = readU8(); return v > 127 ? v - 256 : v; };
+        const readI16 = () => { if (pos + 2 > bytes.length) return 0; const v = view.getInt16(pos, true); pos += 2; return v; };
+        const readI32 = () => { if (pos + 4 > bytes.length) return 0; const v = view.getInt32(pos, true); pos += 4; return v; };
+        const decodeBytes = (start, len) => {
+          const end = Math.min(bytes.length, start + Math.max(0, len));
+          return new TextDecoder('latin1').decode(bytes.subarray(start, end));
+        };
+        const readByteSizeString = (maxLen) => {
+          const len = readU8();
+          const s = decodeBytes(pos, Math.min(len, maxLen));
+          skip(maxLen);
+          return s.trim();
+        };
+        const readIntSizeString = () => {
+          const len = readI32();
+          if (len <= 0 || len > 1000000) return '';
+          const s = decodeBytes(pos, len);
+          skip(len);
+          return s.trim();
+        };
+        const readIntByteSizeString = () => {
+          const total = readI32();
+          const len = readU8();
+          const s = decodeBytes(pos, len);
+          skip(Math.max(len, total - 1));
+          return s.trim();
+        };
+
+        // 1. Version Header
+        const verStr = readByteSizeString(30);
+        const vm = verStr.match(/v(\d+)\.(\d+)/i);
+        if (!vm) throw new Error('Not a valid Guitar Pro 3/4/5 binary file.');
+        const verMajor = Number(vm[1]);
+        const verMinor = Number(vm[2]);
+        const version = verMajor * 100 + verMinor; // e.g., 300, 400, 500, 510
+        if (verMajor < 3 || verMajor > 5) {
+          throw new Error(`Unsupported Guitar Pro binary version (${verStr}).`);
+        }
+
+        // 2. Score Info
+        const title = readIntByteSizeString() || (fileName || 'Imported Guitar Pro').replace(/\.gp[345]$/i, '');
+        readIntByteSizeString(); // subtitle
+        const artist = readIntByteSizeString();
+        readIntByteSizeString(); // album
+        if (version >= 500) {
+          readIntByteSizeString(); // words
+          readIntByteSizeString(); // music
+        } else {
+          readIntByteSizeString(); // author
+        }
+        readIntByteSizeString(); // copyright
+        readIntByteSizeString(); // tab
+        readIntByteSizeString(); // instructions
+        const noticeCount = readI32();
+        for (let i = 0; i < noticeCount && i < 100; i++) readIntByteSizeString();
+
+        // 3. Triplet feel (GP3/4) & Lyrics (GP4/5)
+        if (version < 500) readU8();
+        if (version >= 400) {
+          readI32(); // lyrics track
+          for (let i = 0; i < 5; i++) {
+            readI32(); // start bar
+            readIntSizeString(); // lyrics text
+          }
+        }
+
+        // 4. GP5.10+ RSE Master Effect & GP5 Page Setup
+        if (version >= 510) {
+          readI32(); // master volume
+          readI32(); // master effect
+          skip(11);  // 10-band EQ + gain
+        }
+        if (version >= 500) {
+          skip(28);  // 7 int32 page dimensions & margins
+          skip(2);   // header/footer flags
+          for (let i = 0; i < 10; i++) readIntByteSizeString();
+        }
+
+        // 5. Tempo, Key, 64 MIDI Channels
+        if (version >= 500) readIntByteSizeString(); // tempo name
+        const rawTempo = readI32();
+        const initialBpm = Math.max(60, Math.min(180, Math.round(rawTempo || 120)));
+        if (version >= 510) readU8(); // hide tempo
+        let keyFifths = 0;
+        if (version >= 500) {
+          keyFifths = readI8();
+          readI32(); // octave
+        } else if (version >= 400) {
+          keyFifths = readI32();
+          readU8(); // octave
+        } else {
+          keyFifths = readI32();
+        }
+
+        const channelPrograms = new Array(64).fill(25);
+        for (let ch = 0; ch < 64; ch++) {
+          channelPrograms[ch] = readI32();
+          skip(8); // volume, balance, chorus, reverb, phaser, tremolo, 2 blanks
+        }
+
+        if (version >= 500) {
+          skip(38); // 19 int16 musical directions
+          readI32(); // master reverb
+        }
+
+        const measureCount = Math.max(0, Math.min(2000, readI32()));
+        const trackCount = Math.max(0, Math.min(64, readI32()));
+
+        // 6. Measure Headers
+        const measureHeaders = [];
+        let curNum = 4, curDen = 4;
+        const sections = [];
+        let keySigMinor = false;
+
+        for (let i = 0; i < measureCount; i++) {
+          if (version >= 500 && i > 0) skip(1);
+          const flags = readU8();
+          if (flags & 0x01) curNum = readU8();
+          if (flags & 0x02) curDen = readU8();
+          if (flags & 0x08) readU8(); // repeat close
+          if (version < 500) {
+            if (flags & 0x10) readU8(); // repeat alternative
+            if (flags & 0x20) {
+              const mk = readIntByteSizeString();
+              skip(4); // marker color
+              if (mk) sections.push({ id: `gp_sec_${i}`, name: mk.slice(0, 24), bar: i + 1 });
+            }
+          } else {
+            if (flags & 0x20) {
+              const mk = readIntByteSizeString();
+              skip(4);
+              if (mk) sections.push({ id: `gp_sec_${i}`, name: mk.slice(0, 24), bar: i + 1 });
+            }
+            if (flags & 0x10) readU8(); // repeat alternative
+          }
+          if (flags & 0x40) {
+            const ks = readI8();
+            const km = readU8();
+            if (i === 0) { keyFifths = ks; keySigMinor = km === 1; }
+          }
+          if (version >= 500) {
+            if ((flags & 0x01) || (flags & 0x02)) skip(4); // beam 8th notes
+            if ((flags & 0x10) === 0) skip(1); // placeholder when repeatAlternative absent
+            readU8(); // triplet feel
+          }
+          measureHeaders.push({ num: curNum, den: curDen });
+        }
+
+        // 7. Track Headers
+        const tracks = [];
+        for (let t = 0; t < trackCount; t++) {
+          if (version >= 500 && (t === 0 || version === 500)) skip(1);
+          const flags = readU8();
+          const name = readByteSizeString(40) || `Track ${t + 1}`;
+          const stringCount = Math.max(1, Math.min(7, readI32()));
+          const allTunings = [];
+          for (let s = 0; s < 7; s++) allTunings.push(readI32());
+          const port = readI32();
+          const channel = readI32(); // 1-indexed (channel 10 = drums)
+          readI32(); // effectChannel
+          readI32(); // fretCount
+          const capo = readI32();
+          skip(4); // color
+
+          if (version >= 500) {
+            skip(2);  // flags2
+            skip(1);  // autoAccentuation
+            skip(1);  // midiBank
+            skip(1);  // humanize
+            skip(12); // 3 ints
+            skip(12); // 12 placeholder bytes
+            skip(12); // RSE instrument (3 ints: instrument, unknown, soundBank)
+            if (version === 500) {
+              skip(3); // short effectNumber + 1 byte
+            } else {
+              skip(4); // int effectNumber
+              skip(4); // 3-band EQ + gain
+              readIntByteSizeString(); // effect name
+              readIntByteSizeString(); // effect category
+            }
+          }
+
+          const isDrum = Boolean(flags & 0x01) || channel === 10 || /drum|perc/i.test(name);
+          const chIdx = Math.max(0, Math.min(63, (port - 1) * 16 + (channel - 1)));
+          tracks.push({
+            name,
+            isDrum,
+            program: channelPrograms[chIdx] ?? 25,
+            stringCount,
+            tuningPitches: isDrum ? null : allTunings.slice(0, stringCount),
+            capo: Math.max(0, Math.min(24, capo || 0)),
+            notes: [],
+            lastNoteByString: new Map(),
+          });
+        }
+
+        if (version === 500) skip(2);
+        else if (version >= 510) skip(1);
+
+        // Helpers to skip variable-length chord diagrams, beat effects, mix tables, and note effects
+        const skipBend = () => {
+          skip(5); // type (1) + value (4)
+          const pts = readI32();
+          skip(Math.max(0, Math.min(pts, 100)) * 9); // position (4) + value (4) + vibrato (1)
+        };
+
+        const skipChordDiagram = () => {
+          const newFormat = readU8();
+          if (newFormat === 0) {
+            readIntByteSizeString(); // name
+            const firstFret = readI32();
+            if (firstFret !== 0) skip(24); // 6 string frets
+          } else {
+            if (version < 400) {
+              skip(25);
+              readByteSizeString(34);
+              skip(36);
+            } else if (version < 500) {
+              skip(16);
+              readByteSizeString(21);
+              skip(4);
+              skip(4); // firstFret
+              skip(28); // 7 frets
+              skip(1 + 5 + 5 + 5); // barres
+              skip(8); // omissions + blank
+              skip(7); // fingerings
+              skip(1); // show
+            } else {
+              skip(17); // sharp, 3 blanks, root, type, 9/11/13, bass(4), tonality(4), add(1)
+              readByteSizeString(22);
+              skip(2);  // 2 blanks
+              skip(3);  // fifth, ninth, eleventh
+              skip(4);  // firstFret
+              skip(28); // 7 string frets
+              skip(1 + 5 + 5 + 5); // barres
+              skip(8);  // omissions + blank
+              skip(7);  // fingerings
+              skip(1);  // show
+            }
+          }
+        };
+
+        const skipBeatEffects = () => {
+          const f1 = readU8();
+          const f2 = version >= 400 ? readU8() : 0;
+          if (f1 & 0x20) {
+            const eff = readU8();
+            if (version < 400 && eff === 0) skip(4);
+          }
+          if (f2 & 0x04) skipBend(); // tremolo bar
+          if (f1 & 0x40) skip(2); // upstroke / downstroke
+          if (f2 & 0x02) skip(1); // pickstroke
+        };
+
+        const skipMixTable = () => {
+          readI8(); // instrument
+          if (version >= 500) skip(16); // RSE bank (4 ints)
+          const vol = readI8();
+          const bal = readI8();
+          const cho = readI8();
+          const rev = readI8();
+          const pha = readI8();
+          const tre = readI8();
+          if (version >= 500) readIntByteSizeString(); // tempo name
+          const tempo = readI32();
+          if (vol >= 0) readU8();
+          if (bal >= 0) readU8();
+          if (cho >= 0) readU8();
+          if (rev >= 0) readU8();
+          if (pha >= 0) readU8();
+          if (tre >= 0) readU8();
+          if (tempo >= 0) {
+            readU8(); // tempo duration
+            if (version >= 510) readU8(); // hideTempo
+          }
+          if (version >= 400) readU8(); // allTracks flags
+          if (version >= 500) {
+            readU8(); // wah
+            readIntByteSizeString(); // wah effect
+            readIntByteSizeString(); // wah category
+          }
+        };
+
+        const skipNoteEffects = () => {
+          const f1 = readU8();
+          const f2 = version >= 400 ? readU8() : 0;
+          if (f1 & 0x01) skipBend();
+          if (f1 & 0x10) skip(version >= 500 ? 5 : 4); // grace note
+          if (f2 & 0x04) skip(1); // tremolo picking
+          if (f2 & 0x08) skip(1); // slide
+          if (f2 & 0x10) {
+            const hType = readU8();
+            if (version >= 500) {
+              if (hType === 2) skip(3); // artificial harmonic
+              else if (hType === 3) skip(1); // tapped harmonic
+            }
+          }
+          if (f2 & 0x20) skip(2); // trill
+        };
+
+        const TUPLET_RATIO = { 3: 2/3, 5: 4/5, 6: 4/6, 7: 4/7, 9: 8/9, 10: 8/10, 11: 8/11, 12: 8/12, 13: 8/13 };
+        const firstHdr = measureHeaders[0] || { num: 4, den: 4 };
+        const { beatsPerBar, beatScale } = normalizeHarmoniaMeter(firstHdr.num, firstHdr.den);
+
+        // 8. Measures x Tracks
+        const voicesPerMeasure = version >= 500 ? 2 : 1;
+        let curBarStartBeat = 0;
+
+        for (let m = 0; m < measureCount && pos < bytes.length; m++) {
+          for (let t = 0; t < trackCount && pos < bytes.length; t++) {
+            const tr = tracks[t];
+            for (let v = 0; v < voicesPerMeasure; v++) {
+              const beatCount = readI32();
+              let cursorInBar = 0;
+              for (let b = 0; b < beatCount && pos < bytes.length; b++) {
+                const bf = readU8();
+                const status = (bf & 0x40) ? readU8() : 1;
+                const durCode = readI8(); // -2=whole(4), -1=half(2), 0=quarter(1), 1=8th(0.5)...
+                let durQuarter = Math.pow(2, -durCode);
+                if (bf & 0x01) durQuarter *= 1.5;
+                if (bf & 0x20) {
+                  const tup = readI32();
+                  if (TUPLET_RATIO[tup]) durQuarter *= TUPLET_RATIO[tup];
+                }
+                if (bf & 0x02) skipChordDiagram();
+                if (bf & 0x04) readIntByteSizeString(); // beat text
+                if (bf & 0x08) skipBeatEffects();
+                if (bf & 0x10) skipMixTable();
+
+                const strFlags = readU8();
+                const durHarmonia = Math.round(durQuarter * beatScale * 1000) / 1000;
+
+                for (let s = 0; s < 7; s++) {
+                  if (!(strFlags & (1 << (6 - s)))) continue;
+                  const nf = readU8();
+                  let noteType = 1;
+                  if (nf & 0x20) noteType = readU8();
+                  if (version < 500 && (nf & 0x01)) skip(2); // GP3/4 note duration/tuplet
+                  let vel = 0.85;
+                  if (nf & 0x10) {
+                    const dyn = readI8(); // 1..8
+                    vel = Math.max(0.25, Math.min(1, 0.25 + dyn * 0.095));
+                  }
+                  let fret = 0;
+                  if (nf & 0x20) fret = readI8();
+                  if (nf & 0x80) skip(2); // fingering
+                  if (version >= 500 && (nf & 0x01)) skip(8); // durationPercent double
+                  if (version >= 500) readU8(); // flags2
+                  if (nf & 0x08) skipNoteEffects();
+
+                  if (status === 0 || status === 2 || s >= tr.stringCount) continue;
+
+                  if (noteType === 2) {
+                    // Tie note: extend previous note on same string
+                    const prev = tr.lastNoteByString.get(s);
+                    if (prev) {
+                      prev.durationBeats = Math.round((prev.durationBeats + durHarmonia) * 1000) / 1000;
+                    }
+                    continue;
+                  }
+
+                  let midi;
+                  if (tr.isDrum) {
+                    midi = mapGmDrumPitch(fret);
+                  } else {
+                    const openMidi = tr.tuningPitches[s] ?? 40;
+                    midi = openMidi + Math.max(0, fret) + tr.capo;
+                  }
+                  if (midi < 21 || midi > 108) continue;
+
+                  const noteObj = {
+                    midi: Math.round(midi),
+                    startBeat: Math.round((curBarStartBeat + cursorInBar) * 1000) / 1000,
+                    durationBeats: Math.max(0.125, durHarmonia),
+                    velocity: vel,
+                  };
+                  if (!tr.isDrum) noteObj.stringIndex = s;
+                  tr.notes.push(noteObj);
+                  tr.lastNoteByString.set(s, noteObj);
+                }
+
+                if (version >= 500) {
+                  const bf2 = readI16();
+                  if (bf2 & 0x0800) readU8();
+                }
+
+                if (status !== 0) cursorInBar += durHarmonia;
+              }
+            }
+            if (version >= 500) readU8(); // lineBreak
+          }
+          curBarStartBeat += beatsPerBar;
+        }
+
+        const majRoot = ((keyFifths * 7) % 12 + 12) % 12;
+        const keySig = { scaleRoot: keySigMinor ? (majRoot + 9) % 12 : majRoot, scaleType: keySigMinor ? 'minor' : 'major' };
+
+        return {
+          format: `Guitar Pro ${verMajor}`,
+          isGuitarPro: true,
+          title: artist ? `${artist} — ${title}` : title,
+          bpm: initialBpm,
+          beatsPerBar,
+          totalBars: Math.max(1, measureCount),
+          keySig,
+          sections,
+          tracks: tracks.filter(t => t.notes.length > 0),
+        };
+      }
+
+      // ---------- 15E. SMART AUTO-MAPPING TO HARMONIA'S 6 ROCK BAND TRACKS ----------
+      function autoAssignImportedTracks(tracks) {
+        const assigned = new Set();
+        const result = tracks.map(tr => {
+          const nm = (tr.name || '').toLowerCase();
+          const prog = tr.program ?? -1;
+          const strCnt = tr.tuningPitches ? tr.tuningPitches.length : 0;
+          const avgMidi = tr.notes.length
+            ? tr.notes.reduce((a, n) => a + n.midi, 0) / tr.notes.length
+            : 60;
+
+          if (tr.isDrum || /drum|perc|kit/i.test(nm)) return 'drums';
+          if (/bass/i.test(nm) || (prog >= 32 && prog <= 39) || (strCnt >= 4 && strCnt <= 5 && avgMidi < 50)) {
+            if (!assigned.has('bass_guitar')) { assigned.add('bass_guitar'); return 'bass_guitar'; }
+          }
+          if (/back.*voc|harmony|choir|bgv/i.test(nm)) {
+            if (!assigned.has('backing_vocal')) { assigned.add('backing_vocal'); return 'backing_vocal'; }
+          }
+          if (/voc|voice|sing|melody|lyric/i.test(nm) || (prog >= 52 && prog <= 54)) {
+            if (!assigned.has('vocal')) { assigned.add('vocal'); return 'vocal'; }
+            if (!assigned.has('backing_vocal')) { assigned.add('backing_vocal'); return 'backing_vocal'; }
+          }
+          if (/lead|solo/i.test(nm)) {
+            if (!assigned.has('lead_guitar')) { assigned.add('lead_guitar'); return 'lead_guitar'; }
+          }
+          if (/rhythm|chord|acoustic|clean|dist|overdr|gtr|guitar/i.test(nm) || (prog >= 24 && prog <= 31) || strCnt === 6) {
+            if (!assigned.has('rhythm_guitar')) { assigned.add('rhythm_guitar'); return 'rhythm_guitar'; }
+            if (!assigned.has('lead_guitar')) { assigned.add('lead_guitar'); return 'lead_guitar'; }
+          }
+          // Fallback by pitch register
+          if (avgMidi < 48 && !assigned.has('bass_guitar')) { assigned.add('bass_guitar'); return 'bass_guitar'; }
+          if (!assigned.has('rhythm_guitar')) { assigned.add('rhythm_guitar'); return 'rhythm_guitar'; }
+          if (!assigned.has('lead_guitar')) { assigned.add('lead_guitar'); return 'lead_guitar'; }
+          if (!assigned.has('vocal')) { assigned.add('vocal'); return 'vocal'; }
+          if (!assigned.has('backing_vocal')) { assigned.add('backing_vocal'); return 'backing_vocal'; }
+          return '';
+        });
+        return result;
+      }
+
+      // ---------- 15F. IMPORT MODAL UI & FILE HANDLERS ----------
+      let pendingImportSong = null;
+
+      function closeImportModal() {
+        pendingImportSong = null;
+        const modal = document.getElementById('importModal');
+        if (modal) modal.classList.add('hidden');
+      }
+
+      function showImportError(fileName, message) {
+        pendingImportSong = null;
+        const modal = document.getElementById('importModal');
+        document.getElementById('importModalTitle').textContent = fileName || 'Import Failed';
+        document.getElementById('importFormatBadge').textContent = 'Error';
+        document.getElementById('importMetaSummary').textContent = 'Could not import file';
+        const errBox = document.getElementById('importErrorBox');
+        errBox.textContent = message;
+        errBox.classList.remove('hidden');
+        document.getElementById('importOptionsRow').classList.add('hidden');
+        document.getElementById('importTrackList').innerHTML = '';
+        document.getElementById('importTrackCountBadge').textContent = '0 tracks';
+        document.getElementById('btnConfirmImport').disabled = true;
+        modal.classList.remove('hidden');
+      }
+
+      function openImportModal(song) {
+        pendingImportSong = song;
+        const modal = document.getElementById('importModal');
+        const errBox = document.getElementById('importErrorBox');
+        errBox.classList.add('hidden');
+        document.getElementById('importOptionsRow').classList.remove('hidden');
+        document.getElementById('btnConfirmImport').disabled = false;
+
+        document.getElementById('importModalTitle').textContent = song.title || 'Imported Song';
+        document.getElementById('importFormatBadge').textContent = song.format;
+        const meterTxt = song.beatsPerBar === 6 ? '6/8' : `${song.beatsPerBar}/4`;
+        const secTxt = song.sections.length ? ` · ${song.sections.length} sections` : '';
+        document.getElementById('importMetaSummary').textContent =
+          `${song.bpm} BPM · ${meterTxt} · ${song.totalBars} bars${secTxt}`;
+
+        const startInput = document.getElementById('importStartBar');
+        const endInput = document.getElementById('importEndBar');
+        startInput.value = '1';
+        startInput.max = String(song.totalBars);
+        endInput.value = String(Math.min(song.totalBars, 256));
+        endInput.max = String(song.totalBars);
+        document.getElementById('importMaxBarsHint').textContent = song.totalBars > 256
+          ? `(song has ${song.totalBars} bars — max 256 per import)`
+          : `(max 256 bars)`;
+        document.getElementById('chkImportTabView').checked = song.isGuitarPro;
+        document.getElementById('chkImportAutoScale').checked = true;
+
+        const autoSlots = autoAssignImportedTracks(song.tracks);
+        song.slotAssignments = autoSlots;
+
+        const listEl = document.getElementById('importTrackList');
+        listEl.innerHTML = '';
+        document.getElementById('importTrackCountBadge').textContent = `${song.tracks.length} track${song.tracks.length === 1 ? '' : 's'}`;
+
+        if (!song.tracks.length) {
+          listEl.innerHTML = '<div class="px-3 py-4 text-center text-[var(--muted-foreground)]">No playable notes found in this file.</div>';
+          document.getElementById('btnConfirmImport').disabled = true;
+        } else {
+          song.tracks.forEach((tr, idx) => {
+            const row = document.createElement('div');
+            row.className = 'px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-[var(--card)]/70';
+
+            const info = document.createElement('div');
+            info.className = 'min-w-0 flex-1';
+            const titleEl = document.createElement('div');
+            titleEl.className = 'font-medium text-[var(--foreground)] truncate';
+            titleEl.textContent = `${idx + 1}. ${tr.name}`;
+
+            const subEl = document.createElement('div');
+            subEl.className = 'text-[11px] font-mono text-[var(--muted-foreground)] truncate';
+            const tuningDesc = tr.isDrum
+              ? 'Drums / Percussion'
+              : (tr.tuningPitches ? `${tr.tuningPitches.length}-string TAB` : (tr.program >= 0 && GM_PROGRAM_NAMES[tr.program] ? GM_PROGRAM_NAMES[tr.program] : 'Pitched Track'));
+            subEl.textContent = `${tuningDesc} · ${tr.notes.length} note${tr.notes.length === 1 ? '' : 's'}`;
+            info.append(titleEl, subEl);
+
+            const sel = document.createElement('select');
+            sel.className = 'px-2 py-1 rounded-md text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer shrink-0';
+            sel.setAttribute('aria-label', `Assign ${tr.name} to band instrument`);
+            const skipOpt = document.createElement('option');
+            skipOpt.value = '';
+            skipOpt.textContent = '— Skip —';
+            sel.appendChild(skipOpt);
+            INSTRUMENTS.forEach(inst => {
+              const opt = document.createElement('option');
+              opt.value = inst.id;
+              opt.textContent = inst.name;
+              sel.appendChild(opt);
+            });
+            sel.value = autoSlots[idx] || '';
+            sel.addEventListener('change', () => {
+              song.slotAssignments[idx] = sel.value;
+            });
+
+            row.append(info, sel);
+            listEl.appendChild(row);
+          });
+        }
+
+        modal.classList.remove('hidden');
+      }
+
+      async function handleImportFile(file) {
+        if (!file) return;
+        const name = file.name || 'song';
+        const ext = (name.split('.').pop() || '').toLowerCase();
+        try {
+          const buf = await file.arrayBuffer();
+          let song;
+          if (ext === 'mid' || ext === 'midi') {
+            song = parseMidiFile(buf, name);
+          } else if (ext === 'gp') {
+            song = await parseGuitarProXml(buf, name);
+          } else if (ext === 'gp5' || ext === 'gp4' || ext === 'gp3') {
+            song = parseGuitarProBinary(buf, name);
+          } else if (ext === 'gpx') {
+            throw new Error('Guitar Pro 6 (.gpx) uses proprietary BCFS compression. Please re-export or download as .gp (GP7/8), .gp5, or .mid.');
+          } else if (ext === 'json') {
+            const parsed = JSON.parse(new TextDecoder('utf-8').decode(buf));
+            if (applyProjectData(parsed)) {
+              syncControlsFromState();
+              renderAll();
+              scrollPianoRollToBeat(0);
+              scheduleAutoSave();
+            }
+            return;
+          } else {
+            throw new Error(`Unsupported file type ".${ext}". Please choose a .mid, .midi, .gp, .gp5, .gp4, or .gp3 file.`);
+          }
+          openImportModal(song);
+        } catch (err) {
+          showImportError(name, err && err.message ? err.message : 'Failed to parse file.');
+        }
+      }
+
+      function commitPendingImport() {
+        const song = pendingImportSong;
+        if (!song) return;
+
+        const startBar = Math.max(1, Math.min(song.totalBars, Math.floor(Number(document.getElementById('importStartBar').value)) || 1));
+        const rawEnd = Math.max(startBar, Math.min(song.totalBars, Math.floor(Number(document.getElementById('importEndBar').value)) || startBar));
+        const endBar = Math.min(rawEnd, startBar + 255); // max 256 bars
+        const importBars = Math.max(1, endBar - startBar + 1);
+        const beatOffset = (startBar - 1) * song.beatsPerBar;
+        const maxImportBeats = importBars * song.beatsPerBar;
+        const openTab = document.getElementById('chkImportTabView').checked;
+        const autoScale = document.getElementById('chkImportAutoScale').checked;
+
+        stopTransport(true);
+
+        // Clear all existing tracks
+        for (const t of Object.values(state.tracks)) {
+          t.notes = [];
+          t.muted = false;
+          t.solo = false;
+        }
+        state.takeHistory = [];
+        state.bpm = song.bpm;
+        state.beatsPerBar = song.beatsPerBar;
+        state.loopBars = importBars;
+        state.loopRange.enabled = false;
+        state.loopRange.startBar = 1;
+        state.loopRange.endBar = Math.min(4, importBars);
+        state.editor.cursorBeat = 0;
+        state.editor.tabSelectedNoteId = null;
+
+        // Populate sections within imported range
+        const clippedSections = song.sections
+          .filter(s => s.bar >= startBar && s.bar <= endBar)
+          .map((s, i) => ({ id: `imp_sec_${i}`, name: s.name, bar: s.bar - startBar + 1 }));
+        state.sections = clippedSections.length
+          ? clippedSections
+          : [{ id: 'sec_1', name: 'Intro', bar: 1 }];
+
+        const allPitchedMidis = [];
+        let firstPopulatedInst = null;
+
+        song.tracks.forEach((srcTrack, idx) => {
+          const targetId = song.slotAssignments[idx];
+          if (!targetId || !state.tracks[targetId]) return;
+          const destTrack = state.tracks[targetId];
+          if (!firstPopulatedInst) firstPopulatedInst = targetId;
+
+          const isTargetBass = targetId === 'bass_guitar';
+          const isTargetDrum = targetId === 'drums';
+
+          // Normalize sounding-octave bass tracks (E1=28..G2=43) into Harmonia's written bass octave (E2=40..G3=55)
+          let bassOctaveShift = 0;
+          if (isTargetBass && !srcTrack.isDrum && srcTrack.notes.length) {
+            const sortedMidis = srcTrack.notes.map(n => n.midi).sort((a, b) => a - b);
+            const median = sortedMidis[Math.floor(sortedMidis.length / 2)];
+            if (median < 39) bassOctaveShift = 12;
+          }
+
+          // Match Harmonia Guitar/Bass TAB tuning if source track provided explicit string pitches
+          if (isFrettedInstrument(targetId)) {
+            if (srcTrack.tuningPitches && srcTrack.tuningPitches.length >= 4) {
+              const shiftedPitches = srcTrack.tuningPitches.map(p => p + bassOctaveShift);
+              state.editor.trackTunings[targetId] = matchHarmoniaTuning(shiftedPitches, isTargetBass);
+            }
+            if (openTab) {
+              state.editor.trackViews[targetId] = 'tab';
+            }
+          }
+
+          const targetTuning = isFrettedInstrument(targetId) ? getTabTuning(targetId) : null;
+
+          srcTrack.notes.forEach((n, ni) => {
+            const relStart = Math.round((n.startBeat - beatOffset) * 1000) / 1000;
+            if (relStart < -0.001 || relStart >= maxImportBeats - 0.001) return;
+            const cleanStart = Math.max(0, relStart);
+            const cleanDur = Math.round(Math.max(0.125, Math.min(n.durationBeats, maxImportBeats - cleanStart)) * 1000) / 1000;
+            const finalMidi = isTargetDrum
+              ? mapGmDrumPitch(n.midi)
+              : Math.max(24, Math.min(108, n.midi + bassOctaveShift));
+
+            const obj = {
+              id: `imp_${targetId}_${idx}_${ni}`,
+              midi: finalMidi,
+              startBeat: cleanStart,
+              durationBeats: cleanDur,
+              velocity: n.velocity ?? 0.85,
+              takeId: 0,
+            };
+            if (!isTargetDrum && targetTuning && typeof n.stringIndex === 'number' && n.stringIndex >= 0 && n.stringIndex < targetTuning.strings.length) {
+              const fret = finalMidi - targetTuning.strings[n.stringIndex].midi;
+              if (fret >= 0 && fret <= TAB_MAX_FRET) obj.stringIndex = n.stringIndex;
+            }
+            destTrack.notes.push(obj);
+            if (!isTargetDrum) allPitchedMidis.push(finalMidi);
+          });
+        });
+
+        if (autoScale) {
+          const detected = detectBestScaleFromNotes(allPitchedMidis) || song.keySig;
+          if (detected && SCALES[detected.scaleType]) {
+            state.scaleRoot = detected.scaleRoot;
+            state.scaleType = detected.scaleType;
+          }
+        } else if (song.keySig && SCALES[song.keySig.scaleType]) {
+          state.scaleRoot = song.keySig.scaleRoot;
+          state.scaleType = song.keySig.scaleType;
+        }
+
+        if (firstPopulatedInst) state.activeInstrument = firstPopulatedInst;
+
+        closeImportModal();
+        syncControlsFromState();
+        renderAll();
+        scrollPianoRollToBeat(0);
+        scheduleAutoSave();
+      }
+
+      // Wire Import Button, Modal Buttons, & Full-Window Drag-and-Drop
+      document.getElementById('btnImportSong').addEventListener('click', () => {
+        document.getElementById('importFileInput').click();
+      });
+      document.getElementById('importFileInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) handleImportFile(file);
+        e.target.value = '';
+      });
+      document.getElementById('btnCloseImportModal').addEventListener('click', closeImportModal);
+      document.getElementById('btnCancelImport').addEventListener('click', closeImportModal);
+      document.getElementById('btnConfirmImport').addEventListener('click', commitPendingImport);
+      document.getElementById('importModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeImportModal();
+      });
+
+      let dragDepth = 0;
+      window.addEventListener('dragenter', (e) => {
+        if (e.dataTransfer && e.dataTransfer.types && [...e.dataTransfer.types].includes('Files')) {
+          dragDepth++;
+          document.getElementById('dropZoneOverlay').classList.remove('hidden');
+        }
+      });
+      window.addEventListener('dragover', (e) => {
+        if (e.dataTransfer && e.dataTransfer.types && [...e.dataTransfer.types].includes('Files')) {
+          e.preventDefault();
+        }
+      });
+      window.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) document.getElementById('dropZoneOverlay').classList.add('hidden');
+      });
+      window.addEventListener('drop', (e) => {
+        dragDepth = 0;
+        document.getElementById('dropZoneOverlay').classList.add('hidden');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          e.preventDefault();
+          handleImportFile(e.dataTransfer.files[0]);
+        }
+      });
+
       // Sandbox-Proof Standalone Laptop HTML Export (opens drawer with Copy + auto-selected Ctrl+C fallback)
       function buildStandaloneHtml() {
         const rootClone = document.getElementById('harmonia-root').cloneNode(true);
-        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'sectionsStrip', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg', 'pianoRollRuler', 'pianoRollKeys', 'pianoRollGrid', 'prTabFretStrip'].forEach(id => {
+        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'sectionsStrip', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg', 'pianoRollRuler', 'pianoRollKeys', 'pianoRollGrid', 'prTabFretStrip', 'importTrackList'].forEach(id => {
           const el = rootClone.querySelector('#' + id);
           if (el) el.innerHTML = '';
         });
+        const impModal = rootClone.querySelector('#importModal');
+        if (impModal) impModal.classList.add('hidden');
+        const dropOv = rootClone.querySelector('#dropZoneOverlay');
+        if (dropOv) dropOv.classList.add('hidden');
         const dlBtn = rootClone.querySelector('#btnDownloadApp');
         if (dlBtn) dlBtn.classList.add('hidden');
         const expBar = rootClone.querySelector('#exportBar');
