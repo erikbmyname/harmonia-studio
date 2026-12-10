@@ -553,6 +553,21 @@
       opacity: 1;
     }
 
+    /* Performance containment & GPU-composited playheads */
+    #pianoRollGrid,
+    #pianoRollRuler,
+    #tracksContainer {
+      contain: layout style;
+    }
+
+    #prPlayhead,
+    #prRulerPlayhead,
+    #rulerPlayhead,
+    .lane-playhead {
+      left: 0;
+      will-change: transform;
+    }
+
     .tab-ghost {
       position: absolute;
       height: 21px;
@@ -2124,11 +2139,132 @@
             convolver.connect(this.masterGain);
             this.masterGain.connect(this.analyser);
             this.analyser.connect(this.ctx.destination);
+
+            this._initInstrumentBuses();
           }
           if (this.ctx.state === 'suspended') {
             this.ctx.resume();
           }
           return this.ctx;
+        }
+
+        _initInstrumentBuses() {
+          const ctx = this.ctx;
+
+          // Shared Lead Guitar Amp Bus (HP -> Tube Drive -> Mid Presence -> Cab LP)
+          this.leadBus = ctx.createGain();
+          this.leadBus.gain.value = 1.1;
+          const leadShaper = ctx.createWaveShaper();
+          leadShaper.curve = this.leadDriveCurve;
+          leadShaper.oversample = 'none';
+          const leadHp = ctx.createBiquadFilter();
+          leadHp.type = 'highpass'; leadHp.frequency.value = 140;
+          const leadMid = ctx.createBiquadFilter();
+          leadMid.type = 'peaking'; leadMid.frequency.value = 1150; leadMid.Q.value = 1.4; leadMid.gain.value = 4.5;
+          const leadCab = ctx.createBiquadFilter();
+          leadCab.type = 'lowpass'; leadCab.frequency.value = 3200;
+          this.leadBus.connect(leadShaper);
+          leadShaper.connect(leadHp);
+          leadHp.connect(leadMid);
+          leadMid.connect(leadCab);
+          leadCab.connect(this.compressor);
+          leadCab.connect(this.reverbSend);
+
+          // Shared Rhythm Guitar Amp Bus (HP -> Crunch Drive -> Cab LP)
+          this.rhythmBus = ctx.createGain();
+          this.rhythmBus.gain.value = 0.85;
+          const rhyHp = ctx.createBiquadFilter();
+          rhyHp.type = 'highpass'; rhyHp.frequency.value = 120;
+          const rhyShaper = ctx.createWaveShaper();
+          rhyShaper.curve = this.rhythmDriveCurve;
+          rhyShaper.oversample = 'none';
+          const rhyCab = ctx.createBiquadFilter();
+          rhyCab.type = 'lowpass'; rhyCab.frequency.value = 2800;
+          this.rhythmBus.connect(rhyHp);
+          rhyHp.connect(rhyShaper);
+          rhyShaper.connect(rhyCab);
+          rhyCab.connect(this.compressor);
+          rhyCab.connect(this.reverbSend);
+
+          // Shared Bass Amp Bus (Warm Tube Saturation -> Punchy LP)
+          this.bassBus = ctx.createGain();
+          this.bassBus.gain.value = 0.9;
+          const bassShaper = ctx.createWaveShaper();
+          bassShaper.curve = this.bassDriveCurve;
+          bassShaper.oversample = 'none';
+          const bassLp = ctx.createBiquadFilter();
+          bassLp.type = 'lowpass'; bassLp.Q.value = 1.5; bassLp.frequency.value = 880;
+          this.bassBus.connect(bassShaper);
+          bassShaper.connect(bassLp);
+          bassLp.connect(this.compressor);
+
+          // Shared Lead Vocal Formant Bus ("Ah" formants + chest body)
+          this.vocalBus = ctx.createGain();
+          const vOut = ctx.createGain();
+          const vf1 = ctx.createBiquadFilter(); vf1.type = 'bandpass'; vf1.frequency.value = 720; vf1.Q.value = 4.2;
+          const vf2 = ctx.createBiquadFilter(); vf2.type = 'bandpass'; vf2.frequency.value = 1180; vf2.Q.value = 5.0;
+          const vBody = ctx.createBiquadFilter(); vBody.type = 'lowpass'; vBody.frequency.value = 1500;
+          const vgf1 = ctx.createGain(); vgf1.gain.value = 0.9;
+          const vgf2 = ctx.createGain(); vgf2.gain.value = 0.65;
+          const vgBody = ctx.createGain(); vgBody.gain.value = 0.28;
+          this.vocalBus.connect(vf1); vf1.connect(vgf1); vgf1.connect(vOut);
+          this.vocalBus.connect(vf2); vf2.connect(vgf2); vgf2.connect(vOut);
+          this.vocalBus.connect(vBody); vBody.connect(vgBody); vgBody.connect(vOut);
+          vOut.connect(this.compressor);
+          vOut.connect(this.reverbSend);
+
+          // Shared Backing Vocal Choir Bus ("Ooh/Aah" formants + extra reverb)
+          this.backingVocalBus = ctx.createGain();
+          const bvOut = ctx.createGain();
+          const bvf1 = ctx.createBiquadFilter(); bvf1.type = 'bandpass'; bvf1.frequency.value = 440; bvf1.Q.value = 3.8;
+          const bvf2 = ctx.createBiquadFilter(); bvf2.type = 'bandpass'; bvf2.frequency.value = 890; bvf2.Q.value = 4.5;
+          const bvLp = ctx.createBiquadFilter(); bvLp.type = 'lowpass'; bvLp.frequency.value = 1200;
+          const bvg1 = ctx.createGain(); bvg1.gain.value = 0.85;
+          const bvg2 = ctx.createGain(); bvg2.gain.value = 0.55;
+          const bvgLp = ctx.createGain(); bvgLp.gain.value = 0.32;
+          const bvRev = ctx.createGain(); bvRev.gain.value = 1.6;
+          this.backingVocalBus.connect(bvf1); bvf1.connect(bvg1); bvg1.connect(bvOut);
+          this.backingVocalBus.connect(bvf2); bvf2.connect(bvg2); bvg2.connect(bvOut);
+          this.backingVocalBus.connect(bvLp); bvLp.connect(bvgLp); bvgLp.connect(bvOut);
+          bvOut.connect(this.compressor);
+          bvOut.connect(bvRev); bvRev.connect(this.reverbSend);
+
+          // Shared Drum Kit Filter Buses (eliminates per-hit BiquadFilter allocations on fast fills)
+          this.drumKickClickBus = ctx.createBiquadFilter();
+          this.drumKickClickBus.type = 'bandpass'; this.drumKickClickBus.frequency.value = 1600; this.drumKickClickBus.Q.value = 1.4;
+          this.drumKickClickBus.connect(this.compressor);
+
+          this.drumSnareWireBus = ctx.createBiquadFilter();
+          this.drumSnareWireBus.type = 'highpass'; this.drumSnareWireBus.frequency.value = 1200;
+          const snarePeak = ctx.createBiquadFilter();
+          snarePeak.type = 'peaking'; snarePeak.frequency.value = 2600; snarePeak.gain.value = 4;
+          this.drumSnareWireBus.connect(snarePeak);
+          snarePeak.connect(this.compressor);
+          snarePeak.connect(this.reverbSend);
+
+          this.drumClosedHatBus = ctx.createBiquadFilter();
+          this.drumClosedHatBus.type = 'highpass'; this.drumClosedHatBus.frequency.value = 7000;
+          this.drumClosedHatBus.connect(this.compressor);
+
+          this.drumOpenHatBus = ctx.createBiquadFilter();
+          this.drumOpenHatBus.type = 'highpass'; this.drumOpenHatBus.frequency.value = 7000;
+          this.drumOpenHatBus.connect(this.compressor);
+          this.drumOpenHatBus.connect(this.reverbSend);
+
+          this.drumRidePingBus = ctx.createBiquadFilter();
+          this.drumRidePingBus.type = 'bandpass'; this.drumRidePingBus.frequency.value = 4800; this.drumRidePingBus.Q.value = 1.6;
+          this.drumRidePingBus.connect(this.compressor);
+          this.drumRidePingBus.connect(this.reverbSend);
+
+          this.drumRideWashBus = ctx.createBiquadFilter();
+          this.drumRideWashBus.type = 'highpass'; this.drumRideWashBus.frequency.value = 6200;
+          this.drumRideWashBus.connect(this.compressor);
+          this.drumRideWashBus.connect(this.reverbSend);
+
+          this.drumCrashBus = ctx.createBiquadFilter();
+          this.drumCrashBus.type = 'highpass'; this.drumCrashBus.frequency.value = 3800;
+          this.drumCrashBus.connect(this.compressor);
+          this.drumCrashBus.connect(this.reverbSend);
         }
 
         _createReverbImpulse(durationSec, decay) {
@@ -2195,24 +2331,19 @@
         _spawnDrumVoice(midi, t0, gainScale = 0.85) {
           const ctx = this.ctx;
           const drumMidi = mapToDrumMidi(midi);
-          const out = ctx.createGain();
-          out.gain.value = 1;
-          out.connect(this.compressor);
-          const nodes = [];
-          let decaySec = 0.35;
-
+          const cleanupOnEnd = (src, gainNode) => {
+            src.onended = () => { try { gainNode.disconnect(); } catch (_) {} };
+          };
           const makeNoise = (dur) => {
             const src = ctx.createBufferSource();
             src.buffer = this.noiseBuffer;
             src.start(t0);
             src.stop(t0 + dur + 0.04);
-            nodes.push(src);
             return src;
           };
 
           if (drumMidi === 36) {
             // Punchy Rock Kick Drum
-            decaySec = 0.34;
             const osc = ctx.createOscillator();
             const g = ctx.createGain();
             osc.type = 'sine';
@@ -2222,23 +2353,20 @@
             g.gain.setValueAtTime(0.0001, t0);
             g.gain.linearRampToValueAtTime(0.85 * gainScale, t0 + 0.004);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
-            osc.connect(g); g.connect(out);
+            osc.connect(g); g.connect(this.compressor);
             osc.start(t0); osc.stop(t0 + 0.35);
-            nodes.push(osc);
+            cleanupOnEnd(osc, g);
 
-            // Beater attack click
+            // Beater attack click (via shared bandpass bus)
             const click = makeNoise(0.03);
-            const bp = ctx.createBiquadFilter();
-            bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 1.4;
             const cg = ctx.createGain();
             cg.gain.setValueAtTime(0.32 * gainScale, t0);
             cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.022);
-            click.connect(bp); bp.connect(cg); cg.connect(out);
+            click.connect(cg); cg.connect(this.drumKickClickBus);
+            cleanupOnEnd(click, cg);
 
           } else if (drumMidi === 38) {
             // Crisp Rock Snare Drum
-            decaySec = 0.28;
-            out.connect(this.reverbSend);
             const body = ctx.createOscillator();
             const bg = ctx.createGain();
             body.type = 'triangle';
@@ -2247,20 +2375,17 @@
             bg.gain.setValueAtTime(0.0001, t0);
             bg.gain.linearRampToValueAtTime(0.45 * gainScale, t0 + 0.003);
             bg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
-            body.connect(bg); bg.connect(out);
+            body.connect(bg); bg.connect(this.compressor); bg.connect(this.reverbSend);
             body.start(t0); body.stop(t0 + 0.16);
-            nodes.push(body);
+            cleanupOnEnd(body, bg);
 
             const wires = makeNoise(0.24);
-            const hp = ctx.createBiquadFilter();
-            hp.type = 'highpass'; hp.frequency.value = 1200;
-            const bp = ctx.createBiquadFilter();
-            bp.type = 'peaking'; bp.frequency.value = 2600; bp.gain.value = 4;
             const ng = ctx.createGain();
             ng.gain.setValueAtTime(0.0001, t0);
             ng.gain.linearRampToValueAtTime(0.55 * gainScale, t0 + 0.002);
             ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
-            wires.connect(hp); hp.connect(bp); bp.connect(ng); ng.connect(out);
+            wires.connect(ng); ng.connect(this.drumSnareWireBus);
+            cleanupOnEnd(wires, ng);
 
           } else if (drumMidi === 43 || drumMidi === 45 || drumMidi === 48) {
             // Rock Toms: Floor (43), Mid (45), High (48)
@@ -2269,8 +2394,6 @@
               : drumMidi === 45
                 ? { f0: 165, f1: 88, dur: 0.32 }
                 : { f0: 220, f1: 120, dur: 0.28 };
-            decaySec = cfg.dur;
-            out.connect(this.reverbSend);
             const osc = ctx.createOscillator();
             const g = ctx.createGain();
             osc.type = 'triangle';
@@ -2279,62 +2402,55 @@
             g.gain.setValueAtTime(0.0001, t0);
             g.gain.linearRampToValueAtTime(0.62 * gainScale, t0 + 0.004);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + cfg.dur);
-            osc.connect(g); g.connect(out);
+            osc.connect(g); g.connect(this.compressor); g.connect(this.reverbSend);
             osc.start(t0); osc.stop(t0 + cfg.dur + 0.04);
-            nodes.push(osc);
+            cleanupOnEnd(osc, g);
 
           } else if (drumMidi === 42 || drumMidi === 46) {
             // Closed (42) & Open (46) Hi-Hat
             const isOpen = drumMidi === 46;
-            decaySec = isOpen ? 0.34 : 0.075;
-            if (isOpen) out.connect(this.reverbSend);
+            const decaySec = isOpen ? 0.34 : 0.075;
             const src = makeNoise(decaySec);
-            const hp = ctx.createBiquadFilter();
-            hp.type = 'highpass'; hp.frequency.value = 7000;
             const g = ctx.createGain();
             g.gain.setValueAtTime(0.0001, t0);
             g.gain.linearRampToValueAtTime((isOpen ? 0.32 : 0.28) * gainScale, t0 + 0.002);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
-            src.connect(hp); hp.connect(g); g.connect(out);
+            src.connect(g);
+            g.connect(isOpen ? this.drumOpenHatBus : this.drumClosedHatBus);
+            cleanupOnEnd(src, g);
 
           } else if (drumMidi === 51) {
             // Ride Cymbal (metallic ping + subtle shimmer)
-            decaySec = 0.58;
-            out.connect(this.reverbSend);
-            const freqs = [587, 845, 1210];
-            const bp = ctx.createBiquadFilter();
-            bp.type = 'bandpass'; bp.frequency.value = 4800; bp.Q.value = 1.6;
+            const decaySec = 0.58;
             const pg = ctx.createGain();
             pg.gain.setValueAtTime(0.0001, t0);
             pg.gain.linearRampToValueAtTime(0.24 * gainScale, t0 + 0.003);
             pg.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
-            bp.connect(pg); pg.connect(out);
-            freqs.forEach(f => {
+            pg.connect(this.drumRidePingBus);
+            const freqs = [587, 845, 1210];
+            freqs.forEach((f, idx) => {
               const o = ctx.createOscillator();
               o.type = 'square'; o.frequency.value = f;
-              o.connect(bp); o.start(t0); o.stop(t0 + decaySec + 0.03);
-              nodes.push(o);
+              o.connect(pg); o.start(t0); o.stop(t0 + decaySec + 0.03);
+              if (idx === 0) cleanupOnEnd(o, pg);
             });
             const wash = makeNoise(0.45);
-            const hp = ctx.createBiquadFilter();
-            hp.type = 'highpass'; hp.frequency.value = 6200;
             const wg = ctx.createGain();
             wg.gain.setValueAtTime(0.14 * gainScale, t0);
             wg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
-            wash.connect(hp); hp.connect(wg); wg.connect(out);
+            wash.connect(wg); wg.connect(this.drumRideWashBus);
+            cleanupOnEnd(wash, wg);
 
           } else {
             // Crash Cymbal (49)
-            decaySec = 1.1;
-            out.connect(this.reverbSend);
+            const decaySec = 1.1;
             const src = makeNoise(1.15);
-            const hp = ctx.createBiquadFilter();
-            hp.type = 'highpass'; hp.frequency.value = 3800;
             const g = ctx.createGain();
             g.gain.setValueAtTime(0.0001, t0);
             g.gain.linearRampToValueAtTime(0.42 * gainScale, t0 + 0.008);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
-            src.connect(hp); hp.connect(g); g.connect(out);
+            src.connect(g); g.connect(this.drumCrashBus);
+            cleanupOnEnd(src, g);
           }
 
           return {
@@ -2354,18 +2470,14 @@
           const freq = midiToFreq(midi);
           const out = ctx.createGain();
           out.gain.value = 0.0001;
-          out.connect(this.compressor);
 
           const nodes = [];
           let releaseTime = 0.22;
 
           if (instrumentId === 'vocal') {
-            // Lead Vocal: expressive formant-filtered voice with gentle delayed vibrato
+            // Lead Vocal routed through shared parallel "Ah" formant bus
             releaseTime = 0.24;
-            out.connect(this.reverbSend);
-
-            const srcBus = ctx.createGain();
-            srcBus.gain.value = 1;
+            out.connect(this.vocalBus);
 
             const o1 = ctx.createOscillator();
             const o2 = ctx.createOscillator();
@@ -2374,8 +2486,8 @@
             o2.type = 'triangle'; o2.frequency.setValueAtTime(freq, t0);
             g1.gain.value = 0.56;
             g2.gain.value = 0.44;
-            o1.connect(g1); g1.connect(srcBus);
-            o2.connect(g2); g2.connect(srcBus);
+            o1.connect(g1); g1.connect(out);
+            o2.connect(g2); g2.connect(out);
 
             // Subtle singing vibrato (5.3 Hz, fades in naturally)
             const vib = ctx.createOscillator();
@@ -2383,52 +2495,22 @@
             vib.type = 'sine';
             vib.frequency.setValueAtTime(5.3, t0);
             vibGain.gain.setValueAtTime(0.0001, t0);
-            vibGain.gain.linearRampToValueAtTime(9, t0 + 0.28); // ±9 cents
+            vibGain.gain.linearRampToValueAtTime(9, t0 + 0.28);
             vib.connect(vibGain);
             vibGain.connect(o1.detune);
             vibGain.connect(o2.detune);
-
-            // Parallel vocal "Ah" formants + warm chest body
-            const f1 = ctx.createBiquadFilter();
-            f1.type = 'bandpass'; f1.frequency.value = 720; f1.Q.value = 4.2;
-            const f2 = ctx.createBiquadFilter();
-            f2.type = 'bandpass'; f2.frequency.value = 1180; f2.Q.value = 5.0;
-            const body = ctx.createBiquadFilter();
-            body.type = 'lowpass'; body.frequency.value = 1500;
-            const gf1 = ctx.createGain(), gf2 = ctx.createGain(), gBody = ctx.createGain();
-            gf1.gain.value = 0.9; gf2.gain.value = 0.65; gBody.gain.value = 0.28;
-
-            srcBus.connect(f1); f1.connect(gf1); gf1.connect(out);
-            srcBus.connect(f2); f2.connect(gf2); gf2.connect(out);
-            srcBus.connect(body); body.connect(gBody); gBody.connect(out);
 
             out.gain.setValueAtTime(0.0001, t0);
             out.gain.linearRampToValueAtTime(0.34 * gainScale, t0 + 0.036);
             out.gain.exponentialRampToValueAtTime(0.26 * gainScale, t0 + 0.35);
 
-            [o1, o2, vib].forEach(o => { o.start(t0); nodes.push(o); });
+            o1.start(t0); o2.start(t0); vib.start(t0);
+            nodes.push(o1, o2, vib);
 
           } else if (instrumentId === 'backing_vocal') {
-            // Backing Vocal: lush harmonized "Ooh/Aah" choir ensemble
+            // Backing Vocal routed through shared lush choir formant bus
             releaseTime = 0.38;
-            const revBoost = ctx.createGain();
-            revBoost.gain.value = 1.6;
-            out.connect(revBoost);
-            revBoost.connect(this.reverbSend);
-
-            const f1 = ctx.createBiquadFilter();
-            f1.type = 'bandpass'; f1.frequency.value = 440; f1.Q.value = 3.8;
-            const f2 = ctx.createBiquadFilter();
-            f2.type = 'bandpass'; f2.frequency.value = 890; f2.Q.value = 4.5;
-            const lp = ctx.createBiquadFilter();
-            lp.type = 'lowpass'; lp.frequency.value = 1200;
-            const gf1 = ctx.createGain(), gf2 = ctx.createGain(), gLp = ctx.createGain();
-            gf1.gain.value = 0.85; gf2.gain.value = 0.55; gLp.gain.value = 0.32;
-
-            const bus = ctx.createGain();
-            bus.connect(f1); f1.connect(gf1); gf1.connect(out);
-            bus.connect(f2); f2.connect(gf2); gf2.connect(out);
-            bus.connect(lp); lp.connect(gLp); gLp.connect(out);
+            out.connect(this.backingVocalBus);
 
             [-11, 0, 11].forEach(det => {
               const o = ctx.createOscillator();
@@ -2437,7 +2519,7 @@
               o.detune.value = det;
               const g = ctx.createGain();
               g.gain.value = det === 0 ? 0.44 : 0.22;
-              o.connect(g); g.connect(bus);
+              o.connect(g); g.connect(out);
               o.start(t0);
               nodes.push(o);
             });
@@ -2447,139 +2529,84 @@
             out.gain.exponentialRampToValueAtTime(0.22 * gainScale, t0 + 0.45);
 
           } else if (instrumentId === 'lead_guitar') {
-            // Lead Guitar: singing tube-overdriven electric guitar with mid presence
+            // Lead Guitar routed through shared tube-overdrive + mid-presence + cab bus
             releaseTime = 0.22;
-            out.connect(this.reverbSend);
-
-            const pre = ctx.createGain();
-            pre.gain.value = 1.1;
-
-            const shaper = ctx.createWaveShaper();
-            shaper.curve = this.leadDriveCurve;
-            shaper.oversample = '2x';
-
-            const midPresence = ctx.createBiquadFilter();
-            midPresence.type = 'peaking';
-            midPresence.frequency.value = 1150;
-            midPresence.Q.value = 1.4;
-            midPresence.gain.value = 4.5;
-
-            const cab = ctx.createBiquadFilter();
-            cab.type = 'lowpass';
-            cab.frequency.setValueAtTime(4200, t0);
-            cab.frequency.exponentialRampToValueAtTime(2900, t0 + 0.55);
-
-            const hp = ctx.createBiquadFilter();
-            hp.type = 'highpass';
-            hp.frequency.value = 140;
-
-            pre.connect(shaper);
-            shaper.connect(hp);
-            hp.connect(midPresence);
-            midPresence.connect(cab);
-            cab.connect(out);
+            out.connect(this.leadBus);
 
             const o1 = ctx.createOscillator();
             const o2 = ctx.createOscillator();
-            const g1 = ctx.createGain(), g2 = ctx.createGain();
+            const g2 = ctx.createGain();
             o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, t0);
             o2.type = 'square';   o2.frequency.setValueAtTime(freq, t0); o2.detune.value = 4;
-            g1.gain.value = 0.62;
-            g2.gain.value = 0.22;
-            o1.connect(g1); g1.connect(pre);
-            o2.connect(g2); g2.connect(pre);
+            g2.gain.value = 0.35;
+            o1.connect(out);
+            o2.connect(g2); g2.connect(out);
 
             out.gain.setValueAtTime(0.0001, t0);
-            out.gain.linearRampToValueAtTime(0.24 * gainScale, t0 + 0.006);
-            out.gain.exponentialRampToValueAtTime(0.18 * gainScale, t0 + 0.28);
-            out.gain.exponentialRampToValueAtTime(0.11 * gainScale, t0 + 1.8);
+            out.gain.linearRampToValueAtTime(0.18 * gainScale, t0 + 0.006);
+            out.gain.exponentialRampToValueAtTime(0.14 * gainScale, t0 + 0.28);
+            out.gain.exponentialRampToValueAtTime(0.09 * gainScale, t0 + 1.8);
 
-            [o1, o2].forEach(o => { o.start(t0); nodes.push(o); });
+            o1.start(t0); o2.start(t0);
+            nodes.push(o1, o2);
 
           } else if (instrumentId === 'rhythm_guitar') {
-            // Rhythm Guitar: tight crunchy electric guitar built for power chords & strums
+            // Rhythm Guitar routed through shared crunchy rock amp + cab bus
             releaseTime = 0.17;
-            out.connect(this.reverbSend);
-
-            const pre = ctx.createGain();
-            pre.gain.value = 0.85;
-
-            const hp = ctx.createBiquadFilter();
-            hp.type = 'highpass';
-            hp.frequency.value = 120; // leave clean low-end space for Bass Guitar
-
-            const shaper = ctx.createWaveShaper();
-            shaper.curve = this.rhythmDriveCurve;
-            shaper.oversample = '2x';
-
-            const cab = ctx.createBiquadFilter();
-            cab.type = 'lowpass';
-            cab.frequency.setValueAtTime(4100, t0);
-            cab.frequency.exponentialRampToValueAtTime(2200, t0 + 0.14);
-
-            pre.connect(hp);
-            hp.connect(shaper);
-            shaper.connect(cab);
-            cab.connect(out);
+            out.connect(this.rhythmBus);
 
             const o1 = ctx.createOscillator();
             const o2 = ctx.createOscillator();
-            const g1 = ctx.createGain(), g2 = ctx.createGain();
+            const g2 = ctx.createGain();
             o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, t0); o1.detune.value = -4;
             o2.type = 'triangle'; o2.frequency.setValueAtTime(freq, t0); o2.detune.value = 4;
-            g1.gain.value = 0.58;
-            g2.gain.value = 0.42;
-            o1.connect(g1); g1.connect(pre);
-            o2.connect(g2); g2.connect(pre);
+            g2.gain.value = 0.72;
+            o1.connect(out);
+            o2.connect(g2); g2.connect(out);
 
             out.gain.setValueAtTime(0.0001, t0);
-            out.gain.linearRampToValueAtTime(0.23 * gainScale, t0 + 0.005);
-            out.gain.exponentialRampToValueAtTime(0.17 * gainScale, t0 + 0.25);
-            out.gain.exponentialRampToValueAtTime(0.12 * gainScale, t0 + 2.0);
+            out.gain.linearRampToValueAtTime(0.16 * gainScale, t0 + 0.005);
+            out.gain.exponentialRampToValueAtTime(0.12 * gainScale, t0 + 0.25);
+            out.gain.exponentialRampToValueAtTime(0.085 * gainScale, t0 + 2.0);
 
-            [o1, o2].forEach(o => { o.start(t0); nodes.push(o); });
+            o1.start(t0); o2.start(t0);
+            nodes.push(o1, o2);
 
           } else if (instrumentId === 'bass_guitar') {
-            // Bass Guitar: punchy picked/fingered rock electric bass
+            // Bass Guitar routed through shared warm bass amp bus
             releaseTime = 0.15;
+            out.connect(this.bassBus);
             const bassFreq = midi >= 64 ? freq * 0.5 : freq;
-
-            const pre = ctx.createGain();
-            pre.gain.value = 0.9;
-
-            const shaper = ctx.createWaveShaper();
-            shaper.curve = this.bassDriveCurve;
-
-            const filter = ctx.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.Q.value = 1.9;
-            filter.frequency.setValueAtTime(Math.min(bassFreq * 8, 1500), t0);
-            filter.frequency.exponentialRampToValueAtTime(Math.max(bassFreq * 2.1, 220), t0 + 0.18);
-
-            pre.connect(shaper);
-            shaper.connect(filter);
-            filter.connect(out);
 
             const o1 = ctx.createOscillator();
             const o2 = ctx.createOscillator();
             const o3 = ctx.createOscillator();
-            const g1 = ctx.createGain(), g2 = ctx.createGain(), g3 = ctx.createGain();
+            const g2 = ctx.createGain(), g3 = ctx.createGain();
             o1.type = 'triangle'; o1.frequency.setValueAtTime(bassFreq, t0);
             o2.type = 'sine';     o2.frequency.setValueAtTime(bassFreq * 0.5, t0);
             o3.type = 'sawtooth'; o3.frequency.setValueAtTime(bassFreq, t0);
-            g1.gain.value = 0.58;
-            g2.gain.value = 0.28;
-            g3.gain.value = 0.24;
+            g2.gain.value = 0.48;
+            g3.gain.value = 0.40;
 
-            o1.connect(g1); g1.connect(pre);
-            o2.connect(g2); g2.connect(pre);
-            o3.connect(g3); g3.connect(pre);
+            o1.connect(out);
+            o2.connect(g2); g2.connect(out);
+            o3.connect(g3); g3.connect(out);
 
             out.gain.setValueAtTime(0.0001, t0);
-            out.gain.linearRampToValueAtTime(0.42 * gainScale, t0 + 0.006);
-            out.gain.exponentialRampToValueAtTime(0.24 * gainScale, t0 + 0.26);
+            out.gain.linearRampToValueAtTime(0.28 * gainScale, t0 + 0.006);
+            out.gain.exponentialRampToValueAtTime(0.16 * gainScale, t0 + 0.26);
 
-            [o1, o2, o3].forEach(o => { o.start(t0); nodes.push(o); });
+            o1.start(t0); o2.start(t0); o3.start(t0);
+            nodes.push(o1, o2, o3);
+          } else {
+            out.connect(this.compressor);
+          }
+
+          // Auto-disconnect finished voice gain node so the audio graph never accumulates dead nodes
+          if (nodes.length) {
+            nodes[0].onended = () => {
+              try { out.disconnect(); } catch (_) {}
+            };
           }
 
           // Store base detune of each oscillator so hardware Pitch Wheel bends smoothly
@@ -2830,12 +2857,25 @@
         return tid;
       }
 
+      let lastPlaybackTheoryMs = 0;
+      let playbackTheoryTimer = null;
+
       function schedulePlaybackVisualRefresh() {
         if (playbackVisualRaf !== null) return;
         playbackVisualRaf = requestAnimationFrame(() => {
           playbackVisualRaf = null;
           refreshPianoHighlights();
-          updateTheoryInspector();
+          const now = performance.now();
+          if (now - lastPlaybackTheoryMs >= 80) {
+            lastPlaybackTheoryMs = now;
+            updateTheoryInspector();
+          } else if (playbackTheoryTimer === null) {
+            playbackTheoryTimer = setTimeout(() => {
+              playbackTheoryTimer = null;
+              lastPlaybackTheoryMs = performance.now();
+              if (state.isPlaying) updateTheoryInspector();
+            }, 85);
+          }
         });
       }
 
@@ -2848,7 +2888,24 @@
           cancelAnimationFrame(playbackVisualRaf);
           playbackVisualRaf = null;
         }
+        if (playbackTheoryTimer !== null) {
+          clearTimeout(playbackTheoryTimer);
+          playbackTheoryTimer = null;
+        }
         state.playbackActiveNotes.clear();
+      }
+
+      function ensureTrackNotesSorted(track) {
+        const notes = track.notes;
+        if (track._sortedRef === notes && track._sortedLen === notes.length) return notes;
+        let inOrder = true;
+        for (let i = 1; i < notes.length; i++) {
+          if (notes[i].startBeat < notes[i - 1].startBeat) { inOrder = false; break; }
+        }
+        if (!inOrder) notes.sort((a, b) => a.startBeat - b.startBeat);
+        track._sortedRef = notes;
+        track._sortedLen = notes.length;
+        return notes;
       }
 
       function isTrackAudible(track) {
@@ -3084,52 +3141,65 @@
             }
           }
 
-          // 2. Schedule track notes when stepIdx >= 0
+          // 2. Schedule track notes when stepIdx >= 0 (O(log N) binary search per track)
           if (stepIdx >= 0) {
             const winStart = songStep / STEPS_PER_BEAT;
             const winEnd = (songStep + 1) / STEPS_PER_BEAT;
+            const loTarget = winStart - 1e-6;
+            const hiTarget = Math.min(winEnd - 1e-6, totalBeats - 1e-6);
+            const allTracks = Object.values(state.tracks);
+            const anySolo = allTracks.some(t => t.solo);
 
-            for (const track of Object.values(state.tracks)) {
-              if (!track.notes.length || !isTrackAudible(track)) continue;
+            for (let ti = 0; ti < allTracks.length; ti++) {
+              const track = allTracks[ti];
+              if (!track.notes.length) continue;
+              if (anySolo ? !track.solo : track.muted) continue;
 
-              for (const note of track.notes) {
+              const notes = ensureTrackNotesSorted(track);
+              // Binary search for first note with startBeat >= loTarget
+              let lo = 0, hi = notes.length;
+              while (lo < hi) {
+                const mid = (lo + hi) >>> 1;
+                if (notes[mid].startBeat < loTarget) lo = mid + 1;
+                else hi = mid;
+              }
+
+              for (let ni = lo; ni < notes.length; ni++) {
+                const note = notes[ni];
                 const sb = note.startBeat;
-                if (sb >= totalBeats) continue;
-                const inWindow = sb >= winStart - 1e-6 && sb < winEnd - 1e-6;
+                if (sb >= hiTarget) break;
 
-                if (inWindow) {
-                  const offsetBeats = Math.max(0, sb - winStart);
-                  const noteTime = stepTime + offsetBeats * spb;
-                  if (note.suppressUntilSec && noteTime < note.suppressUntilSec) continue;
+                const offsetBeats = Math.max(0, sb - winStart);
+                const noteTime = stepTime + offsetBeats * spb;
+                if (note.suppressUntilSec && noteTime < note.suppressUntilSec) continue;
 
-                  const durSec = Math.max(note.durationBeats * spb, 0.08);
-                  const vel = note.velocity ?? 0.85;
-                  if (state.midi.browserAudioEnabled) {
-                    audio.scheduleNote(track.instrumentId, note.midi, noteTime, durSec, track.volume * vel);
-                  }
-
-                  const onDelay = Math.max(0, (noteTime - ctx.currentTime) * 1000);
-                  const offDelay = onDelay + durSec * 1000;
-                  scheduleMidiOutNote(note.midi, Math.round(vel * track.volume * 127), onDelay, durSec * 1000);
-
-                  scheduleVisualTimeout(() => {
-                    if (!state.isPlaying) return;
-                    if (!state.playbackActiveNotes.has(note.midi)) {
-                      state.playbackActiveNotes.set(note.midi, new Set());
-                    }
-                    state.playbackActiveNotes.get(note.midi).add(track.instrumentId);
-                    schedulePlaybackVisualRefresh();
-                  }, onDelay);
-
-                  scheduleVisualTimeout(() => {
-                    const set = state.playbackActiveNotes.get(note.midi);
-                    if (set) {
-                      set.delete(track.instrumentId);
-                      if (set.size === 0) state.playbackActiveNotes.delete(note.midi);
-                    }
-                    schedulePlaybackVisualRefresh();
-                  }, offDelay);
+                const durSec = Math.max(note.durationBeats * spb, 0.08);
+                const vel = note.velocity ?? 0.85;
+                if (state.midi.browserAudioEnabled) {
+                  audio.scheduleNote(track.instrumentId, note.midi, noteTime, durSec, track.volume * vel);
                 }
+
+                const onDelay = Math.max(0, (noteTime - ctx.currentTime) * 1000);
+                const offDelay = onDelay + durSec * 1000;
+                scheduleMidiOutNote(note.midi, Math.round(vel * track.volume * 127), onDelay, durSec * 1000);
+
+                scheduleVisualTimeout(() => {
+                  if (!state.isPlaying) return;
+                  if (!state.playbackActiveNotes.has(note.midi)) {
+                    state.playbackActiveNotes.set(note.midi, new Set());
+                  }
+                  state.playbackActiveNotes.get(note.midi).add(track.instrumentId);
+                  schedulePlaybackVisualRefresh();
+                }, onDelay);
+
+                scheduleVisualTimeout(() => {
+                  const set = state.playbackActiveNotes.get(note.midi);
+                  if (set) {
+                    set.delete(track.instrumentId);
+                    if (set.size === 0) state.playbackActiveNotes.delete(note.midi);
+                  }
+                  schedulePlaybackVisualRefresh();
+                }, offDelay);
               }
             }
           }
@@ -3372,6 +3442,7 @@
 
         document.getElementById('octaveLabel').textContent = `C${state.octaveStart}–C${state.octaveStart + octavesCount}`;
         document.getElementById('btnKeySpan').textContent = `${totalKeys} Keys`;
+        rebuildPianoKeyCache();
         refreshPianoHighlights();
       }
 
@@ -3424,29 +3495,59 @@
         pointerCurrentMidi = null;
       });
 
-      function refreshPianoHighlights() {
-        const liveMidis = new Set(state.heldLiveNotes.values());
-        const keys = document.querySelectorAll('#pianoKeyboard [data-midi]');
-        keys.forEach(el => {
-          const midi = Number(el.dataset.midi);
-          const pbSet = state.playbackActiveNotes.get(midi);
-          const isPressed = liveMidis.has(midi) || (pbSet && pbSet.size > 0);
-          el.classList.toggle('is-pressed', Boolean(isPressed));
+      let cachedPianoKeyEntries = [];
+      let cachedPianoContainerRef = null;
 
-          const dotsWrap = el.querySelector('.key-playback-dots');
-          if (dotsWrap) {
-            dotsWrap.innerHTML = '';
-            if (pbSet && pbSet.size > 0) {
-              for (const instId of pbSet) {
-                const inst = getInst(instId);
-                const dot = document.createElement('span');
-                dot.className = 'playback-dot';
-                dot.style.background = `var(${inst.colorVar})`;
-                dotsWrap.appendChild(dot);
+      function rebuildPianoKeyCache() {
+        const container = document.getElementById('pianoKeyboard');
+        cachedPianoContainerRef = container;
+        cachedPianoKeyEntries = [];
+        if (!container) return;
+        const nodes = container.querySelectorAll('[data-midi]');
+        nodes.forEach(el => {
+          cachedPianoKeyEntries.push({
+            el,
+            midi: Number(el.dataset.midi),
+            dotsWrap: el.querySelector('.key-playback-dots'),
+            lastPressed: false,
+            lastDotsKey: '',
+          });
+        });
+      }
+
+      function refreshPianoHighlights() {
+        const container = document.getElementById('pianoKeyboard');
+        if (!cachedPianoKeyEntries.length || cachedPianoContainerRef !== container) {
+          rebuildPianoKeyCache();
+        }
+        const liveMidis = new Set(state.heldLiveNotes.values());
+        for (let i = 0; i < cachedPianoKeyEntries.length; i++) {
+          const entry = cachedPianoKeyEntries[i];
+          const pbSet = state.playbackActiveNotes.get(entry.midi);
+          const hasPb = Boolean(pbSet && pbSet.size > 0);
+          const isPressed = liveMidis.has(entry.midi) || hasPb;
+          if (isPressed !== entry.lastPressed) {
+            entry.lastPressed = isPressed;
+            entry.el.classList.toggle('is-pressed', isPressed);
+          }
+
+          if (entry.dotsWrap) {
+            const dotsKey = hasPb ? [...pbSet].join(',') : '';
+            if (dotsKey !== entry.lastDotsKey) {
+              entry.lastDotsKey = dotsKey;
+              if (!hasPb) {
+                entry.dotsWrap.textContent = '';
+              } else {
+                let html = '';
+                for (const instId of pbSet) {
+                  const inst = getInst(instId);
+                  html += `<span class="playback-dot" style="background:var(${inst.colorVar})"></span>`;
+                }
+                entry.dotsWrap.innerHTML = html;
               }
             }
           }
-        });
+        }
       }
 
       /* =========================================================================
@@ -3458,8 +3559,8 @@
           for (const midi of state.heldLiveNotes.values()) pitched.add(midi);
         }
         for (const [midi, instSet] of state.playbackActiveNotes.entries()) {
-          if ([...instSet].some(id => !isDrumInstrument(id))) {
-            pitched.add(midi);
+          for (const id of instSet) {
+            if (!isDrumInstrument(id)) { pitched.add(midi); break; }
           }
         }
         return [...pitched].sort((a, b) => a - b);
@@ -3476,10 +3577,16 @@
         return [...drums].sort((a, b) => a - b);
       }
 
+      let lastTheorySignature = null;
+
       function updateTheoryInspector() {
         const midis = getAllActiveMidis();
         const drumMidis = getActiveDrumMidis();
         const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const sig = `${midis.join(',')}|${drumMidis.join(',')}|${preferFlat ? 1 : 0}`;
+        if (sig === lastTheorySignature) return;
+        lastTheorySignature = sig;
+
         const titleEl = document.getElementById('harmonyTitle');
         const subEl = document.getElementById('harmonySubtitle');
         const chipsEl = document.getElementById('activeNotesRow');
@@ -3523,43 +3630,46 @@
         return { diatonicStep, acc };
       }
 
+      let staffNotesLayerEl = null;
+
+      function ensureStaffBackdrop(svg, stepPx, trebleBottomY, bassBottomY) {
+        if (staffNotesLayerEl && svg.contains && svg.contains(staffNotesLayerEl)) return staffNotesLayerEl;
+        let bg = '';
+        bg += `<line x1="16" y1="${trebleBottomY - 8 * stepPx}" x2="16" y2="${bassBottomY}" stroke="var(--muted-foreground)" stroke-width="2" opacity="0.55" />`;
+        for (let i = 0; i < 5; i++) {
+          const y = trebleBottomY - i * 2 * stepPx;
+          bg += `<line x1="16" y1="${y}" x2="346" y2="${y}" stroke="var(--muted-foreground)" stroke-width="1" opacity="0.45" />`;
+        }
+        for (let i = 0; i < 5; i++) {
+          const y = bassBottomY - i * 2 * stepPx;
+          bg += `<line x1="16" y1="${y}" x2="346" y2="${y}" stroke="var(--muted-foreground)" stroke-width="1" opacity="0.45" />`;
+        }
+        bg += `<g stroke="var(--muted-foreground)" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.82">
+          <path d="M35 55 C31 55 29 52 31 49 C33 46 39 47 39 42 C39 36 30 35 30 41 C30 45 35 46 37 43 M34 55 L34 14 C34 10 38 11 38 16 C38 22 30 28 30 37" stroke-width="1.8" />
+          <circle cx="31" cy="54" r="1.4" fill="var(--muted-foreground)" stroke="none" />
+        </g>`;
+        bg += `<g fill="var(--muted-foreground)" stroke="var(--muted-foreground)" stroke-linecap="round" opacity="0.82">
+          <circle cx="29" cy="86.8" r="2.2" stroke="none" />
+          <path d="M29 86.8 C29 79.5 40 78.5 40 87 C40 94.5 34 101 26 105.5" fill="none" stroke-width="2.1" />
+          <circle cx="45" cy="82.8" r="1.45" stroke="none" />
+          <circle cx="45" cy="91.0" r="1.45" stroke="none" />
+        </g>`;
+        svg.innerHTML = bg + '<g id="staffNotesLayer"></g>';
+        staffNotesLayerEl = svg.querySelector ? svg.querySelector('#staffNotesLayer') : null;
+        return staffNotesLayerEl;
+      }
+
       function renderGrandStaff(midis, preferFlat) {
         const svg = document.getElementById('staffSvg');
+        if (!svg) return;
         const stepPx = 4.2; // half-space per diatonic step (8.4px between staff lines)
         // Treble lines: E4(30), G4(32), B4(34), D5(36), F5(38) -> y from 50 down to 16.4
         const trebleBottomY = 50; // E4 (step 30)
         // Bass lines: G2(18), B2(20), D3(22), F3(24), A3(26) -> y from 112 down to 78.4
         const bassBottomY = 112; // G2 (step 18)
 
+        const notesLayer = ensureStaffBackdrop(svg, stepPx, trebleBottomY, bassBottomY);
         let out = '';
-
-        // Left vertical brace bar
-        out += `<line x1="16" y1="${trebleBottomY - 8 * stepPx}" x2="16" y2="${bassBottomY}" stroke="var(--muted-foreground)" stroke-width="2" opacity="0.55" />`;
-
-        // Treble 5 lines
-        for (let i = 0; i < 5; i++) {
-          const y = trebleBottomY - i * 2 * stepPx;
-          out += `<line x1="16" y1="${y}" x2="346" y2="${y}" stroke="var(--muted-foreground)" stroke-width="1" opacity="0.45" />`;
-        }
-        // Bass 5 lines
-        for (let i = 0; i < 5; i++) {
-          const y = bassBottomY - i * 2 * stepPx;
-          out += `<line x1="16" y1="${y}" x2="346" y2="${y}" stroke="var(--muted-foreground)" stroke-width="1" opacity="0.45" />`;
-        }
-
-        // Crisp vector Treble (G) & Bass (F) clefs (guaranteed rendering on all platforms)
-        // Treble clef centered on G4 line (y = 41.6)
-        out += `<g stroke="var(--muted-foreground)" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.82">
-          <path d="M35 55 C31 55 29 52 31 49 C33 46 39 47 39 42 C39 36 30 35 30 41 C30 45 35 46 37 43 M34 55 L34 14 C34 10 38 11 38 16 C38 22 30 28 30 37" stroke-width="1.8" />
-          <circle cx="31" cy="54" r="1.4" fill="var(--muted-foreground)" stroke="none" />
-        </g>`;
-        // Bass clef centered on F3 line (y = 86.8) with two characteristic dots straddling F3
-        out += `<g fill="var(--muted-foreground)" stroke="var(--muted-foreground)" stroke-linecap="round" opacity="0.82">
-          <circle cx="29" cy="86.8" r="2.2" stroke="none" />
-          <path d="M29 86.8 C29 79.5 40 78.5 40 87 C40 94.5 34 101 26 105.5" fill="none" stroke-width="2.1" />
-          <circle cx="45" cy="82.8" r="1.45" stroke="none" />
-          <circle cx="45" cy="91.0" r="1.45" stroke="none" />
-        </g>`;
 
         // Render active notes horizontally grouped cleanly (avoiding colliding seconds)
         const baseX = 118;
@@ -3621,7 +3731,7 @@
           out += `<text x="195" y="68" text-anchor="middle" font-size="12" fill="var(--muted-foreground)" opacity="0.75">Active notes render live on the Grand Staff</text>`;
         }
 
-        svg.innerHTML = out;
+        if (notesLayer) notesLayer.innerHTML = out;
       }
 
       /* =========================================================================
@@ -4026,7 +4136,7 @@
             scrollPianoRollToBeat(targetBeat, { align: 'left' });
           });
 
-          // Render Note Blocks (pitch mapped vertically within track range)
+          // Render Note Blocks on a single lightweight <canvas> per lane (replaces thousands of DOM nodes!)
           if (track.notes.length === 0) {
             const empty = document.createElement('div');
             empty.className = 'absolute inset-0 flex items-center justify-center text-xs text-[var(--muted-foreground)] pointer-events-none px-2 text-center';
@@ -4037,25 +4147,38 @@
               : 'Empty track';
             lane.appendChild(empty);
           } else {
-            const minMidi = inst.isDrum ? 36 : Math.min(...track.notes.map(n => n.midi), 48);
-            const maxMidi = inst.isDrum ? 51 : Math.max(...track.notes.map(n => n.midi), 72);
+            let minMidi = inst.isDrum ? 36 : 48;
+            let maxMidi = inst.isDrum ? 51 : 72;
+            if (!inst.isDrum) {
+              for (let ni = 0; ni < track.notes.length; ni++) {
+                const m = track.notes[ni].midi;
+                if (m < minMidi) minMidi = m;
+                if (m > maxMidi) maxMidi = m;
+              }
+            }
             const span = Math.max(maxMidi - minMidi, 12);
 
-            track.notes.forEach(note => {
-              if (note.startBeat >= totalBeats) return;
-              const leftPct = (note.startBeat / totalBeats) * 100;
-              const widthPct = Math.max((Math.min(note.durationBeats, totalBeats - note.startBeat) / totalBeats) * 100, 0.55);
-              const normY = 1 - (note.midi - minMidi) / span;
-              const topPct = 10 + normY * 72;
-
-              const bar = document.createElement('div');
-              bar.className = 'absolute h-2 rounded-[2px] pointer-events-none';
-              bar.style.left = `${leftPct}%`;
-              bar.style.width = `${widthPct}%`;
-              bar.style.top = `${topPct}%`;
-              bar.style.background = `var(${inst.colorVar})`;
-              lane.appendChild(bar);
-            });
+            const cvs = document.createElement('canvas');
+            const cw = 960;
+            const ch = 48;
+            cvs.width = cw;
+            cvs.height = ch;
+            cvs.className = 'absolute inset-0 w-full h-full pointer-events-none';
+            const ctx2d = cvs.getContext && cvs.getContext('2d');
+            if (ctx2d) {
+              ctx2d.fillStyle = getCachedThemeColor(inst.colorVar, '#3b82f6');
+              const barH = 6;
+              for (let ni = 0; ni < track.notes.length; ni++) {
+                const note = track.notes[ni];
+                if (note.startBeat >= totalBeats) continue;
+                const x = (note.startBeat / totalBeats) * cw;
+                const w = Math.max((Math.min(note.durationBeats, totalBeats - note.startBeat) / totalBeats) * cw, 4);
+                const normY = 1 - (note.midi - minMidi) / span;
+                const y = Math.round(4 + normY * (ch - barH - 8));
+                ctx2d.fillRect(x, y, w, barH);
+              }
+            }
+            lane.appendChild(cvs);
           }
 
           // Playhead overlay line in each lane
@@ -4068,47 +4191,100 @@
           container.appendChild(row);
         });
 
+        refreshPlayheadDomCache();
         renderPianoRoll();
         updatePlayheadUI(state.currentBeat);
         updateOverviewViewportBox();
         scheduleAutoSave();
       }
 
+      // Cached theme colors (refreshed only on themechange — zero getComputedStyle calls in 60fps loops)
+      const themeColorCache = new Map();
+      function getCachedThemeColor(varName, fallback) {
+        if (themeColorCache.has(varName)) return themeColorCache.get(varName);
+        let val = '';
+        try {
+          val = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+        } catch (_) {}
+        const resolved = val || fallback;
+        themeColorCache.set(varName, resolved);
+        return resolved;
+      }
+      function invalidateThemeColorCache() {
+        themeColorCache.clear();
+      }
+
+      // Cached playhead & clock DOM references (eliminates 60fps querySelectorAll / getElementById thrashing)
+      let cachedRulerHead = null;
+      let cachedPrRulerHead = null;
+      let cachedPrPlayhead = null;
+      let cachedLanePlayheads = [];
+      let cachedTransportClock = null;
+      let cachedPrTransportClock = null;
+      let cachedPrViewport = null;
+      let cachedPrViewportWidth = 800;
+      let lastPlayheadPctKey = '';
+      let lastPlayheadPrPx = -1;
+      let lastClockText = '';
+
+      function refreshPlayheadDomCache() {
+        cachedRulerHead = document.getElementById('rulerPlayhead');
+        cachedPrRulerHead = document.getElementById('prRulerPlayhead');
+        cachedPrPlayhead = document.getElementById('prPlayhead');
+        cachedLanePlayheads = [...document.querySelectorAll('.lane-playhead')];
+        cachedTransportClock = document.getElementById('transportClock');
+        cachedPrTransportClock = document.getElementById('prTransportClock');
+        cachedPrViewport = document.getElementById('prScrollViewport');
+        if (cachedPrViewport && cachedPrViewport.clientWidth > 0) {
+          cachedPrViewportWidth = cachedPrViewport.clientWidth;
+        }
+        lastPlayheadPctKey = '';
+        lastPlayheadPrPx = -1;
+        lastClockText = '';
+      }
+
+      window.addEventListener('resize', () => {
+        if (cachedPrViewport && cachedPrViewport.clientWidth > 0) {
+          cachedPrViewportWidth = cachedPrViewport.clientWidth;
+        }
+      });
+
       function updatePlayheadUI(beat) {
         const total = getLoopBeats();
         const clamped = beat < 0 ? 0 : (((beat % total) + total) % total);
-        const pct = `${(clamped / total) * 100}%`;
+        const pctNum = Math.round(((clamped / total) * 100) * 20) / 20; // 0.05% precision
+        const pct = `${pctNum}%`;
         const effPx = getEffectivePxPerBeat();
-        const prPx = `${clamped * effPx}px`;
+        const x = Math.round(clamped * effPx * 2) / 2;
 
-        const rulerHead = document.getElementById('rulerPlayhead');
-        if (rulerHead) rulerHead.style.left = pct;
+        if (pct !== lastPlayheadPctKey) {
+          lastPlayheadPctKey = pct;
+          if (cachedRulerHead) cachedRulerHead.style.left = pct;
+          for (let i = 0; i < cachedLanePlayheads.length; i++) {
+            cachedLanePlayheads[i].style.left = pct;
+          }
+        }
 
-        const prRulerHead = document.getElementById('prRulerPlayhead');
-        if (prRulerHead) prRulerHead.style.left = prPx;
+        if (x !== lastPlayheadPrPx) {
+          lastPlayheadPrPx = x;
+          const tr = `translate3d(${x}px, 0, 0)`;
+          if (cachedPrRulerHead) cachedPrRulerHead.style.transform = tr;
+          if (cachedPrPlayhead) cachedPrPlayhead.style.transform = tr;
+        }
 
-        const prPlayhead = document.getElementById('prPlayhead');
-        if (prPlayhead) prPlayhead.style.left = prPx;
-
-        document.querySelectorAll('.lane-playhead').forEach(el => {
-          el.style.left = pct;
-        });
-
-        // Auto-follow playhead horizontally in Piano Roll during playback
+        // Auto-follow playhead horizontally in Piano Roll during playback (uses cached viewport width)
         if (state.isPlaying && state.editor.followPlayhead && state.editor.open && beat >= 0) {
-          const vp = document.getElementById('prScrollViewport');
+          const vp = cachedPrViewport || document.getElementById('prScrollViewport');
           if (vp) {
-            const x = clamped * effPx;
-            const visibleW = Math.max(200, vp.clientWidth - 80);
-            if (x > vp.scrollLeft + visibleW * 0.85 || x < vp.scrollLeft) {
+            const visibleW = Math.max(200, cachedPrViewportWidth - 80);
+            const curScroll = vp.scrollLeft;
+            if (x > curScroll + visibleW * 0.85 || x < curScroll) {
               vp.scrollLeft = Math.max(0, x - visibleW * 0.15);
               updateOverviewViewportBox();
             }
           }
         }
 
-        const clock = document.getElementById('transportClock');
-        const prClock = document.getElementById('prTransportClock');
         let clockText;
         if (state.isCountingIn) {
           clockText = `-${state.countInRemaining}`;
@@ -4117,8 +4293,11 @@
           const beatNum = Math.floor(clamped % state.beatsPerBar) + 1;
           clockText = `${barNum}.${beatNum}`;
         }
-        if (clock) clock.textContent = clockText;
-        if (prClock) prClock.textContent = clockText;
+        if (clockText !== lastClockText) {
+          lastClockText = clockText;
+          if (cachedTransportClock) cachedTransportClock.textContent = clockText;
+          if (cachedPrTransportClock) cachedPrTransportClock.textContent = clockText;
+        }
       }
 
       /* =========================================================================
@@ -4847,10 +5026,11 @@
         // Render Scale Fret Guide Strip when in TAB mode
         renderTabFretBar();
 
-        // 1. Render Sticky Pixel-Scaled Piano Roll / TAB Ruler
+        // 1. Render Sticky Pixel-Scaled Piano Roll / TAB Ruler (batched in DocumentFragment)
         const ruler = document.getElementById('pianoRollRuler');
         ruler.innerHTML = '';
         ruler.style.width = `${gridWidthPx}px`;
+        const rulerFrag = document.createDocumentFragment();
 
         if (state.loopRange.enabled) {
           const win = getPlaybackWindow();
@@ -4858,7 +5038,7 @@
           band.className = 'pr-loop-band';
           band.style.left = `${win.startBeat * pxPerBeat}px`;
           band.style.width = `${(win.endBeat - win.startBeat) * pxPerBeat}px`;
-          ruler.appendChild(band);
+          rulerFrag.appendChild(band);
         }
 
         const showSubBeats = pxPerBeat >= 38;
@@ -4869,7 +5049,7 @@
           tick.style.left = `${barBeat * pxPerBeat}px`;
           tick.style.borderColor = 'var(--border)';
           tick.innerHTML = `<span class="font-semibold text-[var(--foreground)]">Bar ${bar + 1}</span>`;
-          ruler.appendChild(tick);
+          rulerFrag.appendChild(tick);
 
           if (showSubBeats) {
             for (let b = 1; b < state.beatsPerBar; b++) {
@@ -4878,7 +5058,7 @@
               bt.style.left = `${(barBeat + b) * pxPerBeat}px`;
               bt.style.borderColor = 'var(--card-border)';
               bt.innerHTML = `<span class="text-[var(--muted-foreground)] opacity-70">.${b + 1}</span>`;
-              ruler.appendChild(bt);
+              rulerFrag.appendChild(bt);
             }
           }
         }
@@ -4889,18 +5069,19 @@
           flag.className = 'pr-section-flag';
           flag.style.left = `${(sec.bar - 1) * state.beatsPerBar * pxPerBeat + 2}px`;
           flag.textContent = sec.name;
-          ruler.appendChild(flag);
+          rulerFrag.appendChild(flag);
         });
 
         const rCursor = document.createElement('div');
         rCursor.id = 'prRulerCursor';
         rCursor.className = 'absolute top-0 bottom-0 w-0.5 bg-[var(--warning)] pointer-events-none z-10';
-        ruler.appendChild(rCursor);
+        rulerFrag.appendChild(rCursor);
 
         const rPlay = document.createElement('div');
         rPlay.id = 'prRulerPlayhead';
         rPlay.className = 'absolute top-0 bottom-0 w-0.5 bg-[var(--primary)] pointer-events-none z-20';
-        ruler.appendChild(rPlay);
+        rulerFrag.appendChild(rPlay);
+        ruler.appendChild(rulerFrag);
 
         const keysCol = document.getElementById('pianoRollKeys');
         const grid = document.getElementById('pianoRollGrid');
@@ -4918,6 +5099,9 @@
             state.editor.tabActiveString = strings.length - 1;
           }
           grid.style.height = `${strings.length * TAB_ROW_HEIGHT}px`;
+
+          const tabKeyRows = [];
+          const tabStringRows = [];
 
           // Left Sticky String Labels (high -> low, matching standard TAB notation)
           strings.forEach((strObj, strIdx) => {
@@ -4951,8 +5135,11 @@
               e.preventDefault();
               state.editor.tabActiveString = strIdx;
               auditionMidis([strObj.midi], state.activeInstrument, 0.4);
-              renderPianoRoll();
+              tabKeyRows.forEach((rEl, idx) => rEl.classList.toggle('is-selected', idx === strIdx));
+              tabStringRows.forEach((rEl, idx) => rEl.classList.toggle('is-selected', idx === strIdx));
+              renderTabFretBar();
             });
+            tabKeyRows.push(row);
             keysCol.appendChild(row);
           });
 
@@ -4964,6 +5151,7 @@
             line.className = 'tab-string-line';
             line.style.height = `${strObj.gauge}px`;
             r.appendChild(line);
+            tabStringRows.push(r);
             grid.appendChild(r);
           });
 
@@ -5007,11 +5195,17 @@
 
           // Map track notes to ergonomic, collision-free (stringIndex, fret) positions
           const posMap = assignTabPositionsForNotes(track.notes, tuning);
+          const noteById = new Map();
+          const noteElById = new Map();
+          const notesFrag = document.createDocumentFragment();
+          const instColor = `var(${inst.colorVar})`;
 
-          track.notes.forEach(note => {
-            if (note.startBeat >= totalBeats) return;
+          for (let ni = 0; ni < track.notes.length; ni++) {
+            const note = track.notes[ni];
+            if (note.startBeat >= totalBeats) continue;
             const pos = posMap.get(note.id);
-            if (!pos) return;
+            if (!pos) continue;
+            noteById.set(note.id, note);
             const { stringIndex, fret } = pos;
             const strObj = strings[stringIndex];
 
@@ -5045,21 +5239,48 @@
             if (widthPx > 24) {
               const tail = document.createElement('div');
               tail.className = 'tab-note-tail';
-              tail.style.background = `var(${inst.colorVar})`;
+              tail.style.background = instColor;
               el.appendChild(tail);
             }
 
             // Crisp Fret Number Pill
             const fretEl = document.createElement('span');
             fretEl.className = 'tab-note-fret';
-            fretEl.style.background = `var(${inst.colorVar})`;
+            fretEl.style.background = instColor;
             fretEl.textContent = String(fret);
             el.appendChild(fretEl);
 
-            // Drag right edge to resize duration (Shift+drag resizes whole chord)
+            // Resize handle (delegated below)
             const resizeHandle = document.createElement('div');
             resizeHandle.className = 'pr-note-resize';
-            resizeHandle.addEventListener('pointerdown', (e) => {
+            el.appendChild(resizeHandle);
+
+            noteElById.set(note.id, el);
+            notesFrag.appendChild(el);
+          }
+          notesLayer.appendChild(notesFrag);
+
+          // Single delegated pointerdown & contextmenu handlers for all TAB notes (replaces thousands of per-note listeners)
+          const deleteTabNote = (e, note) => {
+            e.stopPropagation();
+            e.preventDefault();
+            if (e.shiftKey) {
+              track.notes = track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) >= 0.025);
+            } else {
+              track.notes = track.notes.filter(n => n.id !== note.id);
+            }
+            if (state.editor.tabSelectedNoteId === note.id) state.editor.tabSelectedNoteId = null;
+            renderInstrumentPicker();
+            renderTracks();
+          };
+
+          notesLayer.addEventListener('pointerdown', (e) => {
+            const noteEl = e.target && e.target.closest ? e.target.closest('.tab-note') : null;
+            if (!noteEl) return;
+            const note = noteById.get(noteEl.dataset.noteId);
+            if (!note) return;
+
+            if (e.target.classList && e.target.classList.contains('pr-note-resize')) {
               e.stopPropagation();
               e.preventDefault();
               const targets = e.shiftKey
@@ -5073,42 +5294,42 @@
                 totalBeats,
                 gridStep,
               };
-            });
-            el.appendChild(resizeHandle);
+              return;
+            }
 
-            const deleteNoteHandler = (e) => {
-              e.stopPropagation();
-              e.preventDefault();
-              if (e.shiftKey) {
-                track.notes = track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) >= 0.025);
-              } else {
-                track.notes = track.notes.filter(n => n.id !== note.id);
-              }
-              if (state.editor.tabSelectedNoteId === note.id) state.editor.tabSelectedNoteId = null;
-              renderInstrumentPicker();
-              renderTracks();
-            };
+            if (e.button === 2 || e.shiftKey) {
+              deleteTabNote(e, note);
+              return;
+            }
 
-            // Left-click selects fret for instant typing (0-24 / arrows); Shift+click or Right-click deletes
-            el.addEventListener('pointerdown', (e) => {
-              if (e.target === resizeHandle) return;
-              if (e.button === 2 || e.shiftKey) {
-                deleteNoteHandler(e);
-                return;
-              }
-              e.stopPropagation();
-              e.preventDefault();
-              state.editor.tabSelectedNoteId = note.id;
-              state.editor.tabActiveString = stringIndex;
-              state.editor.tabActiveFret = fret;
-              state.editor.tabDigitBuffer = '';
-              setEditorCursor(note.startBeat);
-              auditionMidis([note.midi], state.activeInstrument, 0.34);
-              renderPianoRoll();
-            });
-            el.addEventListener('contextmenu', deleteNoteHandler);
+            e.stopPropagation();
+            e.preventDefault();
+            const pos = posMap.get(note.id);
+            const prevId = state.editor.tabSelectedNoteId;
+            state.editor.tabSelectedNoteId = note.id;
+            if (pos) {
+              state.editor.tabActiveString = pos.stringIndex;
+              state.editor.tabActiveFret = pos.fret;
+            }
+            state.editor.tabDigitBuffer = '';
+            setEditorCursor(note.startBeat);
+            auditionMidis([note.midi], state.activeInstrument, 0.34);
 
-            notesLayer.appendChild(el);
+            // In-place selection toggle (zero grid rebuild!)
+            if (prevId && noteElById.has(prevId)) noteElById.get(prevId).classList.remove('is-selected');
+            noteEl.classList.add('is-selected');
+            if (pos) {
+              tabKeyRows.forEach((rEl, idx) => rEl.classList.toggle('is-selected', idx === pos.stringIndex));
+              tabStringRows.forEach((rEl, idx) => rEl.classList.toggle('is-selected', idx === pos.stringIndex));
+            }
+            renderTabFretBar();
+          });
+
+          notesLayer.addEventListener('contextmenu', (e) => {
+            const noteEl = e.target && e.target.closest ? e.target.closest('.tab-note') : null;
+            if (!noteEl) return;
+            const note = noteById.get(noteEl.dataset.noteId);
+            if (note) deleteTabNote(e, note);
           });
 
         } else {
@@ -5219,11 +5440,17 @@
           notesLayer.className = 'absolute inset-0';
           grid.appendChild(notesLayer);
 
-          track.notes.forEach(note => {
-            if (note.startBeat >= totalBeats) return;
+          const noteById = new Map();
+          const notesFrag = document.createDocumentFragment();
+          const instColor = `var(${inst.colorVar})`;
+
+          for (let ni = 0; ni < track.notes.length; ni++) {
+            const note = track.notes[ni];
+            if (note.startBeat >= totalBeats) continue;
             const lookupMidi = isDrum ? mapToDrumMidi(note.midi) : note.midi;
             const rowIdx = midiToRowIdx.get(lookupMidi);
-            if (rowIdx === undefined) return;
+            if (rowIdx === undefined) continue;
+            noteById.set(note.id, note);
 
             const leftPx = note.startBeat * pxPerBeat;
             const durDisplay = isDrum ? Math.min(note.durationBeats, gridStep) : note.durationBeats;
@@ -5243,7 +5470,7 @@
             el.style.left = `${leftPx}px`;
             el.style.width = `${widthPx}px`;
             el.style.top = `${rowIdx * PR_ROW_HEIGHT + 2}px`;
-            el.style.background = `var(${inst.colorVar})`;
+            el.style.background = instColor;
             el.dataset.noteId = note.id;
 
             const noteName = isDrum ? getDrumInfo(lookupMidi).name : midiToName(note.midi, preferFlat);
@@ -5267,47 +5494,59 @@
               el.appendChild(degBadge);
             }
 
-            let resizeHandle = null;
             if (!isDrum) {
-              resizeHandle = document.createElement('div');
+              const resizeHandle = document.createElement('div');
               resizeHandle.className = 'pr-note-resize';
-              resizeHandle.addEventListener('pointerdown', (e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                const targets = e.shiftKey
-                  ? track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) < 0.025)
-                  : [note];
-                prResizeState = {
-                  targets,
-                  origDurs: targets.map(n => n.durationBeats),
-                  startX: e.clientX,
-                  pxPerBeat,
-                  totalBeats,
-                  gridStep,
-                };
-              });
               el.appendChild(resizeHandle);
             }
 
-            const deleteNoteHandler = (e) => {
+            notesFrag.appendChild(el);
+          }
+          notesLayer.appendChild(notesFrag);
+
+          // Single delegated pointerdown & contextmenu handlers for all Piano Roll / Drum notes
+          const deletePrNote = (e, note) => {
+            e.stopPropagation();
+            e.preventDefault();
+            if (e.shiftKey) {
+              track.notes = track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) >= 0.025);
+            } else {
+              track.notes = track.notes.filter(n => n.id !== note.id);
+            }
+            renderInstrumentPicker();
+            renderTracks();
+          };
+
+          notesLayer.addEventListener('pointerdown', (e) => {
+            const noteEl = e.target && e.target.closest ? e.target.closest('.pr-note') : null;
+            if (!noteEl) return;
+            const note = noteById.get(noteEl.dataset.noteId);
+            if (!note) return;
+
+            if (!isDrum && e.target.classList && e.target.classList.contains('pr-note-resize')) {
               e.stopPropagation();
               e.preventDefault();
-              if (e.shiftKey) {
-                track.notes = track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) >= 0.025);
-              } else {
-                track.notes = track.notes.filter(n => n.id !== note.id);
-              }
-              renderInstrumentPicker();
-              renderTracks();
-            };
+              const targets = e.shiftKey
+                ? track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) < 0.025)
+                : [note];
+              prResizeState = {
+                targets,
+                origDurs: targets.map(n => n.durationBeats),
+                startX: e.clientX,
+                pxPerBeat,
+                totalBeats,
+                gridStep,
+              };
+              return;
+            }
+            deletePrNote(e, note);
+          });
 
-            el.addEventListener('pointerdown', (e) => {
-              if (resizeHandle && e.target === resizeHandle) return;
-              deleteNoteHandler(e);
-            });
-            el.addEventListener('contextmenu', deleteNoteHandler);
-
-            notesLayer.appendChild(el);
+          notesLayer.addEventListener('contextmenu', (e) => {
+            const noteEl = e.target && e.target.closest ? e.target.closest('.pr-note') : null;
+            if (!noteEl) return;
+            const note = noteById.get(noteEl.dataset.noteId);
+            if (note) deletePrNote(e, note);
           });
         }
 
@@ -5323,7 +5562,12 @@
         gPlay.className = 'absolute top-0 bottom-0 w-0.5 bg-[var(--primary)] pointer-events-none z-20';
         grid.appendChild(gPlay);
 
+        // Refresh cached Piano Roll playhead DOM refs & position immediately
+        cachedPrRulerHead = rPlay;
+        cachedPrPlayhead = gPlay;
+        lastPlayheadPrPx = -1;
         updatePianoRollCursorUI();
+        updatePlayheadUI(state.currentBeat);
         updateOverviewViewportBox();
 
         // Center vertical scroll around C4 (MIDI 60) once on initial open for Piano Roll
@@ -5904,13 +6148,18 @@
       const scopeCanvas = document.getElementById('scopeCanvas');
       const scopeCtx = scopeCanvas.getContext('2d');
       let waveData = null;
+      let scopeFrameSkip = 0;
+      let scopeIdleDrawn = false;
 
       function getThemeColor(varName, fallback) {
-        const v = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
-        return v || fallback;
+        return getCachedThemeColor(varName, fallback);
       }
 
-      function drawScope() {
+      function drawScope(force = false) {
+        const audioActive = state.isPlaying || state.heldLiveNotes.size > 0;
+        if (!force && !audioActive && !audio.analyser) {
+          if (scopeIdleDrawn) return;
+        }
         const w = scopeCanvas.width;
         const h = scopeCanvas.height;
         scopeCtx.clearRect(0, 0, w, h);
@@ -5933,6 +6182,15 @@
             waveData = new Uint8Array(audio.analyser.fftSize);
           }
           audio.analyser.getByteTimeDomainData(waveData);
+          let silent = true;
+          for (let i = 0; i < waveData.length; i += 4) {
+            if (Math.abs(waveData[i] - 128) > 1) { silent = false; break; }
+          }
+          if (silent && !audioActive) {
+            scopeIdleDrawn = true;
+            return;
+          }
+          scopeIdleDrawn = false;
           scopeCtx.strokeStyle = primary;
           scopeCtx.lineWidth = 1.75;
           scopeCtx.beginPath();
@@ -5944,6 +6202,8 @@
             else scopeCtx.lineTo(i * slice, y);
           }
           scopeCtx.stroke();
+        } else {
+          scopeIdleDrawn = true;
         }
       }
 
@@ -5952,11 +6212,20 @@
           state.currentBeat = getCurrentLoopBeat();
           updatePlayheadUI(state.currentBeat);
         }
-        drawScope();
+        // Throttle oscilloscope canvas to ~30fps when active, and skip redundant draws when silent
+        scopeFrameSkip = (scopeFrameSkip + 1) & 1;
+        if (scopeFrameSkip === 0 && (state.isPlaying || state.heldLiveNotes.size > 0 || !scopeIdleDrawn)) {
+          drawScope(false);
+        }
         requestAnimationFrame(animFrame);
       }
 
-      window.addEventListener('themechange', drawScope);
+      window.addEventListener('themechange', () => {
+        invalidateThemeColorCache();
+        scopeIdleDrawn = false;
+        drawScope(true);
+        renderTracks();
+      });
 
       /* =========================================================================
        * 11. BUILT-IN TRADITIONAL ROCK BAND STARTER LOOPS
