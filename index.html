@@ -2817,12 +2817,36 @@
       let nextStepIndex = 0;       // monotonic integer step counter (negative during count-in)
       let transportOriginSec = 0;  // audioCtx.currentTime when stepIndex === 0
       let transportStartBeat = 0;  // song beat at stepIndex === 0
-      const LOOKAHEAD_SEC = 0.11;
-      const pendingVisualTimeouts = [];
+      const LOOKAHEAD_SEC = 0.14;
+      const pendingVisualTimeouts = new Set();
+      let playbackVisualRaf = null;
+
+      function scheduleVisualTimeout(fn, delayMs) {
+        const tid = setTimeout(() => {
+          pendingVisualTimeouts.delete(tid);
+          fn();
+        }, delayMs);
+        pendingVisualTimeouts.add(tid);
+        return tid;
+      }
+
+      function schedulePlaybackVisualRefresh() {
+        if (playbackVisualRaf !== null) return;
+        playbackVisualRaf = requestAnimationFrame(() => {
+          playbackVisualRaf = null;
+          refreshPianoHighlights();
+          updateTheoryInspector();
+        });
+      }
 
       function clearPendingVisuals() {
-        while (pendingVisualTimeouts.length) {
-          clearTimeout(pendingVisualTimeouts.pop());
+        for (const tid of pendingVisualTimeouts) {
+          clearTimeout(tid);
+        }
+        pendingVisualTimeouts.clear();
+        if (playbackVisualRaf !== null) {
+          cancelAnimationFrame(playbackVisualRaf);
+          playbackVisualRaf = null;
         }
         state.playbackActiveNotes.clear();
       }
@@ -3016,11 +3040,11 @@
           if (state.recordAutoStopStep !== null && stepIdx === state.recordAutoStopStep) {
             state.recordAutoStopStep = null;
             const delayMs = Math.max(0, (stepTime - ctx.currentTime) * 1000);
-            pendingVisualTimeouts.push(setTimeout(() => {
+            scheduleVisualTimeout(() => {
               if (state.isPlaying && state.isRecording) {
                 finishRecordingIntoPlayback();
               }
-            }, delayMs));
+            }, delayMs);
           }
 
           // Compute song step index for stepIdx >= 0
@@ -3038,20 +3062,20 @@
             const countBeatNum = state.beatsPerBar + beatInt + 1;
             audio.playClick(countBeatNum === 1, stepTime);
             const delayMs = Math.max(0, (stepTime - ctx.currentTime) * 1000);
-            pendingVisualTimeouts.push(setTimeout(() => {
+            scheduleVisualTimeout(() => {
               if (!state.isPlaying) return;
               state.countInRemaining = Math.abs(beatInt);
               updateTransportUI();
-            }, delayMs));
+            }, delayMs);
           } else if (stepIdx >= 0) {
             if (stepIdx === 0 && state.isCountingIn) {
               const delayMs = Math.max(0, (stepTime - ctx.currentTime) * 1000);
-              pendingVisualTimeouts.push(setTimeout(() => {
+              scheduleVisualTimeout(() => {
                 if (!state.isPlaying) return;
                 state.isCountingIn = false;
                 state.isRecording = true;
                 updateTransportUI();
-              }, delayMs));
+              }, delayMs);
             }
             if (state.metronome && songStep % STEPS_PER_BEAT === 0) {
               const songBeatInt = songStep / STEPS_PER_BEAT;
@@ -3088,25 +3112,23 @@
                   const offDelay = onDelay + durSec * 1000;
                   scheduleMidiOutNote(note.midi, Math.round(vel * track.volume * 127), onDelay, durSec * 1000);
 
-                  pendingVisualTimeouts.push(setTimeout(() => {
+                  scheduleVisualTimeout(() => {
                     if (!state.isPlaying) return;
                     if (!state.playbackActiveNotes.has(note.midi)) {
                       state.playbackActiveNotes.set(note.midi, new Set());
                     }
                     state.playbackActiveNotes.get(note.midi).add(track.instrumentId);
-                    refreshPianoHighlights();
-                    updateTheoryInspector();
-                  }, onDelay));
+                    schedulePlaybackVisualRefresh();
+                  }, onDelay);
 
-                  pendingVisualTimeouts.push(setTimeout(() => {
+                  scheduleVisualTimeout(() => {
                     const set = state.playbackActiveNotes.get(note.midi);
                     if (set) {
                       set.delete(track.instrumentId);
                       if (set.size === 0) state.playbackActiveNotes.delete(note.midi);
                     }
-                    refreshPianoHighlights();
-                    updateTheoryInspector();
-                  }, offDelay));
+                    schedulePlaybackVisualRefresh();
+                  }, offDelay);
                 }
               }
             }
@@ -7852,14 +7874,17 @@
         const title = textOf(doc, 'Score > Title') || (fileName || 'Imported Guitar Pro').replace(/\.gp$/i, '');
         const artist = textOf(doc, 'Score > Artist');
 
-        // Initial BPM from MasterTrack Automations
+        // Initial BPM from MasterTrack Automations (pick earliest / first Tempo automation)
         let initialBpm = 120;
+        let bpmFound = false;
         doc.querySelectorAll('MasterTrack > Automations > Automation').forEach(auto => {
+          if (bpmFound) return;
           if (textOf(auto, 'Type') === 'Tempo') {
             const valStr = textOf(auto, 'Value').split(/\s+/)[0];
             const v = Number(valStr);
             if (Number.isFinite(v) && v >= 20 && v <= 300) {
               initialBpm = Math.max(60, Math.min(180, Math.round(v)));
+              bpmFound = true;
             }
           }
         });
@@ -7937,11 +7962,12 @@
           .map(id => tracksById.get(id))
           .filter(Boolean);
 
-        // Iterate MasterBars
+        // Iterate MasterBars (respecting per-measure time signature changes so mixed-meter bars never insert pauses)
         const masterBars = [...doc.querySelectorAll('MasterBars > MasterBar')];
         let timeSigNum = 4;
         let timeSigDen = 4;
         let meterResolved = false;
+        let hasMixedMeters = false;
         let beatScale = 1;
         let beatsPerBar = 4;
         let curBarStartBeat = 0;
@@ -7972,12 +7998,21 @@
                 beatsPerBar = norm.beatsPerBar;
                 beatScale = norm.beatScale;
                 meterResolved = true;
+              } else {
+                if (n !== timeSigNum || d !== timeSigDen) hasMixedMeters = true;
+                timeSigNum = n;
+                timeSigDen = d;
               }
             }
           }
+          const mBeats = Math.max(0.25, timeSigNum * (4 / timeSigDen) * beatScale);
           const secName = textOf(mb, 'Section > Text') || textOf(mb, 'Section > Letter');
           if (secName) {
-            sections.push({ id: `gp_sec_${barIdx}`, name: secName.slice(0, 24), bar: barIdx + 1 });
+            sections.push({
+              id: `gp_sec_${barIdx}`,
+              name: secName.slice(0, 24),
+              bar: Math.floor((curBarStartBeat + 1e-6) / beatsPerBar) + 1,
+            });
           }
 
           const barIds = textOf(mb, 'Bars').split(/\s+/).filter(Boolean);
@@ -7987,7 +8022,7 @@
             if (!tr || !barEl) return;
 
             const voiceIds = textOf(barEl, 'Voices').split(/\s+/).filter(id => id && id !== '-1');
-            voiceIds.forEach(vid => {
+            voiceIds.forEach((vid, vIdx) => {
               const voiceEl = voicesById.get(vid);
               if (!voiceEl) return;
               let cursorInBar = 0;
@@ -7998,7 +8033,8 @@
                 const rhythmRef = beatEl.querySelector('Rhythm');
                 const rid = rhythmRef ? rhythmRef.getAttribute('ref') : null;
                 const durQuarter = (rid && rhythmsById.has(rid)) ? rhythmsById.get(rid) : 1;
-                const durHarmonia = Math.round(durQuarter * beatScale * 1000) / 1000;
+                const durExact = durQuarter * beatScale;
+                const durHarmonia = Math.round(durExact * 1000) / 1000;
                 const noteIds = textOf(beatEl, 'Notes').split(/\s+/).filter(Boolean);
 
                 noteIds.forEach(nid => {
@@ -8027,7 +8063,7 @@
                     : undefined;
 
                   if (isTieDest) {
-                    const tieKey = harmoniaStrIdx !== undefined ? `s_${harmoniaStrIdx}` : `m_${midiProp}`;
+                    const tieKey = harmoniaStrIdx !== undefined ? `v${vIdx}_s${harmoniaStrIdx}` : `v${vIdx}_m${midiProp}`;
                     const prev = tr.lastNoteByString.get(tieKey);
                     if (prev) {
                       prev.durationBeats = Math.round((prev.durationBeats + durHarmonia) * 1000) / 1000;
@@ -8048,31 +8084,32 @@
                   if (midi === null || midi < 21 || midi > 108) return;
                   const noteObj = {
                     midi: Math.round(midi),
-                    startBeat: Math.round((curBarStartBeat + cursorInBar) * 1000) / 1000,
+                    startBeat: Math.round((curBarStartBeat + cursorInBar) * 10000) / 10000,
                     durationBeats: Math.max(0.125, durHarmonia),
                     velocity: 0.85,
                   };
                   if (harmoniaStrIdx !== undefined) noteObj.stringIndex = harmoniaStrIdx;
                   tr.notes.push(noteObj);
-                  const tieKey = harmoniaStrIdx !== undefined ? `s_${harmoniaStrIdx}` : `m_${midi}`;
+                  const tieKey = harmoniaStrIdx !== undefined ? `v${vIdx}_s${harmoniaStrIdx}` : `v${vIdx}_m${midi}`;
                   tr.lastNoteByString.set(tieKey, noteObj);
                 });
 
-                cursorInBar += durHarmonia;
+                cursorInBar += durExact;
               });
             });
           });
 
-          curBarStartBeat += beatsPerBar;
+          curBarStartBeat += mBeats;
         });
 
         return {
           format: 'Guitar Pro (GP7/8)',
           isGuitarPro: true,
+          hasMixedMeters,
           title: artist ? `${artist} — ${title}` : title,
           bpm: initialBpm,
           beatsPerBar,
-          totalBars: Math.max(1, masterBars.length),
+          totalBars: Math.max(1, Math.ceil((curBarStartBeat - 1e-6) / beatsPerBar)),
           keySig: null,
           sections,
           tracks: orderedTracks.filter(t => t.notes.length > 0),
@@ -8085,7 +8122,7 @@
         const view = new DataView(arrayBuffer);
         let pos = 0;
 
-        const skip = (n) => { pos = Math.min(bytes.length, pos + n); };
+        const skip = (n) => { pos = Math.min(bytes.length, pos + Math.max(0, n)); };
         const readU8 = () => (pos < bytes.length ? bytes[pos++] : 0);
         const readI8 = () => { const v = readU8(); return v > 127 ? v - 256 : v; };
         const readI16 = () => { if (pos + 2 > bytes.length) return 0; const v = view.getInt16(pos, true); pos += 2; return v; };
@@ -8109,9 +8146,11 @@
         };
         const readIntByteSizeString = () => {
           const total = readI32();
+          if (total <= 0 || total > 1000000) return '';
           const len = readU8();
-          const s = decodeBytes(pos, len);
-          skip(Math.max(len, total - 1));
+          const count = Math.max(0, total - 1);
+          const s = decodeBytes(pos, Math.min(len, count));
+          skip(count);
           return s.trim();
         };
 
@@ -8204,35 +8243,37 @@
         for (let i = 0; i < measureCount; i++) {
           if (version >= 500 && i > 0) skip(1);
           const flags = readU8();
-          if (flags & 0x01) curNum = readU8();
-          if (flags & 0x02) curDen = readU8();
+          if (flags & 0x01) { const v = readU8(); if (v > 0) curNum = v; }
+          if (flags & 0x02) { const v = readU8(); if (v > 0) curDen = v; }
           if (flags & 0x08) readU8(); // repeat close
+          let marker = '';
           if (version < 500) {
             if (flags & 0x10) readU8(); // repeat alternative
             if (flags & 0x20) {
-              const mk = readIntByteSizeString();
+              marker = readIntByteSizeString();
               skip(4); // marker color
-              if (mk) sections.push({ id: `gp_sec_${i}`, name: mk.slice(0, 24), bar: i + 1 });
+            }
+            if (flags & 0x40) {
+              const ks = readI8();
+              const km = readU8();
+              if (i === 0) { keyFifths = ks; keySigMinor = km === 1; }
             }
           } else {
             if (flags & 0x20) {
-              const mk = readIntByteSizeString();
-              skip(4);
-              if (mk) sections.push({ id: `gp_sec_${i}`, name: mk.slice(0, 24), bar: i + 1 });
+              marker = readIntByteSizeString();
+              skip(4); // marker color
+            }
+            if (flags & 0x40) {
+              const ks = readI8();
+              const km = readU8();
+              if (i === 0) { keyFifths = ks; keySigMinor = km === 1; }
             }
             if (flags & 0x10) readU8(); // repeat alternative
-          }
-          if (flags & 0x40) {
-            const ks = readI8();
-            const km = readU8();
-            if (i === 0) { keyFifths = ks; keySigMinor = km === 1; }
-          }
-          if (version >= 500) {
-            if ((flags & 0x01) || (flags & 0x02)) skip(4); // beam 8th notes
+            if (flags & 0x03) skip(4); // beam 8th notes
             if ((flags & 0x10) === 0) skip(1); // placeholder when repeatAlternative absent
             readU8(); // triplet feel
           }
-          measureHeaders.push({ num: curNum, den: curDen });
+          measureHeaders.push({ num: curNum, den: curDen, marker });
         }
 
         // 7. Track Headers
@@ -8299,33 +8340,18 @@
             readIntByteSizeString(); // name
             const firstFret = readI32();
             if (firstFret !== 0) skip(24); // 6 string frets
+          } else if (version < 400) {
+            // GP3 newFormat chord: sharp(1)+3+root(4)+type(4)+ext(4)+bass(4)+tonality(4)+add(1) = 25,
+            // name(byteSizeString 22), 5th/9th/11th(12)+firstFret(4)+6 frets(24)+barres(4+24)+omissions(7)+blank(1) = 76
+            skip(25);
+            readByteSizeString(22);
+            skip(76);
           } else {
-            if (version < 400) {
-              skip(25);
-              readByteSizeString(34);
-              skip(36);
-            } else if (version < 500) {
-              skip(16);
-              readByteSizeString(21);
-              skip(4);
-              skip(4); // firstFret
-              skip(28); // 7 frets
-              skip(1 + 5 + 5 + 5); // barres
-              skip(8); // omissions + blank
-              skip(7); // fingerings
-              skip(1); // show
-            } else {
-              skip(17); // sharp, 3 blanks, root, type, 9/11/13, bass(4), tonality(4), add(1)
-              readByteSizeString(22);
-              skip(2);  // 2 blanks
-              skip(3);  // fifth, ninth, eleventh
-              skip(4);  // firstFret
-              skip(28); // 7 string frets
-              skip(1 + 5 + 5 + 5); // barres
-              skip(8);  // omissions + blank
-              skip(7);  // fingerings
-              skip(1);  // show
-            }
+            // GP4 & GP5 newFormat chord: sharp(1)+3+root(1)+type(1)+ext(1)+bass(4)+tonality(4)+add(1) = 16,
+            // name(byteSizeString 22), 5th/9th/11th(3)+firstFret(4)+7 frets(28)+barres(1+15)+omissions(7)+blank(1)+fingerings(7)+show(1) = 67
+            skip(16);
+            readByteSizeString(22);
+            skip(67);
           }
         };
 
@@ -8333,8 +8359,8 @@
           const f1 = readU8();
           const f2 = version >= 400 ? readU8() : 0;
           if (f1 & 0x20) {
-            const eff = readU8();
-            if (version < 400 && eff === 0) skip(4);
+            readU8(); // slap/tap/pop or tremolo(0)
+            if (version < 400) skip(4); // GP3 always follows with a 4-byte int32 (tremolo dip or padding)
           }
           if (f2 & 0x04) skipBend(); // tremolo bar
           if (f1 & 0x40) skip(2); // upstroke / downstroke
@@ -8343,7 +8369,7 @@
 
         const skipMixTable = () => {
           readI8(); // instrument
-          if (version >= 500) skip(16); // RSE bank (4 ints)
+          if (version >= 500) skip(16); // RSE instrument (3 ints + effectNumber + pad = 16 bytes for both 5.0 & 5.1)
           const vol = readI8();
           const bal = readI8();
           const cho = readI8();
@@ -8363,10 +8389,10 @@
             if (version >= 510) readU8(); // hideTempo
           }
           if (version >= 400) readU8(); // allTracks flags
-          if (version >= 500) {
-            readU8(); // wah
-            readIntByteSizeString(); // wah effect
-            readIntByteSizeString(); // wah category
+          if (version >= 500) readU8(); // wah
+          if (version >= 510) {
+            readIntByteSizeString(); // RSE effect name
+            readIntByteSizeString(); // RSE effect category
           }
         };
 
@@ -8391,11 +8417,23 @@
         const firstHdr = measureHeaders[0] || { num: 4, den: 4 };
         const { beatsPerBar, beatScale } = normalizeHarmoniaMeter(firstHdr.num, firstHdr.den);
 
-        // 8. Measures x Tracks
+        // 8. Measures x Tracks (advancing each bar by its actual time-signature length to eliminate mixed-meter pauses)
         const voicesPerMeasure = version >= 500 ? 2 : 1;
         let curBarStartBeat = 0;
+        let hasMixedMeters = false;
 
         for (let m = 0; m < measureCount && pos < bytes.length; m++) {
+          const hdr = measureHeaders[m] || firstHdr;
+          if (hdr.num !== firstHdr.num || hdr.den !== firstHdr.den) hasMixedMeters = true;
+          const mBeats = Math.max(0.25, hdr.num * (4 / hdr.den) * beatScale);
+          if (hdr.marker) {
+            sections.push({
+              id: `gp_sec_${m}`,
+              name: hdr.marker.slice(0, 24),
+              bar: Math.floor((curBarStartBeat + 1e-6) / beatsPerBar) + 1,
+            });
+          }
+
           for (let t = 0; t < trackCount && pos < bytes.length; t++) {
             const tr = tracks[t];
             for (let v = 0; v < voicesPerMeasure; v++) {
@@ -8404,7 +8442,7 @@
               for (let b = 0; b < beatCount && pos < bytes.length; b++) {
                 const bf = readU8();
                 const status = (bf & 0x40) ? readU8() : 1;
-                const durCode = readI8(); // -2=whole(4), -1=half(2), 0=quarter(1), 1=8th(0.5)...
+                const durCode = Math.max(-2, Math.min(5, readI8())); // -2=whole(4), -1=half(2), 0=quarter(1), 1=8th(0.5)...
                 let durQuarter = Math.pow(2, -durCode);
                 if (bf & 0x01) durQuarter *= 1.5;
                 if (bf & 0x20) {
@@ -8417,9 +8455,15 @@
                 if (bf & 0x10) skipMixTable();
 
                 const strFlags = readU8();
-                const durHarmonia = Math.round(durQuarter * beatScale * 1000) / 1000;
+                const durExact = durQuarter * beatScale;
+                const durHarmonia = Math.round(durExact * 1000) / 1000;
 
-                for (let s = 0; s < 7; s++) {
+                if (status === 2) {
+                  // Rest breaks any active ties in this voice
+                  for (let s = 0; s < tr.stringCount; s++) tr.lastNoteByString.delete(`v${v}_s${s}`);
+                }
+
+                for (let s = 0; s < tr.stringCount; s++) {
                   if (!(strFlags & (1 << (6 - s)))) continue;
                   const nf = readU8();
                   let noteType = 1;
@@ -8437,11 +8481,12 @@
                   if (version >= 500) readU8(); // flags2
                   if (nf & 0x08) skipNoteEffects();
 
-                  if (status === 0 || status === 2 || s >= tr.stringCount) continue;
+                  if (status === 0 || status === 2) continue;
+                  const tieKey = `v${v}_s${s}`;
 
                   if (noteType === 2) {
-                    // Tie note: extend previous note on same string
-                    const prev = tr.lastNoteByString.get(s);
+                    // Tie note: extend previous note on same string & voice
+                    const prev = tr.lastNoteByString.get(tieKey);
                     if (prev) {
                       prev.durationBeats = Math.round((prev.durationBeats + durHarmonia) * 1000) / 1000;
                     }
@@ -8457,15 +8502,16 @@
                   }
                   if (midi < 21 || midi > 108) continue;
 
+                  const isDeadNote = noteType === 3;
                   const noteObj = {
                     midi: Math.round(midi),
-                    startBeat: Math.round((curBarStartBeat + cursorInBar) * 1000) / 1000,
-                    durationBeats: Math.max(0.125, durHarmonia),
-                    velocity: vel,
+                    startBeat: Math.round((curBarStartBeat + cursorInBar) * 10000) / 10000,
+                    durationBeats: isDeadNote ? Math.max(0.125, Math.min(durHarmonia, 0.16)) : Math.max(0.125, durHarmonia),
+                    velocity: isDeadNote ? Math.min(vel, 0.42) : vel,
                   };
                   if (!tr.isDrum) noteObj.stringIndex = s;
                   tr.notes.push(noteObj);
-                  tr.lastNoteByString.set(s, noteObj);
+                  tr.lastNoteByString.set(tieKey, noteObj);
                 }
 
                 if (version >= 500) {
@@ -8473,12 +8519,12 @@
                   if (bf2 & 0x0800) readU8();
                 }
 
-                if (status !== 0) cursorInBar += durHarmonia;
+                if (status !== 0) cursorInBar += durExact;
               }
             }
-            if (version >= 500) readU8(); // lineBreak
+            if (version >= 500 && pos < bytes.length) readU8(); // lineBreak
           }
-          curBarStartBeat += beatsPerBar;
+          curBarStartBeat += mBeats;
         }
 
         const majRoot = ((keyFifths * 7) % 12 + 12) % 12;
@@ -8487,10 +8533,11 @@
         return {
           format: `Guitar Pro ${verMajor}`,
           isGuitarPro: true,
+          hasMixedMeters,
           title: artist ? `${artist} — ${title}` : title,
           bpm: initialBpm,
           beatsPerBar,
-          totalBars: Math.max(1, measureCount),
+          totalBars: Math.max(1, Math.ceil((curBarStartBeat - 1e-6) / beatsPerBar)),
           keySig,
           sections,
           tracks: tracks.filter(t => t.notes.length > 0),
@@ -8572,7 +8619,8 @@
 
         document.getElementById('importModalTitle').textContent = song.title || 'Imported Song';
         document.getElementById('importFormatBadge').textContent = song.format;
-        const meterTxt = song.beatsPerBar === 6 ? '6/8' : `${song.beatsPerBar}/4`;
+        const meterBase = song.beatsPerBar === 6 ? '6/8' : `${song.beatsPerBar}/4`;
+        const meterTxt = song.hasMixedMeters ? `${meterBase} (mixed)` : meterBase;
         const secTxt = song.sections.length ? ` · ${song.sections.length} sections` : '';
         document.getElementById('importMetaSummary').textContent =
           `${song.bpm} BPM · ${meterTxt} · ${song.totalBars} bars${secTxt}`;
