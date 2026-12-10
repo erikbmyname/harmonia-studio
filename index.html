@@ -556,6 +556,8 @@
     /* Performance containment & GPU-composited playheads */
     #pianoRollGrid,
     #pianoRollRuler,
+    #pianoRollChordStrip,
+    #overviewChordStrip,
     #tracksContainer {
       contain: layout style;
     }
@@ -566,6 +568,80 @@
     .lane-playhead {
       left: 0;
       will-change: transform;
+    }
+
+    /* Chord & Roman-Numeral Track Strips (Song Map + Piano Roll/TAB) */
+    .chord-strip-cell {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 7px;
+      border-radius: 5px;
+      border: 1px solid var(--card-border);
+      background: color-mix(in srgb, var(--content) 82%, var(--card));
+      color: var(--foreground);
+      font-size: 11px;
+      overflow: hidden;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 110ms ease, border-color 110ms ease;
+    }
+
+    .chord-strip-cell:hover {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 12%, var(--card));
+    }
+
+    .chord-strip-cell.is-borrowed {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.09);
+    }
+
+    .chord-strip-cell.is-active {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 22%, var(--card));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent);
+      z-index: 5;
+    }
+
+    .chord-strip-cell.is-borrowed.is-active {
+      border-color: var(--warning);
+      background: rgba(245, 158, 11, 0.24);
+      box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.5);
+    }
+
+    .chord-strip-cell .chord-sym {
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .chord-strip-cell .chord-roman {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      color: var(--muted-foreground);
+      padding: 0 4px;
+      border-radius: 3px;
+      background: color-mix(in srgb, var(--card) 80%, transparent);
+    }
+
+    .chord-strip-cell.is-borrowed .chord-roman {
+      color: var(--warning);
+    }
+
+    .chord-strip-cell.is-overview {
+      padding: 0 4px;
+      gap: 3px;
+      font-size: 10px;
+      border-radius: 3px;
+    }
+
+    .chord-strip-cell.is-overview .chord-roman {
+      font-size: 9px;
+      padding: 0 2px;
     }
 
     .tab-ghost {
@@ -881,11 +957,27 @@
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
 
       <!-- Left: Live Chord, Interval & Grand Staff Inspector -->
-      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-col justify-between gap-3">
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
         <div class="flex flex-wrap items-start justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-xs font-medium text-[var(--muted-foreground)]">Live Theory Inspector</div>
-            <div id="harmonyTitle" class="text-lg sm:text-xl font-semibold tracking-tight mt-0.5 truncate">Play any key or chord</div>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">Theory Inspector</span>
+              <!-- Cadence mode: Bar / Half-Bar (steady during playback) vs Instant Live -->
+              <div class="inline-flex items-center rounded-md bg-[var(--content)] border border-[var(--card-border)] p-0.5 text-[10px] font-medium" role="group" aria-label="Theory inspector cadence">
+                <button id="btnTheoryBar" type="button" data-cadence="bar" class="px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition" title="Steady per-bar chord readout during playback (instant when stopped)">Bar</button>
+                <button id="btnTheoryHalf" type="button" data-cadence="half" class="px-1.5 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition" title="Steady half-bar chord readout during playback">½ Bar</button>
+                <button id="btnTheoryLive" type="button" data-cadence="live" class="px-1.5 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition" title="Instantaneous note-by-note analysis during playback">Live</button>
+              </div>
+              <select id="theorySourceSelect" aria-label="Tracks analyzed for chords" class="px-1.5 py-0.5 rounded-md text-[10px] bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)] cursor-pointer" title="Which tracks drive chord &amp; Roman numeral analysis">
+                <option value="harmony">Harmony (Gtr+Bass)</option>
+                <option value="all">Full Band</option>
+                <option value="active">Active Track</option>
+              </select>
+            </div>
+            <div class="flex items-baseline gap-2 mt-1 min-w-0">
+              <div id="harmonyTitle" class="text-lg sm:text-xl font-semibold tracking-tight truncate">Play any key or chord</div>
+              <span id="harmonyNextBadge" class="hidden shrink-0 px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)]" title="Upcoming chord"></span>
+            </div>
             <div id="harmonySubtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">Notes, intervals, chords &amp; inversions appear here</div>
           </div>
           <canvas id="scopeCanvas" width="112" height="44" class="rounded-lg bg-[var(--content)] border border-[var(--card-border)] shrink-0" aria-label="Live audio waveform"></canvas>
@@ -1064,6 +1156,15 @@
 
       <!-- Full-Song Arrangement Overview / Minimap -->
       <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg overflow-hidden">
+        <!-- Song Map Chord & Roman-Numeral Track Strip -->
+        <div id="overviewChordRow" class="flex items-center border-b border-[var(--card-border)] bg-[var(--card)]/35">
+          <div class="w-40 sm:w-48 shrink-0 px-3 py-1 text-[11px] font-medium text-[var(--muted-foreground)] border-r border-[var(--card-border)] flex items-center justify-between">
+            <span>Chords</span>
+            <span id="overviewScaleBadge" class="font-mono text-[10px] text-[var(--primary)] truncate max-w-[92px]" title="Active key &amp; scale for Roman numerals">C Major</span>
+          </div>
+          <div id="overviewChordStrip" class="relative flex-1 h-6 overflow-hidden" title="Detected chords &amp; Roman numerals · Click to jump · Shift+click to audition"></div>
+        </div>
+
         <!-- Clickable Overview Beat Ruler Header -->
         <div class="flex items-center border-b border-[var(--card-border)] bg-[var(--card)]/50">
           <div class="w-40 sm:w-48 shrink-0 px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] border-r border-[var(--card-border)] flex items-center justify-between">
@@ -1246,14 +1347,22 @@
         </div>
 
         <!-- Horizontally & Vertically Scrollable Full-Song Piano Roll / Drum Grid -->
-        <div id="prScrollViewport" class="pr-viewport studio-scroll" style="max-height: 340px;">
+        <div id="prScrollViewport" class="pr-viewport studio-scroll" style="max-height: 368px;">
           <div id="prScrollInner" style="min-width: 720px;">
-            <!-- Sticky Piano Roll Beat Ruler -->
-            <div class="sticky top-0 z-30 flex items-stretch bg-[var(--card)] border-b border-[var(--border)]">
-              <div id="prKeyColHeader" class="sticky left-0 z-40 w-20 shrink-0 px-1.5 py-1 text-[10px] font-mono text-[var(--muted-foreground)] bg-[var(--card)] border-r border-[var(--border)] flex items-center justify-center">
-                Pitch
+            <!-- Sticky Header: Pixel-Synced Chord & Roman-Numeral Track + Beat Ruler -->
+            <div class="sticky top-0 z-30 bg-[var(--card)] border-b border-[var(--border)]">
+              <div id="prChordStripRow" class="flex items-stretch border-b border-[var(--card-border)] bg-[var(--card)]/95">
+                <div class="sticky left-0 z-40 w-20 shrink-0 px-1.5 py-0.5 text-[10px] font-mono text-[var(--muted-foreground)] bg-[var(--card)] border-r border-[var(--border)] flex items-center justify-center" title="Detected chords &amp; Roman numerals aligned to bars · Click to jump · Shift+click to audition">
+                  Chords
+                </div>
+                <div id="pianoRollChordStrip" class="relative shrink-0 h-7 overflow-hidden"></div>
               </div>
-              <div id="pianoRollRuler" class="relative shrink-0 h-7 cursor-pointer overflow-hidden" title="Click ruler to seek playback &amp; move Step Cursor"></div>
+              <div class="flex items-stretch bg-[var(--card)]">
+                <div id="prKeyColHeader" class="sticky left-0 z-40 w-20 shrink-0 px-1.5 py-1 text-[10px] font-mono text-[var(--muted-foreground)] bg-[var(--card)] border-r border-[var(--border)] flex items-center justify-center">
+                  Pitch
+                </div>
+                <div id="pianoRollRuler" class="relative shrink-0 h-7 cursor-pointer overflow-hidden" title="Click ruler to seek playback &amp; move Step Cursor"></div>
+              </div>
             </div>
 
             <!-- Piano Keys / Drum Labels Column + Pixel-Scaled Grid Body -->
@@ -2789,6 +2898,12 @@
           tabDigitBuffer: '',           // multi-digit fret typing buffer (e.g. '1' then '2' -> 12)
           tabDigitTime: 0,
         },
+
+        // Song Chord Analysis & Theory Inspector Settings
+        theory: {
+          cadence: 'bar',               // 'bar' | 'half' | 'live'
+          source: 'harmony',            // 'harmony' (Guitars + Bass) | 'all' | 'active'
+        },
       };
 
       function getLoopBeats() {
@@ -2865,6 +2980,8 @@
         playbackVisualRaf = requestAnimationFrame(() => {
           playbackVisualRaf = null;
           refreshPianoHighlights();
+          // In steady Bar / Half-Bar mode, updateActiveChordHighlight drives the inspector cleanly on chord changes
+          if (state.theory.cadence !== 'live' && state.heldLiveNotes.size === 0) return;
           const now = performance.now();
           if (now - lastPlaybackTheoryMs >= 80) {
             lastPlaybackTheoryMs = now;
@@ -2873,7 +2990,7 @@
             playbackTheoryTimer = setTimeout(() => {
               playbackTheoryTimer = null;
               lastPlaybackTheoryMs = performance.now();
-              if (state.isPlaying) updateTheoryInspector();
+              if (state.isPlaying && state.theory.cadence === 'live') updateTheoryInspector();
             }, 85);
           }
         });
@@ -3551,16 +3668,390 @@
       }
 
       /* =========================================================================
-       * 7. LIVE THEORY INSPECTOR & SVG GRAND STAFF
+       * 7A. SONG CHORD & ROMAN-NUMERAL ANALYZER + CHORD TRACK STRIPS
+       * ========================================================================= */
+      const SONG_CHORD_TEMPLATES = [
+        { key: '5',    suffix: '5',    label: 'Power Chord', intervals: [0, 7],          minorCase: false, romanSuffix: '5',   simplicity: 0.045 },
+        { key: 'maj',  suffix: '',     label: 'Major',       intervals: [0, 4, 7],       minorCase: false, romanSuffix: '',    simplicity: 0.04  },
+        { key: 'min',  suffix: 'm',    label: 'Minor',       intervals: [0, 3, 7],       minorCase: true,  romanSuffix: '',    simplicity: 0.04  },
+        { key: 'sus4', suffix: 'sus4', label: 'Suspended 4', intervals: [0, 5, 7],       minorCase: false, romanSuffix: 'sus4',simplicity: 0.015 },
+        { key: 'sus2', suffix: 'sus2', label: 'Suspended 2', intervals: [0, 2, 7],       minorCase: false, romanSuffix: 'sus2',simplicity: 0.015 },
+        { key: 'dim',  suffix: 'dim',  label: 'Diminished',  intervals: [0, 3, 6],       minorCase: true,  romanSuffix: '°',   simplicity: 0.01  },
+        { key: 'aug',  suffix: 'aug',  label: 'Augmented',   intervals: [0, 4, 8],       minorCase: false, romanSuffix: '+',   simplicity: 0.005 },
+        { key: '7',    suffix: '7',    label: 'Dominant 7',  intervals: [0, 4, 7, 10],   minorCase: false, romanSuffix: '7',   simplicity: -0.02 },
+        { key: 'maj7', suffix: 'maj7', label: 'Major 7',     intervals: [0, 4, 7, 11],   minorCase: false, romanSuffix: 'maj7',simplicity: -0.02 },
+        { key: 'm7',   suffix: 'm7',   label: 'Minor 7',     intervals: [0, 3, 7, 10],   minorCase: true,  romanSuffix: '7',   simplicity: -0.02 },
+      ];
+
+      const ROMAN_SEMITONE_UPPER = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♯IV', 'V', '♭VI', 'VI', '♭VII', 'VII'];
+      const ROMAN_SEMITONE_LOWER = ['i', '♭ii', 'ii', '♭iii', 'iii', 'iv', '♯iv', 'v', '♭vi', 'vi', '♭vii', 'vii'];
+
+      let songChordSegments = [];        // merged spans: { startBeat, endBeat, symbol, label, roman, isBorrowed, rootPc, bassPc, voicingMidis, tonePcs }
+      let cachedOverviewChordEls = [];
+      let cachedPrChordEls = [];
+      let activeChordSegmentIdx = -1;
+
+      function getTheoryTrackWeights() {
+        const src = state.theory.source || 'harmony';
+        if (src === 'active') {
+          if (!isDrumInstrument(state.activeInstrument)) {
+            return { [state.activeInstrument]: 2.0 };
+          }
+          // Fall back to harmony if Drums is active so chord strip remains meaningful
+        }
+        if (src === 'all') {
+          return {
+            bass_guitar: 1.7,
+            rhythm_guitar: 1.6,
+            lead_guitar: 1.1,
+            vocal: 1.0,
+            backing_vocal: 0.95,
+          };
+        }
+        // 'harmony' (default): strongly anchors to Bass + Rhythm Guitar so passing lead/vocal ornaments never scramble chords
+        return {
+          bass_guitar: 2.3,
+          rhythm_guitar: 2.0,
+          lead_guitar: 0.55,
+          vocal: 0.35,
+          backing_vocal: 0.35,
+        };
+      }
+
+      function formatRomanForChord(rootPc, tpl, scaleRoot, scalePcSet) {
+        const semi = ((rootPc - scaleRoot) % 12 + 12) % 12;
+        const base = tpl.minorCase ? ROMAN_SEMITONE_LOWER[semi] : ROMAN_SEMITONE_UPPER[semi];
+        const roman = `${base}${tpl.romanSuffix}`;
+        const isDiatonic = tpl.intervals.every(iv => scalePcSet.has((rootPc + iv) % 12));
+        return { roman, isBorrowed: !isDiatonic };
+      }
+
+      function buildReadableChordVoicing(rootPc, bassPc, intervals) {
+        const bassMidi = 48 + bassPc; // C3..B3
+        const chordMidis = intervals.map(iv => {
+          let m = 60 + ((rootPc + iv) % 12);
+          if (iv > 0 && m <= 60 + rootPc) m += 12;
+          return m;
+        });
+        const all = bassPc !== rootPc ? [bassMidi, ...chordMidis] : [48 + rootPc, ...chordMidis.slice(1)];
+        return [...new Set(all)].sort((a, b) => a - b);
+      }
+
+      function analyzeChordInWindow(winStart, winEnd, trackEntries, preferFlat, scaleRoot, scalePcSet) {
+        const pcWeights = new Float64Array(12);
+        const bassWeights = new Float64Array(12);
+        let totalWeight = 0;
+        let bassTotal = 0;
+        let lowestMidi = 128;
+        let lowestPc = -1;
+
+        for (let ti = 0; ti < trackEntries.length; ti++) {
+          const { track, weight, isBass } = trackEntries[ti];
+          const notes = track.notes;
+          for (let ni = 0; ni < notes.length; ni++) {
+            const n = notes[ni];
+            const nEnd = n.startBeat + Math.max(n.durationBeats, 0.125);
+            if (n.startBeat >= winEnd - 1e-4) break;
+            if (nEnd <= winStart + 1e-4) continue;
+            const ov = Math.min(nEnd, winEnd) - Math.max(n.startBeat, winStart);
+            if (ov <= 0) continue;
+            const pc = ((n.midi % 12) + 12) % 12;
+            const w = ov * weight;
+            pcWeights[pc] += w;
+            totalWeight += w;
+            if (isBass) {
+              bassWeights[pc] += ov;
+              bassTotal += ov;
+            } else if (n.midi < lowestMidi) {
+              lowestMidi = n.midi;
+              lowestPc = pc;
+            }
+          }
+        }
+
+        if (totalWeight < 0.05) return null;
+
+        // Determine dominant bass pitch class (from Bass Guitar if present, else lowest pitched note)
+        let bassPc = lowestPc;
+        if (bassTotal > 0.05) {
+          let bestBw = -1;
+          for (let pc = 0; pc < 12; pc++) {
+            if (bassWeights[pc] > bestBw) { bestBw = bassWeights[pc]; bassPc = pc; }
+          }
+        }
+
+        // Count active pitch classes (>6% of total harmonic weight)
+        const significantPcs = [];
+        let topPc = 0;
+        for (let pc = 0; pc < 12; pc++) {
+          if (pcWeights[pc] > pcWeights[topPc]) topPc = pc;
+          if (pcWeights[pc] >= totalWeight * 0.06) significantPcs.push(pc);
+        }
+
+        if (significantPcs.length === 1) {
+          const rootPc = bassPc >= 0 ? bassPc : topPc;
+          const rootStr = pcName(rootPc, preferFlat);
+          const { roman, isBorrowed } = formatRomanForChord(rootPc, { intervals: [0], minorCase: false, romanSuffix: '' }, scaleRoot, scalePcSet);
+          return {
+            symbol: rootStr,
+            label: 'Single Tone / Unison',
+            roman,
+            isBorrowed,
+            rootPc,
+            bassPc: rootPc,
+            tonePcs: [rootPc],
+            voicingMidis: [48 + rootPc, 60 + rootPc],
+          };
+        }
+
+        let best = null;
+        for (let rootPc = 0; rootPc < 12; rootPc++) {
+          if (pcWeights[rootPc] < totalWeight * 0.05 && rootPc !== bassPc) continue;
+          for (let ti = 0; ti < SONG_CHORD_TEMPLATES.length; ti++) {
+            const tpl = SONG_CHORD_TEMPLATES[ti];
+            let inW = 0;
+            let presentCount = 0;
+            let thirdOrColorPresent = true;
+            for (let k = 0; k < tpl.intervals.length; k++) {
+              const w = pcWeights[(rootPc + tpl.intervals[k]) % 12];
+              inW += w;
+              if (w >= totalWeight * 0.06) presentCount++;
+            }
+            // For 3+ note chords, require the defining 3rd/sus interval to actually be present
+            if (tpl.intervals.length >= 3) {
+              const colorW = pcWeights[(rootPc + tpl.intervals[1]) % 12];
+              if (colorW < totalWeight * 0.11) thirdOrColorPresent = false;
+            }
+            if (!thirdOrColorPresent) continue;
+            // For 7th chords, require the 7th to be meaningfully present
+            if (tpl.intervals.length === 4) {
+              const sevW = pcWeights[(rootPc + tpl.intervals[3]) % 12];
+              if (sevW < totalWeight * 0.13) continue;
+            }
+
+            const outW = totalWeight - inW;
+            const normIn = inW / totalWeight;
+            const normOut = outW / totalWeight;
+            const coverage = presentCount / tpl.intervals.length;
+            const bassBonus = (rootPc === bassPc) ? 0.28 : 0;
+            // Slight preference for diatonic chords on close ties
+            const diatonicBonus = tpl.intervals.every(iv => scalePcSet.has((rootPc + iv) % 12)) ? 0.04 : 0;
+            const score = normIn - normOut * 0.72 + bassBonus + coverage * 0.14 + tpl.simplicity + diatonicBonus;
+            if (!best || score > best.score) {
+              best = { rootPc, tpl, score };
+            }
+          }
+        }
+
+        if (!best) return null;
+        const { rootPc, tpl } = best;
+        const rootStr = pcName(rootPc, preferFlat);
+        const showSlash = bassPc >= 0 && bassPc !== rootPc && bassTotal > 0.12 && tpl.intervals.includes(((bassPc - rootPc) + 12) % 12);
+        const slash = showSlash ? `/${pcName(bassPc, preferFlat)}` : '';
+        const { roman, isBorrowed } = formatRomanForChord(rootPc, tpl, scaleRoot, scalePcSet);
+        const tonePcs = tpl.intervals.map(iv => (rootPc + iv) % 12);
+        return {
+          symbol: `${rootStr}${tpl.suffix}${slash}`,
+          label: tpl.label,
+          roman,
+          isBorrowed,
+          rootPc,
+          bassPc: bassPc >= 0 ? bassPc : rootPc,
+          tonePcs,
+          voicingMidis: buildReadableChordVoicing(rootPc, bassPc >= 0 ? bassPc : rootPc, tpl.intervals),
+        };
+      }
+
+      function rebuildSongChordMap() {
+        const totalBeats = getLoopBeats();
+        const winBeats = state.theory.cadence === 'half'
+          ? Math.max(1, state.beatsPerBar / 2)
+          : state.beatsPerBar;
+        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const scale = SCALES[state.scaleType];
+        const scalePcSet = new Set(scale.intervals.map(iv => (state.scaleRoot + iv) % 12));
+
+        const weightsMap = getTheoryTrackWeights();
+        const trackEntries = [];
+        for (const [id, weight] of Object.entries(weightsMap)) {
+          const tr = state.tracks[id];
+          if (!tr || !tr.notes.length || !isTrackAudible(tr)) continue;
+          ensureTrackNotesSorted(tr);
+          trackEntries.push({ track: tr, weight, isBass: id === 'bass_guitar' });
+        }
+
+        const rawWindows = [];
+        for (let b = 0; b < totalBeats - 1e-4; b += winBeats) {
+          const endB = Math.min(totalBeats, b + winBeats);
+          const chord = trackEntries.length
+            ? analyzeChordInWindow(b, endB, trackEntries, preferFlat, state.scaleRoot, scalePcSet)
+            : null;
+          rawWindows.push({ startBeat: b, endBeat: endB, chord });
+        }
+
+        // Merge adjacent windows that share the exact same chord symbol for a clean, readable harmonic roadmap
+        const merged = [];
+        for (let i = 0; i < rawWindows.length; i++) {
+          const w = rawWindows[i];
+          if (!w.chord) continue;
+          const prev = merged.length ? merged[merged.length - 1] : null;
+          if (prev && prev.symbol === w.chord.symbol && Math.abs(prev.endBeat - w.startBeat) < 0.01) {
+            prev.endBeat = w.endBeat;
+          } else {
+            merged.push({ startBeat: w.startBeat, endBeat: w.endBeat, ...w.chord });
+          }
+        }
+
+        songChordSegments = merged;
+        activeChordSegmentIdx = -1;
+
+        const scaleBadge = document.getElementById('overviewScaleBadge');
+        if (scaleBadge) {
+          scaleBadge.textContent = `${pcName(state.scaleRoot, preferFlat)} ${scale.name.split(' ')[0]}`;
+        }
+
+        renderOverviewChordStrip();
+      }
+
+      function findChordSegmentIndexAtBeat(beat) {
+        if (!songChordSegments.length) return -1;
+        const total = getLoopBeats();
+        const b = beat < 0 ? 0 : (((beat % total) + total) % total);
+        let lo = 0, hi = songChordSegments.length - 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >>> 1;
+          const seg = songChordSegments[mid];
+          if (b < seg.startBeat - 1e-4) hi = mid - 1;
+          else if (b >= seg.endBeat - 1e-4) lo = mid + 1;
+          else return mid;
+        }
+        return -1;
+      }
+
+      function handleChordCellClick(e, seg) {
+        if (!seg) return;
+        e.stopPropagation();
+        if (e.shiftKey) {
+          auditionMidis(seg.voicingMidis, isDrumInstrument(state.activeInstrument) ? 'rhythm_guitar' : state.activeInstrument, 0.7);
+          return;
+        }
+        seekTransport(seg.startBeat);
+        scrollPianoRollToBeat(seg.startBeat, { align: 'left' });
+      }
+
+      function renderOverviewChordStrip() {
+        const strip = document.getElementById('overviewChordStrip');
+        if (!strip) return;
+        strip.innerHTML = '';
+        cachedOverviewChordEls = [];
+        if (!songChordSegments.length) {
+          strip.innerHTML = '<div class="h-full flex items-center px-2 text-[10px] font-mono text-[var(--muted-foreground)] opacity-70">Add or import notes to see chord progression</div>';
+          return;
+        }
+        const totalBeats = getLoopBeats();
+        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const frag = document.createDocumentFragment();
+
+        for (let i = 0; i < songChordSegments.length; i++) {
+          const seg = songChordSegments[i];
+          const leftPct = (seg.startBeat / totalBeats) * 100;
+          const widthPct = ((seg.endBeat - seg.startBeat) / totalBeats) * 100;
+          const el = document.createElement('div');
+          el.className = `chord-strip-cell is-overview ${seg.isBorrowed ? 'is-borrowed' : ''}`.trim();
+          el.style.left = `${leftPct}%`;
+          el.style.width = `calc(${widthPct}% - 2px)`;
+          el.dataset.chordIdx = String(i);
+          const startBar = Math.floor(seg.startBeat / state.beatsPerBar) + 1;
+          const endBar = Math.max(startBar, Math.ceil(seg.endBeat / state.beatsPerBar));
+          const tones = seg.tonePcs.map(pc => pcName(pc, preferFlat)).join(' · ');
+          el.title = `${seg.symbol} (${seg.roman}${seg.isBorrowed ? ' · Borrowed' : ''}) · ${seg.label}\nTones: ${tones} · Bar ${startBar}${endBar > startBar ? `–${endBar}` : ''}\nClick to jump · Shift+click to audition`;
+          el.innerHTML = `<span class="chord-sym">${seg.symbol}</span><span class="chord-roman">${seg.roman}</span>`;
+          cachedOverviewChordEls.push(el);
+          frag.appendChild(el);
+        }
+        strip.appendChild(frag);
+      }
+
+      function renderPianoRollChordStrip(gridWidthPx, pxPerBeat) {
+        const strip = document.getElementById('pianoRollChordStrip');
+        if (!strip) return;
+        strip.innerHTML = '';
+        strip.style.width = `${gridWidthPx}px`;
+        cachedPrChordEls = [];
+        if (!songChordSegments.length) return;
+
+        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < songChordSegments.length; i++) {
+          const seg = songChordSegments[i];
+          const leftPx = seg.startBeat * pxPerBeat;
+          const widthPx = Math.max((seg.endBeat - seg.startBeat) * pxPerBeat - 2, 26);
+          const el = document.createElement('div');
+          el.className = `chord-strip-cell ${seg.isBorrowed ? 'is-borrowed' : ''}`.trim();
+          el.style.left = `${leftPx}px`;
+          el.style.width = `${widthPx}px`;
+          el.dataset.chordIdx = String(i);
+          const startBar = Math.floor(seg.startBeat / state.beatsPerBar) + 1;
+          const endBar = Math.max(startBar, Math.ceil(seg.endBeat / state.beatsPerBar));
+          const tones = seg.tonePcs.map(pc => pcName(pc, preferFlat)).join(' · ');
+          el.title = `${seg.symbol} (${seg.roman}${seg.isBorrowed ? ' · Borrowed' : ''}) · ${seg.label}\nTones: ${tones} · Bar ${startBar}${endBar > startBar ? `–${endBar}` : ''}\nClick to jump · Shift+click to audition`;
+          el.innerHTML = widthPx >= 54
+            ? `<span class="chord-sym">${seg.symbol}</span><span class="chord-roman">${seg.roman}</span>`
+            : `<span class="chord-sym">${seg.symbol}</span>`;
+          cachedPrChordEls.push(el);
+          frag.appendChild(el);
+        }
+        strip.appendChild(frag);
+      }
+
+      // Single delegated click handler for both Chord Track Strips
+      ['overviewChordStrip', 'pianoRollChordStrip'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('pointerdown', (e) => {
+          const cell = e.target && e.target.closest ? e.target.closest('.chord-strip-cell') : null;
+          if (!cell) return;
+          const idx = Number(cell.dataset.chordIdx);
+          if (Number.isFinite(idx) && songChordSegments[idx]) {
+            handleChordCellClick(e, songChordSegments[idx]);
+          }
+        });
+      });
+
+      function updateActiveChordHighlight(beat) {
+        const idx = findChordSegmentIndexAtBeat(beat);
+        if (idx === activeChordSegmentIdx) return;
+        if (activeChordSegmentIdx >= 0) {
+          if (cachedOverviewChordEls[activeChordSegmentIdx]) cachedOverviewChordEls[activeChordSegmentIdx].classList.remove('is-active');
+          if (cachedPrChordEls[activeChordSegmentIdx]) cachedPrChordEls[activeChordSegmentIdx].classList.remove('is-active');
+        }
+        activeChordSegmentIdx = idx;
+        if (idx >= 0) {
+          if (cachedOverviewChordEls[idx]) cachedOverviewChordEls[idx].classList.add('is-active');
+          if (cachedPrChordEls[idx]) cachedPrChordEls[idx].classList.add('is-active');
+        }
+        // In steady Bar / Half-Bar mode, update Theory Inspector cleanly right on chord changes!
+        if (state.theory.cadence !== 'live' && state.heldLiveNotes.size === 0) {
+          updateTheoryInspector();
+        }
+      }
+
+      /* =========================================================================
+       * 7B. LIVE THEORY INSPECTOR & SVG GRAND STAFF
        * ========================================================================= */
       function getAllActiveMidis() {
         const pitched = new Set();
         if (!isDrumInstrument(state.activeInstrument)) {
           for (const midi of state.heldLiveNotes.values()) pitched.add(midi);
         }
+        const src = state.theory.source || 'harmony';
         for (const [midi, instSet] of state.playbackActiveNotes.entries()) {
           for (const id of instSet) {
-            if (!isDrumInstrument(id)) { pitched.add(midi); break; }
+            if (isDrumInstrument(id)) continue;
+            if (src === 'active' && !isDrumInstrument(state.activeInstrument) && id !== state.activeInstrument) continue;
+            if (src === 'harmony' && (id === 'vocal' || id === 'backing_vocal')) continue;
+            pitched.add(midi);
+            break;
           }
         }
         return [...pitched].sort((a, b) => a - b);
@@ -3580,16 +4071,63 @@
       let lastTheorySignature = null;
 
       function updateTheoryInspector() {
-        const midis = getAllActiveMidis();
-        const drumMidis = getActiveDrumMidis();
         const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
-        const sig = `${midis.join(',')}|${drumMidis.join(',')}|${preferFlat ? 1 : 0}`;
-        if (sig === lastTheorySignature) return;
-        lastTheorySignature = sig;
-
         const titleEl = document.getElementById('harmonyTitle');
         const subEl = document.getElementById('harmonySubtitle');
         const chipsEl = document.getElementById('activeNotesRow');
+        const nextBadge = document.getElementById('harmonyNextBadge');
+
+        // Steady Bar / Half-Bar mode: show clean chord segment whenever user isn't pressing live keys
+        const useSteady = state.theory.cadence !== 'live' && state.heldLiveNotes.size === 0 && songChordSegments.length > 0;
+        if (useSteady) {
+          const curBeat = state.isPlaying ? state.currentBeat : state.editor.cursorBeat;
+          const segIdx = findChordSegmentIndexAtBeat(curBeat);
+          const seg = segIdx >= 0 ? songChordSegments[segIdx] : null;
+          const nextSeg = (segIdx >= 0 && segIdx + 1 < songChordSegments.length) ? songChordSegments[segIdx + 1] : null;
+          const sig = `steady|${segIdx}|${seg ? seg.symbol : ''}|${nextSeg ? nextSeg.symbol : ''}|${state.scaleRoot}|${state.scaleType}`;
+          if (sig === lastTheorySignature) return;
+          lastTheorySignature = sig;
+
+          if (seg) {
+            const scale = SCALES[state.scaleType];
+            const keyName = `${pcName(state.scaleRoot, preferFlat)} ${scale.name.split(' ')[0]}`;
+            const startBar = Math.floor(seg.startBeat / state.beatsPerBar) + 1;
+            const endBar = Math.max(startBar, Math.ceil(seg.endBeat / state.beatsPerBar));
+            const barLbl = endBar > startBar ? `Bars ${startBar}–${endBar}` : `Bar ${startBar}`;
+
+            titleEl.textContent = `${seg.symbol} · ${seg.label}`;
+            subEl.textContent = `${seg.roman} in ${keyName}${seg.isBorrowed ? ' (Borrowed)' : ''} · ${barLbl}`;
+            if (nextBadge) {
+              if (nextSeg) {
+                nextBadge.textContent = `Next → ${nextSeg.symbol} (${nextSeg.roman})`;
+                nextBadge.classList.remove('hidden');
+              } else {
+                nextBadge.classList.add('hidden');
+              }
+            }
+
+            const roleCls = seg.isBorrowed
+              ? 'bg-amber-500/15 border-amber-500/40 text-[var(--foreground)]'
+              : 'bg-[var(--primary)]/15 border-[var(--primary)]/30 text-[var(--foreground)]';
+            chipsEl.innerHTML =
+              `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-bold ${roleCls} border">${seg.roman}</span>` +
+              seg.tonePcs.map((pc, idx) => {
+                const name = pcName(pc, preferFlat);
+                const role = idx === 0 ? 'R' : (idx === 1 ? (seg.symbol.endsWith('5') ? '5' : '3') : (idx === 2 ? '5' : '7'));
+                return `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-[var(--content)] text-[var(--foreground)] border border-[var(--card-border)]">${name}<span class="opacity-60 ml-1 text-[10px]">${role}</span></span>`;
+              }).join('');
+            renderGrandStaff(seg.voicingMidis, preferFlat);
+            return;
+          }
+        }
+
+        if (nextBadge) nextBadge.classList.add('hidden');
+
+        const midis = getAllActiveMidis();
+        const drumMidis = getActiveDrumMidis();
+        const sig = `live|${midis.join(',')}|${drumMidis.join(',')}|${preferFlat ? 1 : 0}`;
+        if (sig === lastTheorySignature) return;
+        lastTheorySignature = sig;
 
         if (midis.length === 0 && drumMidis.length === 0) {
           titleEl.textContent = 'Play any key or chord';
@@ -4192,8 +4730,10 @@
         });
 
         refreshPlayheadDomCache();
+        rebuildSongChordMap();
         renderPianoRoll();
         updatePlayheadUI(state.currentBeat);
+        updateTheoryInspector();
         updateOverviewViewportBox();
         scheduleAutoSave();
       }
@@ -4298,6 +4838,8 @@
           if (cachedTransportClock) cachedTransportClock.textContent = clockText;
           if (cachedPrTransportClock) cachedPrTransportClock.textContent = clockText;
         }
+
+        updateActiveChordHighlight(clamped);
       }
 
       /* =========================================================================
@@ -5026,6 +5568,9 @@
         // Render Scale Fret Guide Strip when in TAB mode
         renderTabFretBar();
 
+        // Render Pixel-Synced Chord & Roman-Numeral Track Strip above Piano Roll / TAB ruler
+        renderPianoRollChordStrip(gridWidthPx, pxPerBeat);
+
         // 1. Render Sticky Pixel-Scaled Piano Roll / TAB Ruler (batched in DocumentFragment)
         const ruler = document.getElementById('pianoRollRuler');
         ruler.innerHTML = '';
@@ -5566,6 +6111,7 @@
         cachedPrRulerHead = rPlay;
         cachedPrPlayhead = gPlay;
         lastPlayheadPrPx = -1;
+        activeChordSegmentIdx = -1;
         updatePianoRollCursorUI();
         updatePlayheadUI(state.currentBeat);
         updateOverviewViewportBox();
@@ -6883,18 +7429,59 @@
       });
 
       // Scale & Theory Controls
+      function syncTheoryControlsUI() {
+        const activeCls = 'px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition';
+        const idleCls = 'px-1.5 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
+        const bBar = document.getElementById('btnTheoryBar');
+        const bHalf = document.getElementById('btnTheoryHalf');
+        const bLive = document.getElementById('btnTheoryLive');
+        if (bBar) bBar.className = state.theory.cadence === 'bar' ? activeCls : idleCls;
+        if (bHalf) bHalf.className = state.theory.cadence === 'half' ? activeCls : idleCls;
+        if (bLive) bLive.className = state.theory.cadence === 'live' ? activeCls : idleCls;
+        const srcSel = document.getElementById('theorySourceSelect');
+        if (srcSel) srcSel.value = state.theory.source;
+      }
+
+      ['btnTheoryBar', 'btnTheoryHalf', 'btnTheoryLive'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+          state.theory.cadence = btn.dataset.cadence || 'bar';
+          lastTheorySignature = null;
+          syncTheoryControlsUI();
+          rebuildSongChordMap();
+          renderPianoRoll();
+          updateTheoryInspector();
+        });
+      });
+
+      const theorySrcEl = document.getElementById('theorySourceSelect');
+      if (theorySrcEl) {
+        theorySrcEl.addEventListener('change', (e) => {
+          state.theory.source = e.target.value || 'harmony';
+          lastTheorySignature = null;
+          rebuildSongChordMap();
+          renderPianoRoll();
+          updateTheoryInspector();
+        });
+      }
+
       document.getElementById('scaleRootSelect').addEventListener('change', (e) => {
         state.scaleRoot = Number(e.target.value);
+        lastTheorySignature = null;
         renderScaleExplorer();
         renderPiano();
+        rebuildSongChordMap();
         renderPianoRoll();
         updateTheoryInspector();
         scheduleAutoSave();
       });
       document.getElementById('scaleTypeSelect').addEventListener('change', (e) => {
         state.scaleType = e.target.value;
+        lastTheorySignature = null;
         renderScaleExplorer();
         renderPiano();
+        rebuildSongChordMap();
         renderPianoRoll();
         updateTheoryInspector();
         scheduleAutoSave();
@@ -9163,7 +9750,7 @@
       // Sandbox-Proof Standalone Laptop HTML Export (opens drawer with Copy + auto-selected Ctrl+C fallback)
       function buildStandaloneHtml() {
         const rootClone = document.getElementById('harmonia-root').cloneNode(true);
-        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'sectionsStrip', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg', 'pianoRollRuler', 'pianoRollKeys', 'pianoRollGrid', 'prTabFretStrip', 'importTrackList'].forEach(id => {
+        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'sectionsStrip', 'overviewChordStrip', 'pianoRollChordStrip', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg', 'pianoRollRuler', 'pianoRollKeys', 'pianoRollGrid', 'prTabFretStrip', 'importTrackList'].forEach(id => {
           const el = rootClone.querySelector('#' + id);
           if (el) el.innerHTML = '';
         });
