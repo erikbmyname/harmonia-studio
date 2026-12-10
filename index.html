@@ -427,6 +427,191 @@
       pointer-events: none;
       z-index: 8;
     }
+
+    /* Guitar & Bass TAB Notation Editor Styles */
+    .tab-key-row {
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 7px;
+      border-bottom: 1px solid var(--card-border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--foreground);
+      background: var(--card);
+      cursor: pointer;
+      user-select: none;
+      box-sizing: border-box;
+      transition: background 80ms ease;
+    }
+
+    .tab-key-row:hover {
+      background: var(--accent);
+    }
+
+    .tab-key-row.is-selected {
+      background: rgba(59, 130, 246, 0.16);
+      border-left: 3px solid var(--primary);
+    }
+
+    .tab-string-row {
+      height: 32px;
+      position: relative;
+      box-sizing: border-box;
+      border-bottom: 1px dashed rgba(140, 145, 160, 0.14);
+    }
+
+    .tab-string-row.is-selected {
+      background: rgba(59, 130, 246, 0.055);
+    }
+
+    .tab-string-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      background: var(--border);
+      pointer-events: none;
+      opacity: 0.9;
+    }
+
+    .tab-note {
+      position: absolute;
+      height: 22px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      z-index: 15;
+      overflow: visible;
+      user-select: none;
+      transition: filter 80ms ease;
+    }
+
+    .tab-note:hover {
+      filter: brightness(1.1);
+    }
+
+    .tab-note-tail {
+      position: absolute;
+      left: 10px;
+      right: 0;
+      top: 50%;
+      height: 6px;
+      transform: translateY(-50%);
+      border-radius: 0 3px 3px 0;
+      opacity: 0.42;
+      pointer-events: none;
+    }
+
+    .tab-note-fret {
+      position: relative;
+      z-index: 2;
+      min-width: 21px;
+      height: 21px;
+      padding: 0 4px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      pointer-events: none;
+    }
+
+    .tab-note.is-scale-root .tab-note-fret {
+      box-shadow: 0 0 0 2px #ffffff, 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .tab-note.is-in-scale .tab-note-fret {
+      box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.72), 0 1px 3px rgba(0, 0, 0, 0.28);
+    }
+
+    .tab-note.is-out-scale .tab-note-fret {
+      outline: 1.5px dashed rgba(245, 158, 11, 0.95);
+      outline-offset: -1px;
+      opacity: 0.88;
+    }
+
+    .tab-note.is-selected .tab-note-fret {
+      box-shadow: 0 0 0 2px var(--warning), 0 2px 6px rgba(0, 0, 0, 0.4);
+      transform: scale(1.06);
+    }
+
+    .tab-note.is-selected {
+      z-index: 19;
+    }
+
+    .tab-note:hover .pr-note-resize {
+      opacity: 1;
+    }
+
+    .tab-ghost {
+      position: absolute;
+      height: 21px;
+      min-width: 21px;
+      padding: 0 4px;
+      border-radius: 4px;
+      border: 1.5px dashed var(--primary);
+      background: rgba(59, 130, 246, 0.24);
+      color: var(--foreground);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .tab-fret-pill {
+      min-width: 22px;
+      height: 20px;
+      padding: 0 4px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted-foreground);
+      cursor: pointer;
+      transition: all 80ms ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tab-fret-pill:hover {
+      border-color: var(--primary);
+      color: var(--foreground);
+    }
+
+    .tab-fret-pill.is-in-scale {
+      background: rgba(59, 130, 246, 0.16);
+      border-color: rgba(59, 130, 246, 0.55);
+      color: var(--foreground);
+      font-weight: 700;
+    }
+
+    .tab-fret-pill.is-scale-root {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-foreground);
+      font-weight: 800;
+    }
+
+    .tab-fret-pill.is-active {
+      box-shadow: 0 0 0 2px var(--warning);
+    }
   
   </style>
 </head>
@@ -898,6 +1083,15 @@
               <span id="prTrackName">Rhythm Guitar</span>
             </span>
 
+            <!-- Piano Roll / Guitar & Bass TAB View Switcher (shown for Guitars & Bass) -->
+            <div id="prViewGroup" class="inline-flex rounded-lg bg-[var(--content)] border border-[var(--border)] p-0.5" role="group" aria-label="Editor notation view">
+              <button id="btnViewPianoRoll" type="button" class="px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition" title="Edit notes on the chromatic Piano Roll grid">Piano Roll</button>
+              <button id="btnViewTab" type="button" class="px-2 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition" title="Edit notes in Guitar / Bass TAB notation">TAB</button>
+            </div>
+
+            <!-- Tuning Selector (shown in TAB view) -->
+            <select id="prTabTuningSelect" aria-label="Guitar or Bass tuning" class="hidden px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer" title="String tuning for TAB notation"></select>
+
             <!-- Note vs Chord Brush Mode -->
             <div id="prBrushGroup" class="inline-flex rounded-lg bg-[var(--content)] border border-[var(--border)] p-0.5" role="group" aria-label="Piano roll brush mode">
               <button id="prModeNote" type="button" class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition">Note</button>
@@ -981,6 +1175,24 @@
               <input id="chkPrScaleFold" type="checkbox" class="accent-[var(--primary)] cursor-pointer">
               <span>Scale Rows</span>
             </label>
+          </div>
+        </div>
+
+        <!-- TAB Fret & Scale Guide Strip (visible only in Guitar / Bass TAB view) -->
+        <div id="prTabBar" class="hidden px-3 py-1.5 bg-[var(--card)]/55 border-b border-[var(--card-border)] flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="prTabActiveStringLabel" class="font-mono font-semibold text-[var(--foreground)] px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--card-border)]">A String</span>
+            <div class="inline-flex items-center gap-1" title="Active fret number to place or edit (0–24)">
+              <span class="text-[var(--muted-foreground)]">Fret</span>
+              <button id="btnTabFretDec" type="button" class="w-5 h-5 rounded bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] font-mono cursor-pointer flex items-center justify-center">−</button>
+              <input id="prTabFretInput" type="number" min="0" max="24" value="0" aria-label="Active fret number" class="w-11 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono text-xs tabular-nums text-center text-[var(--foreground)]" />
+              <button id="btnTabFretInc" type="button" class="w-5 h-5 rounded bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] font-mono cursor-pointer flex items-center justify-center">+</button>
+            </div>
+            <div id="prTabFretStrip" class="flex flex-wrap items-center gap-1" title="Click a fret to set active fret or update selected TAB note (highlighted = in active scale)"></div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnTabDeleteSelected" type="button" disabled="" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] hover:border-[var(--error)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition" title="Delete currently selected TAB fret (Del / Backspace)">Delete Fret</button>
+            <span class="hidden lg:inline text-[11px] text-[var(--muted-foreground)]">Type <kbd class="px-1 rounded bg-[var(--content)] border border-[var(--card-border)] font-mono text-[var(--foreground)]">0–24</kbd> or <kbd class="px-1 rounded bg-[var(--content)] border border-[var(--card-border)] font-mono text-[var(--foreground)]">↑↓</kbd> to edit · Right-click deletes</span>
           </div>
         </div>
 
@@ -1523,6 +1735,245 @@
         return Boolean(getInst(id).isDrum);
       }
 
+      const FRETTED_INSTRUMENTS = new Set(['lead_guitar', 'rhythm_guitar', 'bass_guitar']);
+      function isFrettedInstrument(id) {
+        return FRETTED_INSTRUMENTS.has(id);
+      }
+
+      // Guitar & Bass TAB Tunings (strings ordered top-to-bottom on TAB staff: highest pitch -> lowest pitch)
+      const TAB_TUNINGS = {
+        gtr_standard: {
+          id: 'gtr_standard', family: 'guitar', label: 'E Standard (EADGBE)',
+          strings: [
+            { name: 'e', midi: 64, gauge: 1.0 },
+            { name: 'B', midi: 59, gauge: 1.2 },
+            { name: 'G', midi: 55, gauge: 1.4 },
+            { name: 'D', midi: 50, gauge: 1.7 },
+            { name: 'A', midi: 45, gauge: 2.0 },
+            { name: 'E', midi: 40, gauge: 2.3 },
+          ],
+        },
+        gtr_drop_d: {
+          id: 'gtr_drop_d', family: 'guitar', label: 'Drop D (DADGBE)',
+          strings: [
+            { name: 'e', midi: 64, gauge: 1.0 },
+            { name: 'B', midi: 59, gauge: 1.2 },
+            { name: 'G', midi: 55, gauge: 1.4 },
+            { name: 'D', midi: 50, gauge: 1.7 },
+            { name: 'A', midi: 45, gauge: 2.0 },
+            { name: 'D', midi: 38, gauge: 2.4 },
+          ],
+        },
+        gtr_eb: {
+          id: 'gtr_eb', family: 'guitar', label: 'E♭ Standard (Half-Step Down)',
+          strings: [
+            { name: 'e♭', midi: 63, gauge: 1.0 },
+            { name: 'B♭', midi: 58, gauge: 1.2 },
+            { name: 'G♭', midi: 54, gauge: 1.4 },
+            { name: 'D♭', midi: 49, gauge: 1.7 },
+            { name: 'A♭', midi: 44, gauge: 2.0 },
+            { name: 'E♭', midi: 39, gauge: 2.3 },
+          ],
+        },
+        gtr_d_std: {
+          id: 'gtr_d_std', family: 'guitar', label: 'D Standard (DGCFAD)',
+          strings: [
+            { name: 'd', midi: 62, gauge: 1.0 },
+            { name: 'A', midi: 57, gauge: 1.2 },
+            { name: 'F', midi: 53, gauge: 1.4 },
+            { name: 'C', midi: 48, gauge: 1.7 },
+            { name: 'G', midi: 43, gauge: 2.0 },
+            { name: 'D', midi: 38, gauge: 2.3 },
+          ],
+        },
+        gtr_open_g: {
+          id: 'gtr_open_g', family: 'guitar', label: 'Open G (DGDGBD)',
+          strings: [
+            { name: 'd', midi: 62, gauge: 1.0 },
+            { name: 'B', midi: 59, gauge: 1.2 },
+            { name: 'G', midi: 55, gauge: 1.4 },
+            { name: 'D', midi: 50, gauge: 1.7 },
+            { name: 'G', midi: 43, gauge: 2.0 },
+            { name: 'D', midi: 38, gauge: 2.3 },
+          ],
+        },
+        bass_standard: {
+          id: 'bass_standard', family: 'bass', label: '4-Str E Standard (EADG)',
+          strings: [
+            { name: 'G', midi: 55, gauge: 1.6 },
+            { name: 'D', midi: 50, gauge: 1.9 },
+            { name: 'A', midi: 45, gauge: 2.3 },
+            { name: 'E', midi: 40, gauge: 2.7 },
+          ],
+        },
+        bass_drop_d: {
+          id: 'bass_drop_d', family: 'bass', label: '4-Str Drop D (DADG)',
+          strings: [
+            { name: 'G', midi: 55, gauge: 1.6 },
+            { name: 'D', midi: 50, gauge: 1.9 },
+            { name: 'A', midi: 45, gauge: 2.3 },
+            { name: 'D', midi: 38, gauge: 2.8 },
+          ],
+        },
+        bass_5str: {
+          id: 'bass_5str', family: 'bass', label: '5-Str Standard (BEADG)',
+          strings: [
+            { name: 'G', midi: 55, gauge: 1.5 },
+            { name: 'D', midi: 50, gauge: 1.8 },
+            { name: 'A', midi: 45, gauge: 2.1 },
+            { name: 'E', midi: 40, gauge: 2.5 },
+            { name: 'B', midi: 35, gauge: 2.9 },
+          ],
+        },
+      };
+
+      const TAB_MAX_FRET = 24;
+
+      function getTabTuning(instrumentId) {
+        const isBass = instrumentId === 'bass_guitar';
+        const key = state && state.editor && state.editor.trackTunings
+          ? state.editor.trackTunings[instrumentId]
+          : null;
+        if (key && TAB_TUNINGS[key]) return TAB_TUNINGS[key];
+        return isBass ? TAB_TUNINGS.bass_standard : TAB_TUNINGS.gtr_standard;
+      }
+
+      // Compute ergonomic, collision-free (stringIndex, fret) for every note in a track.
+      // Preserves any explicit valid note.stringIndex set by the user in TAB mode.
+      function assignTabPositionsForNotes(notes, tuning) {
+        const result = new Map();
+        if (!notes || !notes.length || !tuning) return result;
+        const strings = tuning.strings;
+        const minOpen = strings[strings.length - 1].midi;
+        const maxMidi = strings[0].midi + TAB_MAX_FRET;
+
+        // Normalize a pitch into playable fretboard range if recorded/entered out-of-range
+        const fitMidiToNeck = (rawMidi) => {
+          let m = rawMidi;
+          while (m < minOpen) m += 12;
+          while (m > maxMidi) m -= 12;
+          return m;
+        };
+
+        // Group notes by onset beat (within 0.025 beats) so chords never collide on the same string
+        const sorted = [...notes].sort((a, b) => a.startBeat - b.startBeat || b.midi - a.midi);
+        const groups = [];
+        for (const n of sorted) {
+          const last = groups[groups.length - 1];
+          if (last && Math.abs(last[0].startBeat - n.startBeat) < 0.025) {
+            last.push(n);
+          } else {
+            groups.push([n]);
+          }
+        }
+
+        let prevFretCenter = 3; // mild continuity bias for single-note melodies
+
+        for (const group of groups) {
+          // Sort highest pitch -> lowest pitch so high notes naturally map toward treble strings
+          group.sort((a, b) => b.midi - a.midi);
+          const usedStrings = new Set();
+          const unassigned = [];
+
+          // 1. Honor explicit user-chosen stringIndex when valid and free
+          for (const n of group) {
+            if (typeof n.stringIndex === 'number' && n.stringIndex >= 0 && n.stringIndex < strings.length) {
+              const fret = n.midi - strings[n.stringIndex].midi;
+              if (fret >= 0 && fret <= TAB_MAX_FRET && !usedStrings.has(n.stringIndex)) {
+                usedStrings.add(n.stringIndex);
+                result.set(n.id, { stringIndex: n.stringIndex, fret, fittedMidi: n.midi });
+                continue;
+              }
+            }
+            unassigned.push(n);
+          }
+
+          if (unassigned.length === 0) {
+            const frets = group.map(n => result.get(n.id).fret).filter(f => f > 0);
+            if (frets.length) prevFretCenter = frets.reduce((a, b) => a + b, 0) / frets.length;
+            continue;
+          }
+
+          // 2. For chords (2+ unassigned notes) or single notes, find lowest-cost unique-string assignment
+          const candidatesPerNote = unassigned.map(n => {
+            const fm = fitMidiToNeck(n.midi);
+            const opts = [];
+            for (let s = 0; s < strings.length; s++) {
+              if (usedStrings.has(s)) continue;
+              const f = fm - strings[s].midi;
+              if (f >= 0 && f <= TAB_MAX_FRET) opts.push({ stringIndex: s, fret: f, fittedMidi: fm });
+            }
+            if (!opts.length) {
+              // Fallback: nearest string even if busy
+              let bestS = 0, bestDist = 999;
+              for (let s = 0; s < strings.length; s++) {
+                const f = Math.max(0, Math.min(TAB_MAX_FRET, fm - strings[s].midi));
+                const d = Math.abs((strings[s].midi + f) - fm);
+                if (d < bestDist) { bestDist = d; bestS = s; }
+              }
+              opts.push({ stringIndex: bestS, fret: Math.max(0, Math.min(TAB_MAX_FRET, fm - strings[bestS].midi)), fittedMidi: fm });
+            }
+            return opts;
+          });
+
+          let bestCombo = null;
+          let bestScore = Infinity;
+
+          const search = (idx, chosen, busy) => {
+            if (idx === unassigned.length) {
+              const nonOpen = chosen.map(c => c.fret).filter(f => f > 0);
+              const minF = nonOpen.length ? Math.min(...nonOpen) : 0;
+              const maxF = nonOpen.length ? Math.max(...nonOpen) : 0;
+              const span = maxF - minF;
+              const avgFret = chosen.reduce((a, c) => a + c.fret, 0) / chosen.length;
+              // Prefer compact hand span (<=4 frets), lower/mid neck, open strings, and proximity to prev phrase
+              let score = (span > 4 ? span * 12 : span * 2.5) + avgFret * 0.75;
+              if (unassigned.length === 1) {
+                score += Math.abs(chosen[0].fret - prevFretCenter) * 0.65;
+                if (chosen[0].fret === 0) score -= 1.2;
+                if (chosen[0].fret > 12) score += (chosen[0].fret - 12) * 1.4;
+              } else {
+                // Penalize string order inversion (higher pitch on thicker string than lower pitch)
+                for (let k = 1; k < chosen.length; k++) {
+                  if (chosen[k].stringIndex < chosen[k - 1].stringIndex) score += 8;
+                }
+              }
+              if (score < bestScore) {
+                bestScore = score;
+                bestCombo = chosen.slice();
+              }
+              return;
+            }
+            const opts = candidatesPerNote[idx];
+            let triedFree = false;
+            for (const opt of opts) {
+              if (!busy.has(opt.stringIndex)) {
+                triedFree = true;
+                busy.add(opt.stringIndex);
+                chosen.push(opt);
+                search(idx + 1, chosen, busy);
+                chosen.pop();
+                busy.delete(opt.stringIndex);
+              }
+            }
+            if (!triedFree && opts.length) {
+              chosen.push(opts[0]);
+              search(idx + 1, chosen, busy);
+              chosen.pop();
+            }
+          };
+
+          search(0, [], new Set(usedStrings));
+          if (bestCombo) {
+            unassigned.forEach((n, i) => result.set(n.id, bestCombo[i]));
+            const frets = bestCombo.map(c => c.fret).filter(f => f > 0);
+            if (frets.length) prevFretCenter = frets.reduce((a, b) => a + b, 0) / frets.length;
+          }
+        }
+
+        return result;
+      }
+
       // Map any MIDI note (including higher octaves played on the piano keyboard) to a rock drum piece
       function mapToDrumMidi(midi) {
         if (DRUM_BY_MIDI[midi]) return midi;
@@ -2019,7 +2470,7 @@
           } else if (instrumentId === 'bass_guitar') {
             // Bass Guitar: punchy picked/fingered rock electric bass
             releaseTime = 0.15;
-            const bassFreq = midi >= 55 ? freq * 0.5 : freq;
+            const bassFreq = midi >= 64 ? freq * 0.5 : freq;
 
             const pre = ctx.createGain();
             pre.gain.value = 0.9;
@@ -2206,7 +2657,7 @@
           mappings: {}, // target -> { type: 'cc'|'note', number, channel }
         },
 
-        // Full-Song Piano-Roll / Drum Grid Editor State
+        // Full-Song Piano-Roll / Guitar & Bass TAB / Drum Grid Editor State
         editor: {
           open: true,
           arrangeOpen: false,
@@ -2223,6 +2674,21 @@
           cursorBeat: 0,                // step cursor & playback start position in beats
           stepStampPads: false,         // clicking Diatonic Chord Pads stamps at cursor
           initialScrolled: false,
+          trackViews: {
+            lead_guitar: 'piano',       // 'piano' | 'tab'
+            rhythm_guitar: 'piano',     // 'piano' | 'tab'
+            bass_guitar: 'piano',       // 'piano' | 'tab'
+          },
+          trackTunings: {
+            lead_guitar: 'gtr_standard',
+            rhythm_guitar: 'gtr_standard',
+            bass_guitar: 'bass_standard',
+          },
+          tabActiveString: 4,           // selected string index (0 = top/highest pitch string)
+          tabActiveFret: 0,             // active fret brush (0..24)
+          tabSelectedNoteId: null,      // currently selected note id in TAB view
+          tabDigitBuffer: '',           // multi-digit fret typing buffer (e.g. '1' then '2' -> 12)
+          tabDigitTime: 0,
         },
       };
 
@@ -3565,6 +4031,12 @@
        * 9B. INTERACTIVE MINI PIANO-ROLL / DRUM GRID EDITOR (NOTES & WHOLE CHORDS)
        * ========================================================================= */
       const PR_ROW_HEIGHT = 20;
+      const TAB_ROW_HEIGHT = 32;
+
+      function isTabViewActive() {
+        return isFrettedInstrument(state.activeInstrument)
+          && state.editor.trackViews[state.activeInstrument] === 'tab';
+      }
 
       const CHORD_QUALITY_INTERVALS = {
         power5: [0, 7],
@@ -3707,6 +4179,40 @@
         return (midi >= 24 && midi <= 108) ? midi : null;
       }
 
+      // Parse Guitar/Bass TAB chord fret strings (low string -> high string), e.g. "x02220" or "5-7-7-x-x-x"
+      function parseTabFretString(cleaned, instrumentId) {
+        const tuning = getTabTuning(instrumentId);
+        const nStr = tuning.strings.length;
+        let parts = null;
+        if (cleaned.includes('-')) {
+          const split = cleaned.split('-').map(s => s.trim()).filter(Boolean);
+          if (split.length === nStr && split.every(tok => /^[xX]$|^\d{1,2}$/.test(tok))) {
+            parts = split;
+          }
+        } else if (cleaned.length === nStr && /^[xX0-9]+$/.test(cleaned)) {
+          parts = cleaned.split('');
+        }
+        if (!parts) return null;
+
+        const midis = [];
+        const stringIndices = [];
+        // Input order is standard low-to-high (E A D G B e); tuning.strings is high-to-low (index 0 = e, nStr-1 = E)
+        for (let lowIdx = 0; lowIdx < nStr; lowIdx++) {
+          const tok = parts[lowIdx];
+          if (/^[xX]$/.test(tok)) continue;
+          const fret = Number(tok);
+          if (!Number.isFinite(fret) || fret < 0 || fret > TAB_MAX_FRET) return null;
+          const strIdx = nStr - 1 - lowIdx;
+          const midi = tuning.strings[strIdx].midi + fret;
+          if (midi >= 24 && midi <= 108) {
+            midis.push(midi);
+            stringIndices.push(strIdx);
+          }
+        }
+        if (!midis.length) return null;
+        return { midis, stringIndices };
+      }
+
       function parseManualInput(raw) {
         const cleaned = (raw || '').trim();
         if (isDrumInstrument(state.activeInstrument)) {
@@ -3721,7 +4227,19 @@
           return { midis: [...new Set(midis)] };
         }
 
-        if (!cleaned) return { error: 'Type a chord (e.g. A5, G, Dm7, Am/E) or notes (e.g. C4 E4 G4)' };
+        if (!cleaned) {
+          return {
+            error: isTabViewActive()
+              ? 'Type TAB frets (e.g. x02220, 5-7-7-x-x-x) or chord (e.g. A5, G, Dm7)'
+              : 'Type a chord (e.g. A5, G, Dm7, Am/E) or notes (e.g. C4 E4 G4)',
+          };
+        }
+
+        // Check Guitar / Bass TAB fret chord notation first (e.g. x02220, 022100, 5-7-7-x-x-x)
+        if (isFrettedInstrument(state.activeInstrument)) {
+          const tabParsed = parseTabFretString(cleaned, state.activeInstrument);
+          if (tabParsed) return tabParsed;
+        }
 
         const defaultOctave = state.octaveStart + 1;
         const tokens = cleaned.split(/[\s,]+/).filter(Boolean);
@@ -3881,6 +4399,8 @@
         advanceCursor = false,
         toggleIfExactMatch = false,
         audition = true,
+        stringIndices = null,
+        selectFirstInTab = false,
       } = {}) {
         const track = state.tracks[instrumentId];
         if (!track || !midis || !midis.length) return;
@@ -3899,6 +4419,7 @@
           if (allPresent && matchedIds.length === midis.length) {
             const removeSet = new Set(matchedIds);
             track.notes = track.notes.filter(n => !removeSet.has(n.id));
+            if (removeSet.has(state.editor.tabSelectedNoteId)) state.editor.tabSelectedNoteId = null;
             renderInstrumentPicker();
             renderTracks();
             return;
@@ -3909,22 +4430,40 @@
         const takeId = state.takeCounter;
         state.takeHistory.push({ takeId, instrumentId });
 
-        midis.forEach(midi => {
-          const existing = track.notes.find(n => n.midi === midi && Math.abs(n.startBeat - cleanStart) < 0.025);
+        let firstNoteId = null;
+        midis.forEach((midi, idx) => {
+          const explicitStr = (Array.isArray(stringIndices) && typeof stringIndices[idx] === 'number')
+            ? stringIndices[idx]
+            : undefined;
+          // In TAB mode with explicit stringIndex, replace any note already on that exact string at this beat
+          const existing = explicitStr !== undefined
+            ? track.notes.find(n => Math.abs(n.startBeat - cleanStart) < 0.025 && n.stringIndex === explicitStr)
+            : track.notes.find(n => n.midi === midi && Math.abs(n.startBeat - cleanStart) < 0.025);
           if (existing) {
+            existing.midi = midi;
             existing.durationBeats = clippedDur;
             existing.takeId = takeId;
+            if (explicitStr !== undefined) existing.stringIndex = explicitStr;
+            if (firstNoteId === null) firstNoteId = existing.id;
           } else {
-            track.notes.push({
-              id: `man_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            const id = `man_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            const noteObj = {
+              id,
               midi,
               startBeat: cleanStart,
               durationBeats: clippedDur,
               velocity: 0.86,
               takeId,
-            });
+            };
+            if (explicitStr !== undefined) noteObj.stringIndex = explicitStr;
+            track.notes.push(noteObj);
+            if (firstNoteId === null) firstNoteId = id;
           }
         });
+
+        if (selectFirstInTab && firstNoteId) {
+          state.editor.tabSelectedNoteId = firstNoteId;
+        }
 
         if (audition) {
           auditionMidis(midis, instrumentId, Math.min(0.45, Math.max(0.22, clippedDur * secondsPerBeat() * 0.6)));
@@ -3943,6 +4482,137 @@
         renderTracks();
       }
 
+      function getSelectedTabNote() {
+        const track = state.tracks[state.activeInstrument];
+        if (!track || !state.editor.tabSelectedNoteId) return null;
+        return track.notes.find(n => n.id === state.editor.tabSelectedNoteId) || null;
+      }
+
+      function setTabSelectedNoteFret(newFret) {
+        const clamped = Math.max(0, Math.min(TAB_MAX_FRET, Math.round(Number(newFret) || 0)));
+        state.editor.tabActiveFret = clamped;
+        const fretInput = document.getElementById('prTabFretInput');
+        if (fretInput) fretInput.value = String(clamped);
+
+        const note = getSelectedTabNote();
+        if (!note) {
+          renderTabFretBar();
+          return;
+        }
+        const tuning = getTabTuning(state.activeInstrument);
+        const posMap = assignTabPositionsForNotes(state.tracks[state.activeInstrument].notes, tuning);
+        const pos = posMap.get(note.id);
+        const strIdx = (typeof note.stringIndex === 'number' && note.stringIndex < tuning.strings.length)
+          ? note.stringIndex
+          : (pos ? pos.stringIndex : Math.min(state.editor.tabActiveString, tuning.strings.length - 1));
+        const newMidi = tuning.strings[strIdx].midi + clamped;
+        if (newMidi >= 24 && newMidi <= 108) {
+          note.stringIndex = strIdx;
+          note.midi = newMidi;
+          state.editor.tabActiveString = strIdx;
+          auditionMidis([newMidi], state.activeInstrument, 0.35);
+          renderTracks();
+        }
+      }
+
+      function moveTabSelectedNoteString(delta) {
+        const note = getSelectedTabNote();
+        if (!note) return;
+        const tuning = getTabTuning(state.activeInstrument);
+        const posMap = assignTabPositionsForNotes(state.tracks[state.activeInstrument].notes, tuning);
+        const pos = posMap.get(note.id);
+        const curStr = pos ? pos.stringIndex : state.editor.tabActiveString;
+        const nextStr = curStr + delta;
+        if (nextStr < 0 || nextStr >= tuning.strings.length) return;
+        // Try keeping the exact same pitch on the adjacent string first; if out of fret range, keep same fret
+        const samePitchFret = note.midi - tuning.strings[nextStr].midi;
+        if (samePitchFret >= 0 && samePitchFret <= TAB_MAX_FRET) {
+          note.stringIndex = nextStr;
+          state.editor.tabActiveString = nextStr;
+          state.editor.tabActiveFret = samePitchFret;
+        } else {
+          const curFret = pos ? pos.fret : state.editor.tabActiveFret;
+          note.stringIndex = nextStr;
+          note.midi = tuning.strings[nextStr].midi + curFret;
+          state.editor.tabActiveString = nextStr;
+          state.editor.tabActiveFret = curFret;
+        }
+        auditionMidis([note.midi], state.activeInstrument, 0.32);
+        renderTracks();
+      }
+
+      function deleteTabSelectedNote(deleteChord = false) {
+        const track = state.tracks[state.activeInstrument];
+        const note = getSelectedTabNote();
+        if (!track || !note) return;
+        if (deleteChord) {
+          track.notes = track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) >= 0.025);
+        } else {
+          track.notes = track.notes.filter(n => n.id !== note.id);
+        }
+        state.editor.tabSelectedNoteId = null;
+        renderInstrumentPicker();
+        renderTracks();
+      }
+
+      function renderTabFretBar() {
+        const tabBar = document.getElementById('prTabBar');
+        const fretStrip = document.getElementById('prTabFretStrip');
+        const strLbl = document.getElementById('prTabActiveStringLabel');
+        const fretInput = document.getElementById('prTabFretInput');
+        const delBtn = document.getElementById('btnTabDeleteSelected');
+        if (!tabBar || !fretStrip) return;
+
+        const tabOn = isTabViewActive();
+        tabBar.classList.toggle('hidden', !tabOn);
+        tabBar.classList.toggle('flex', tabOn);
+        if (!tabOn) return;
+
+        const tuning = getTabTuning(state.activeInstrument);
+        if (state.editor.tabActiveString >= tuning.strings.length) {
+          state.editor.tabActiveString = tuning.strings.length - 1;
+        }
+        const strIdx = Math.max(0, state.editor.tabActiveString);
+        const strObj = tuning.strings[strIdx];
+        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const scaleIvs = SCALES[state.scaleType].intervals;
+        const scaleSet = new Set(scaleIvs.map(iv => (state.scaleRoot + iv) % 12));
+        const degreeMap = new Map(scaleIvs.map((iv, idx) => [(state.scaleRoot + iv) % 12, idx + 1]));
+
+        const selNote = getSelectedTabNote();
+        if (delBtn) delBtn.disabled = !selNote;
+        if (strLbl) {
+          strLbl.textContent = `Str ${strIdx + 1}: ${strObj.name} (${midiToName(strObj.midi, preferFlat)})`;
+        }
+        if (fretInput) fretInput.value = String(state.editor.tabActiveFret);
+
+        fretStrip.innerHTML = '';
+        for (let fret = 0; fret <= 15; fret++) {
+          const midi = strObj.midi + fret;
+          const pc = midi % 12;
+          const inScale = state.highlightScale && scaleSet.has(pc);
+          const isRoot = inScale && pc === state.scaleRoot;
+          const deg = degreeMap.get(pc);
+          const isActive = fret === state.editor.tabActiveFret;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `tab-fret-pill ${isRoot ? 'is-scale-root' : (inScale ? 'is-in-scale' : '')} ${isActive ? 'is-active' : ''}`.trim();
+          btn.textContent = String(fret);
+          btn.title = `Fret ${fret} on ${strObj.name} string = ${midiToName(midi, preferFlat)}${inScale ? ` (Scale deg ${deg}${isRoot ? ', Root' : ''})` : ''}`;
+          btn.addEventListener('click', () => {
+            if (getSelectedTabNote()) {
+              setTabSelectedNoteFret(fret);
+            } else {
+              state.editor.tabActiveFret = fret;
+              auditionMidis([midi], state.activeInstrument, 0.3);
+              renderTabFretBar();
+            }
+          });
+          fretStrip.appendChild(btn);
+        }
+      }
+
       function renderPianoRoll() {
         const panel = document.getElementById('pianoRollPanel');
         const toggleBtn = document.getElementById('btnTogglePianoRoll');
@@ -3958,6 +4628,8 @@
 
         const inst = getInst(state.activeInstrument);
         const isDrum = Boolean(inst.isDrum);
+        const isFretted = isFrettedInstrument(state.activeInstrument);
+        const isTab = isTabViewActive();
         const track = state.tracks[state.activeInstrument];
         const totalBeats = getLoopBeats();
         const gridStep = getEditorGridStep();
@@ -3972,6 +4644,11 @@
         const visibleMidis = getEditorVisibleMidis();
         const midiToRowIdx = new Map(visibleMidis.map((m, idx) => [m, idx]));
 
+        // Clear stale TAB note selection if switching tracks or note was deleted
+        if (state.editor.tabSelectedNoteId && (!isTab || !track.notes.some(n => n.id === state.editor.tabSelectedNoteId))) {
+          state.editor.tabSelectedNoteId = null;
+        }
+
         // Keep cursor within current song bounds
         if (state.editor.cursorBeat >= totalBeats) {
           state.editor.cursorBeat = 0;
@@ -3981,10 +4658,46 @@
         const innerWrap = document.getElementById('prScrollInner');
         if (innerWrap) innerWrap.style.width = `${80 + gridWidthPx}px`;
 
-        // Header track label & brush UI state
+        // Header track label, Piano Roll / TAB Switcher, and Tuning Selector
         document.getElementById('prInstDot').style.background = `var(${inst.colorVar})`;
-        document.getElementById('prTrackName').textContent = isDrum ? `${inst.name} (Kit Grid)` : inst.name;
-        document.getElementById('prKeyColHeader').textContent = isDrum ? 'Drum' : 'Pitch';
+        document.getElementById('prTrackName').textContent = isDrum
+          ? `${inst.name} (Kit Grid)`
+          : (isTab ? `${inst.name} (TAB)` : inst.name);
+        document.getElementById('prKeyColHeader').textContent = isDrum ? 'Drum' : (isTab ? 'TAB' : 'Pitch');
+
+        const viewGroup = document.getElementById('prViewGroup');
+        const btnViewPr = document.getElementById('btnViewPianoRoll');
+        const btnViewTab = document.getElementById('btnViewTab');
+        if (viewGroup) viewGroup.classList.toggle('hidden', !isFretted);
+        if (btnViewPr && btnViewTab) {
+          btnViewPr.className = !isTab
+            ? 'px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
+            : 'px-2 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
+          btnViewTab.className = isTab
+            ? 'px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
+            : 'px-2 py-0.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
+        }
+
+        const tuningSel = document.getElementById('prTabTuningSelect');
+        if (tuningSel) {
+          tuningSel.classList.toggle('hidden', !isTab);
+          if (isTab) {
+            const wantFamily = state.activeInstrument === 'bass_guitar' ? 'bass' : 'guitar';
+            const curTuning = getTabTuning(state.activeInstrument);
+            const matching = Object.values(TAB_TUNINGS).filter(t => t.family === wantFamily);
+            if (tuningSel.dataset.family !== wantFamily || tuningSel.options.length !== matching.length) {
+              tuningSel.innerHTML = '';
+              matching.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = t.label;
+                tuningSel.appendChild(opt);
+              });
+              tuningSel.dataset.family = wantFamily;
+            }
+            tuningSel.value = curTuning.id;
+          }
+        }
 
         const zoomSlider = document.getElementById('prZoomSlider');
         if (zoomSlider) zoomSlider.value = String(state.editor.pxPerBeat);
@@ -3999,7 +4712,7 @@
         const stampBtn = document.getElementById('btnPrStepStamp');
         const quickInput = document.getElementById('prQuickInput');
         if (brushGroup) brushGroup.classList.toggle('hidden', isDrum);
-        if (scaleFoldLabel) scaleFoldLabel.classList.toggle('hidden', isDrum);
+        if (scaleFoldLabel) scaleFoldLabel.classList.toggle('hidden', isDrum || isTab);
         if (scaleHighlightLabel) scaleHighlightLabel.classList.toggle('hidden', isDrum);
         if (activeScaleBadge) {
           activeScaleBadge.classList.toggle('hidden', isDrum || !state.highlightScale);
@@ -4010,7 +4723,11 @@
         if (quickInput) {
           quickInput.placeholder = isDrum
             ? 'Type drum hits (e.g. kick, snare, hh, crash, kick hh)'
-            : 'Type chord or notes (e.g. A5, G, Dm7, C4 E4 G4)';
+            : isTab
+              ? (state.activeInstrument === 'bass_guitar'
+                ? 'Type TAB frets (e.g. 0-x-x-x, 3-x-x-x) or notes/chords (e.g. A2, E2)'
+                : 'Type TAB frets (e.g. x02220, 5-7-7-x-x-x) or chord (e.g. A5, G, Dm7)')
+              : 'Type chord or notes (e.g. A5, G, Dm7, C4 E4 G4)';
         }
 
         const isChord = !isDrum && state.editor.brushMode === 'chord';
@@ -4033,7 +4750,10 @@
           : 'px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
         if (isDrum) stampBtn.classList.add('hidden');
 
-        // 1. Render Sticky Pixel-Scaled Piano Roll Ruler
+        // Render Scale Fret Guide Strip when in TAB mode
+        renderTabFretBar();
+
+        // 1. Render Sticky Pixel-Scaled Piano Roll / TAB Ruler
         const ruler = document.getElementById('pianoRollRuler');
         ruler.innerHTML = '';
         ruler.style.width = `${gridWidthPx}px`;
@@ -4047,7 +4767,6 @@
           ruler.appendChild(band);
         }
 
-        // Bar labels & beat ticks (1 DOM node per bar, plus beat numbers when zoomed in comfortably)
         const showSubBeats = pxPerBeat >= 38;
         for (let bar = 0; bar < state.loopBars; bar++) {
           const barBeat = bar * state.beatsPerBar;
@@ -4070,7 +4789,6 @@
           }
         }
 
-        // Section marker flags along top of Piano Roll ruler
         state.sections.forEach(sec => {
           if (sec.bar < 1 || sec.bar > state.loopBars) return;
           const flag = document.createElement('div');
@@ -4090,171 +4808,162 @@
         rPlay.className = 'absolute top-0 bottom-0 w-0.5 bg-[var(--primary)] pointer-events-none z-20';
         ruler.appendChild(rPlay);
 
-        // 2. Render Left Sticky Vertical Piano Keys or Rock Drum Kit Labels
         const keysCol = document.getElementById('pianoRollKeys');
+        const grid = document.getElementById('pianoRollGrid');
         keysCol.innerHTML = '';
-        visibleMidis.forEach((midi, rowIdx) => {
-          const row = document.createElement('div');
-          if (isDrum) {
-            const drum = getDrumInfo(midi);
-            const isAlt = rowIdx % 2 === 1;
-            row.className = `pr-key-row ${isAlt ? 'is-black' : 'is-white'} ${drum.midi === 38 || drum.midi === 42 ? 'is-c' : ''}`;
-            row.title = `Click to audition ${drum.name}`;
-            const nameSpan = document.createElement('span');
-            nameSpan.className = 'truncate font-medium';
-            nameSpan.textContent = drum.name;
-            row.appendChild(nameSpan);
-          } else {
-            const pc = midi % 12;
-            const isWhite = WHITE_PCS.has(pc);
-            const inScale = scaleSet.has(pc);
+        grid.innerHTML = '';
+        grid.style.width = `${gridWidthPx}px`;
+
+        if (isTab) {
+          // =====================================================================
+          // GUITAR / BASS TAB NOTATION VIEW
+          // =====================================================================
+          const tuning = getTabTuning(state.activeInstrument);
+          const strings = tuning.strings;
+          if (state.editor.tabActiveString >= strings.length) {
+            state.editor.tabActiveString = strings.length - 1;
+          }
+          grid.style.height = `${strings.length * TAB_ROW_HEIGHT}px`;
+
+          // Left Sticky String Labels (high -> low, matching standard TAB notation)
+          strings.forEach((strObj, strIdx) => {
+            const pc = strObj.midi % 12;
+            const inScale = state.highlightScale && scaleSet.has(pc);
             const isRoot = inScale && pc === state.scaleRoot;
             const deg = degreeMap.get(pc);
-            const scaleCls = state.highlightScale
-              ? (isRoot ? 'is-scale-root' : (inScale ? 'is-in-scale' : 'is-out-scale'))
-              : '';
 
-            row.className = `pr-key-row ${isWhite ? 'is-white' : 'is-black'} ${scaleCls} ${pc === 0 ? 'is-c' : ''}`;
-            row.title = inScale
-              ? `${midiToName(midi, preferFlat)} — Scale degree ${deg}${isRoot ? ' (Root)' : ''} in ${scaleDisplayName} · Click to audition`
-              : `${midiToName(midi, preferFlat)} — Outside ${scaleDisplayName} · Click to audition`;
+            const row = document.createElement('div');
+            row.className = `tab-key-row ${strIdx === state.editor.tabActiveString ? 'is-selected' : ''}`;
+            row.title = `String ${strIdx + 1}: Open ${strObj.name} (${midiToName(strObj.midi, preferFlat)}) · Click to select string & audition`;
 
+            const leftGrp = document.createElement('span');
+            leftGrp.className = 'inline-flex items-center gap-1';
+            const numSpan = document.createElement('span');
+            numSpan.className = 'text-[9px] font-normal text-[var(--muted-foreground)]';
+            numSpan.textContent = `${strIdx + 1}`;
             const nameSpan = document.createElement('span');
-            nameSpan.textContent = midiToName(midi, preferFlat);
-            row.appendChild(nameSpan);
+            nameSpan.textContent = strObj.name;
+            leftGrp.append(numSpan, nameSpan);
+            row.appendChild(leftGrp);
 
-            if (state.highlightScale && inScale && deg !== undefined) {
+            if (inScale && deg !== undefined) {
               const badge = document.createElement('span');
               badge.className = `pr-scale-badge ${isRoot ? 'is-root' : ''}`;
               badge.textContent = String(deg);
               row.appendChild(badge);
             }
-          }
 
-          row.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            auditionMidis([midi], state.activeInstrument, 0.35);
+            row.addEventListener('pointerdown', (e) => {
+              e.preventDefault();
+              state.editor.tabActiveString = strIdx;
+              auditionMidis([strObj.midi], state.activeInstrument, 0.4);
+              renderPianoRoll();
+            });
+            keysCol.appendChild(row);
           });
-          keysCol.appendChild(row);
-        });
 
-        // 3. Render Pixel-Scaled Clickable Grid (Zero-DOM-Bloat CSS Vertical Gridlines!)
-        const grid = document.getElementById('pianoRollGrid');
-        grid.innerHTML = '';
-        grid.style.width = `${gridWidthPx}px`;
-        grid.style.height = `${visibleMidis.length * PR_ROW_HEIGHT}px`;
+          // Horizontal Guitar / Bass String Lines
+          strings.forEach((strObj, strIdx) => {
+            const r = document.createElement('div');
+            r.className = `tab-string-row ${strIdx === state.editor.tabActiveString ? 'is-selected' : ''}`;
+            const line = document.createElement('div');
+            line.className = 'tab-string-line';
+            line.style.height = `${strObj.gauge}px`;
+            r.appendChild(line);
+            grid.appendChild(r);
+          });
 
-        // Horizontal pitch / drum rows (with clear scale-based row highlighting)
-        visibleMidis.forEach((midi, rowIdx) => {
-          const r = document.createElement('div');
-          if (isDrum) {
-            const drum = getDrumInfo(midi);
-            r.className = `pr-grid-row ${rowIdx % 2 === 1 ? 'is-black' : ''} ${drum.midi === 38 || drum.midi === 42 ? 'is-c' : ''}`;
-          } else {
-            const pc = midi % 12;
-            const isWhite = WHITE_PCS.has(pc);
-            const inScale = scaleSet.has(pc);
-            const isRoot = inScale && pc === state.scaleRoot;
-            const scaleCls = state.highlightScale
-              ? (isRoot ? 'is-scale-root' : (inScale ? 'is-in-scale' : 'is-out-scale'))
+          // Vertical Bar / Beat / Subdivision Gridlines
+          const barPx = state.beatsPerBar * pxPerBeat;
+          const beatPx = pxPerBeat;
+          const subPx = gridStep * pxPerBeat;
+          const gridLines = document.createElement('div');
+          gridLines.className = 'absolute inset-0 pointer-events-none';
+          const layers = [
+            `repeating-linear-gradient(to right, rgba(140, 145, 160, 0.55) 0 1.5px, transparent 1.5px ${barPx}px)`,
+            `repeating-linear-gradient(to right, rgba(140, 145, 160, 0.22) 0 1px, transparent 1px ${beatPx}px)`,
+          ];
+          if (subPx >= 10) {
+            layers.push(`repeating-linear-gradient(to right, rgba(140, 145, 160, 0.10) 0 1px, transparent 1px ${subPx}px)`);
+          }
+          gridLines.style.backgroundImage = layers.join(', ');
+          grid.appendChild(gridLines);
+
+          if (state.loopRange.enabled) {
+            const win = getPlaybackWindow();
+            const band = document.createElement('div');
+            band.className = 'absolute top-0 bottom-0 pointer-events-none';
+            band.style.left = `${win.startBeat * pxPerBeat}px`;
+            band.style.width = `${(win.endBeat - win.startBeat) * pxPerBeat}px`;
+            band.style.background = 'rgba(59, 130, 246, 0.045)';
+            band.style.borderLeft = '1.5px solid rgba(59, 130, 246, 0.45)';
+            band.style.borderRight = '1.5px solid rgba(59, 130, 246, 0.45)';
+            grid.appendChild(band);
+          }
+
+          const ghostLayer = document.createElement('div');
+          ghostLayer.id = 'pianoRollGhostLayer';
+          ghostLayer.className = 'absolute inset-0 pointer-events-none';
+          grid.appendChild(ghostLayer);
+
+          const notesLayer = document.createElement('div');
+          notesLayer.id = 'pianoRollNotesLayer';
+          notesLayer.className = 'absolute inset-0';
+          grid.appendChild(notesLayer);
+
+          // Map track notes to ergonomic, collision-free (stringIndex, fret) positions
+          const posMap = assignTabPositionsForNotes(track.notes, tuning);
+
+          track.notes.forEach(note => {
+            if (note.startBeat >= totalBeats) return;
+            const pos = posMap.get(note.id);
+            if (!pos) return;
+            const { stringIndex, fret } = pos;
+            const strObj = strings[stringIndex];
+
+            const leftPx = note.startBeat * pxPerBeat;
+            const durClamped = Math.min(note.durationBeats, totalBeats - note.startBeat);
+            const widthPx = Math.max(durClamped * pxPerBeat, 22);
+
+            const notePc = note.midi % 12;
+            const noteInScale = scaleSet.has(notePc);
+            const noteIsRoot = noteInScale && notePc === state.scaleRoot;
+            const noteDeg = degreeMap.get(notePc);
+            const noteScaleCls = state.highlightScale
+              ? (noteIsRoot ? 'is-scale-root' : (noteInScale ? 'is-in-scale' : 'is-out-scale'))
               : '';
-            r.className = `pr-grid-row ${!isWhite ? 'is-black' : ''} ${scaleCls} ${pc === 0 ? 'is-c' : ''}`;
-          }
-          grid.appendChild(r);
-        });
+            const isSelected = note.id === state.editor.tabSelectedNoteId;
 
-        // Single-node layered CSS vertical gridlines (blazing fast even at 256 bars!)
-        const barPx = state.beatsPerBar * pxPerBeat;
-        const beatPx = pxPerBeat;
-        const subPx = gridStep * pxPerBeat;
-        const gridLines = document.createElement('div');
-        gridLines.className = 'absolute inset-0 pointer-events-none';
-        const layers = [
-          `repeating-linear-gradient(to right, rgba(140, 145, 160, 0.45) 0 1px, transparent 1px ${barPx}px)`,
-          `repeating-linear-gradient(to right, rgba(140, 145, 160, 0.22) 0 1px, transparent 1px ${beatPx}px)`,
-        ];
-        if (subPx >= 10) {
-          layers.push(`repeating-linear-gradient(to right, rgba(140, 145, 160, 0.11) 0 1px, transparent 1px ${subPx}px)`);
-        }
-        gridLines.style.backgroundImage = layers.join(', ');
-        grid.appendChild(gridLines);
+            const el = document.createElement('div');
+            el.className = `tab-note ${noteScaleCls} ${isSelected ? 'is-selected' : ''}`.trim();
+            el.style.left = `${leftPx}px`;
+            el.style.width = `${widthPx}px`;
+            el.style.top = `${stringIndex * TAB_ROW_HEIGHT + 5}px`;
+            el.dataset.noteId = note.id;
 
-        // Subtle loop range highlight across grid body when Loop Range is enabled
-        if (state.loopRange.enabled) {
-          const win = getPlaybackWindow();
-          const band = document.createElement('div');
-          band.className = 'absolute top-0 bottom-0 pointer-events-none';
-          band.style.left = `${win.startBeat * pxPerBeat}px`;
-          band.style.width = `${(win.endBeat - win.startBeat) * pxPerBeat}px`;
-          band.style.background = 'rgba(59, 130, 246, 0.045)';
-          band.style.borderLeft = '1.5px solid rgba(59, 130, 246, 0.45)';
-          band.style.borderRight = '1.5px solid rgba(59, 130, 246, 0.45)';
-          grid.appendChild(band);
-        }
+            const noteName = midiToName(note.midi, preferFlat);
+            const scaleNoteStatus = noteInScale
+              ? ` · In ${scaleDisplayName} (deg ${noteDeg}${noteIsRoot ? ', Root' : ''})`
+              : ` · Outside ${scaleDisplayName}`;
+            el.title = `Fret ${fret} on ${strObj.name} string (${noteName})${scaleNoteStatus} · Bar ${formatBarBeat(note.startBeat)} · ${note.durationBeats} beat(s)\nClick to select & type fret 0–24 (or ↑↓) · Shift+click or Right-click deletes · Drag right edge to resize`;
 
-        // Ghost preview layer
-        const ghostLayer = document.createElement('div');
-        ghostLayer.id = 'pianoRollGhostLayer';
-        ghostLayer.className = 'absolute inset-0 pointer-events-none';
-        grid.appendChild(ghostLayer);
+            // Sustain tail bar behind the fret badge
+            if (widthPx > 24) {
+              const tail = document.createElement('div');
+              tail.className = 'tab-note-tail';
+              tail.style.background = `var(${inst.colorVar})`;
+              el.appendChild(tail);
+            }
 
-        // Notes layer
-        const notesLayer = document.createElement('div');
-        notesLayer.id = 'pianoRollNotesLayer';
-        notesLayer.className = 'absolute inset-0';
-        grid.appendChild(notesLayer);
+            // Crisp Fret Number Pill
+            const fretEl = document.createElement('span');
+            fretEl.className = 'tab-note-fret';
+            fretEl.style.background = `var(${inst.colorVar})`;
+            fretEl.textContent = String(fret);
+            el.appendChild(fretEl);
 
-        track.notes.forEach(note => {
-          if (note.startBeat >= totalBeats) return;
-          const lookupMidi = isDrum ? mapToDrumMidi(note.midi) : note.midi;
-          const rowIdx = midiToRowIdx.get(lookupMidi);
-          if (rowIdx === undefined) return;
-
-          const leftPx = note.startBeat * pxPerBeat;
-          const durDisplay = isDrum ? Math.min(note.durationBeats, gridStep) : note.durationBeats;
-          const durClamped = Math.min(durDisplay, totalBeats - note.startBeat);
-          const widthPx = Math.max(durClamped * pxPerBeat, isDrum ? 14 : 10);
-
-          const notePc = note.midi % 12;
-          const noteInScale = !isDrum && scaleSet.has(notePc);
-          const noteIsRoot = noteInScale && notePc === state.scaleRoot;
-          const noteDeg = !isDrum ? degreeMap.get(notePc) : undefined;
-          const noteScaleCls = (!isDrum && state.highlightScale)
-            ? (noteIsRoot ? 'is-scale-root' : (noteInScale ? 'is-in-scale' : 'is-out-scale'))
-            : '';
-
-          const el = document.createElement('div');
-          el.className = `pr-note ${noteScaleCls}`.trim();
-          el.style.left = `${leftPx}px`;
-          el.style.width = `${widthPx}px`;
-          el.style.top = `${rowIdx * PR_ROW_HEIGHT + 2}px`;
-          el.style.background = `var(${inst.colorVar})`;
-          el.dataset.noteId = note.id;
-
-          const noteName = isDrum ? getDrumInfo(lookupMidi).name : midiToName(note.midi, preferFlat);
-          const barText = isDrum ? getDrumInfo(lookupMidi).short : noteName;
-          const scaleNoteStatus = isDrum
-            ? ''
-            : (noteInScale ? ` · In ${scaleDisplayName} (deg ${noteDeg}${noteIsRoot ? ', Root' : ''})` : ` · Outside ${scaleDisplayName}`);
-          el.title = isDrum
-            ? `${noteName} · Bar ${formatBarBeat(note.startBeat)}\nClick to remove · Shift+click removes all hits at this beat`
-            : `${noteName}${scaleNoteStatus} · Bar ${formatBarBeat(note.startBeat)} · ${note.durationBeats} beat(s)\nClick to remove · Shift+click removes entire chord · Drag right edge to resize (Shift+drag resizes chord)`;
-
-          const lbl = document.createElement('span');
-          lbl.className = 'pointer-events-none truncate';
-          lbl.textContent = barText;
-          el.appendChild(lbl);
-
-          if (!isDrum && state.highlightScale && noteInScale && noteDeg !== undefined && widthPx >= 36) {
-            const degBadge = document.createElement('span');
-            degBadge.className = 'pr-note-deg';
-            degBadge.textContent = String(noteDeg);
-            el.appendChild(degBadge);
-          }
-
-          let resizeHandle = null;
-          if (!isDrum) {
-            resizeHandle = document.createElement('div');
+            // Drag right edge to resize duration (Shift+drag resizes whole chord)
+            const resizeHandle = document.createElement('div');
             resizeHandle.className = 'pr-note-resize';
             resizeHandle.addEventListener('pointerdown', (e) => {
               e.stopPropagation();
@@ -4272,28 +4981,241 @@
               };
             });
             el.appendChild(resizeHandle);
+
+            const deleteNoteHandler = (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              if (e.shiftKey) {
+                track.notes = track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) >= 0.025);
+              } else {
+                track.notes = track.notes.filter(n => n.id !== note.id);
+              }
+              if (state.editor.tabSelectedNoteId === note.id) state.editor.tabSelectedNoteId = null;
+              renderInstrumentPicker();
+              renderTracks();
+            };
+
+            // Left-click selects fret for instant typing (0-24 / arrows); Shift+click or Right-click deletes
+            el.addEventListener('pointerdown', (e) => {
+              if (e.target === resizeHandle) return;
+              if (e.button === 2 || e.shiftKey) {
+                deleteNoteHandler(e);
+                return;
+              }
+              e.stopPropagation();
+              e.preventDefault();
+              state.editor.tabSelectedNoteId = note.id;
+              state.editor.tabActiveString = stringIndex;
+              state.editor.tabActiveFret = fret;
+              state.editor.tabDigitBuffer = '';
+              setEditorCursor(note.startBeat);
+              auditionMidis([note.midi], state.activeInstrument, 0.34);
+              renderPianoRoll();
+            });
+            el.addEventListener('contextmenu', deleteNoteHandler);
+
+            notesLayer.appendChild(el);
+          });
+
+        } else {
+          // =====================================================================
+          // PIANO ROLL / ROCK DRUM KIT GRID VIEW
+          // =====================================================================
+          visibleMidis.forEach((midi, rowIdx) => {
+            const row = document.createElement('div');
+            if (isDrum) {
+              const drum = getDrumInfo(midi);
+              const isAlt = rowIdx % 2 === 1;
+              row.className = `pr-key-row ${isAlt ? 'is-black' : 'is-white'} ${drum.midi === 38 || drum.midi === 42 ? 'is-c' : ''}`;
+              row.title = `Click to audition ${drum.name}`;
+              const nameSpan = document.createElement('span');
+              nameSpan.className = 'truncate font-medium';
+              nameSpan.textContent = drum.name;
+              row.appendChild(nameSpan);
+            } else {
+              const pc = midi % 12;
+              const isWhite = WHITE_PCS.has(pc);
+              const inScale = scaleSet.has(pc);
+              const isRoot = inScale && pc === state.scaleRoot;
+              const deg = degreeMap.get(pc);
+              const scaleCls = state.highlightScale
+                ? (isRoot ? 'is-scale-root' : (inScale ? 'is-in-scale' : 'is-out-scale'))
+                : '';
+
+              row.className = `pr-key-row ${isWhite ? 'is-white' : 'is-black'} ${scaleCls} ${pc === 0 ? 'is-c' : ''}`;
+              row.title = inScale
+                ? `${midiToName(midi, preferFlat)} — Scale degree ${deg}${isRoot ? ' (Root)' : ''} in ${scaleDisplayName} · Click to audition`
+                : `${midiToName(midi, preferFlat)} — Outside ${scaleDisplayName} · Click to audition`;
+
+              const nameSpan = document.createElement('span');
+              nameSpan.textContent = midiToName(midi, preferFlat);
+              row.appendChild(nameSpan);
+
+              if (state.highlightScale && inScale && deg !== undefined) {
+                const badge = document.createElement('span');
+                badge.className = `pr-scale-badge ${isRoot ? 'is-root' : ''}`;
+                badge.textContent = String(deg);
+                row.appendChild(badge);
+              }
+            }
+
+            row.addEventListener('pointerdown', (e) => {
+              e.preventDefault();
+              auditionMidis([midi], state.activeInstrument, 0.35);
+            });
+            keysCol.appendChild(row);
+          });
+
+          grid.style.height = `${visibleMidis.length * PR_ROW_HEIGHT}px`;
+
+          // Horizontal pitch / drum rows (with clear scale-based row highlighting)
+          visibleMidis.forEach((midi, rowIdx) => {
+            const r = document.createElement('div');
+            if (isDrum) {
+              const drum = getDrumInfo(midi);
+              r.className = `pr-grid-row ${rowIdx % 2 === 1 ? 'is-black' : ''} ${drum.midi === 38 || drum.midi === 42 ? 'is-c' : ''}`;
+            } else {
+              const pc = midi % 12;
+              const isWhite = WHITE_PCS.has(pc);
+              const inScale = scaleSet.has(pc);
+              const isRoot = inScale && pc === state.scaleRoot;
+              const scaleCls = state.highlightScale
+                ? (isRoot ? 'is-scale-root' : (inScale ? 'is-in-scale' : 'is-out-scale'))
+                : '';
+              r.className = `pr-grid-row ${!isWhite ? 'is-black' : ''} ${scaleCls} ${pc === 0 ? 'is-c' : ''}`;
+            }
+            grid.appendChild(r);
+          });
+
+          // Single-node layered CSS vertical gridlines (blazing fast even at 256 bars!)
+          const barPx = state.beatsPerBar * pxPerBeat;
+          const beatPx = pxPerBeat;
+          const subPx = gridStep * pxPerBeat;
+          const gridLines = document.createElement('div');
+          gridLines.className = 'absolute inset-0 pointer-events-none';
+          const layers = [
+            `repeating-linear-gradient(to right, rgba(140, 145, 160, 0.45) 0 1px, transparent 1px ${barPx}px)`,
+            `repeating-linear-gradient(to right, rgba(140, 145, 160, 0.22) 0 1px, transparent 1px ${beatPx}px)`,
+          ];
+          if (subPx >= 10) {
+            layers.push(`repeating-linear-gradient(to right, rgba(140, 145, 160, 0.11) 0 1px, transparent 1px ${subPx}px)`);
+          }
+          gridLines.style.backgroundImage = layers.join(', ');
+          grid.appendChild(gridLines);
+
+          if (state.loopRange.enabled) {
+            const win = getPlaybackWindow();
+            const band = document.createElement('div');
+            band.className = 'absolute top-0 bottom-0 pointer-events-none';
+            band.style.left = `${win.startBeat * pxPerBeat}px`;
+            band.style.width = `${(win.endBeat - win.startBeat) * pxPerBeat}px`;
+            band.style.background = 'rgba(59, 130, 246, 0.045)';
+            band.style.borderLeft = '1.5px solid rgba(59, 130, 246, 0.45)';
+            band.style.borderRight = '1.5px solid rgba(59, 130, 246, 0.45)';
+            grid.appendChild(band);
           }
 
-          const deleteNoteHandler = (e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            if (e.shiftKey) {
-              track.notes = track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) >= 0.025);
-            } else {
-              track.notes = track.notes.filter(n => n.id !== note.id);
+          const ghostLayer = document.createElement('div');
+          ghostLayer.id = 'pianoRollGhostLayer';
+          ghostLayer.className = 'absolute inset-0 pointer-events-none';
+          grid.appendChild(ghostLayer);
+
+          const notesLayer = document.createElement('div');
+          notesLayer.id = 'pianoRollNotesLayer';
+          notesLayer.className = 'absolute inset-0';
+          grid.appendChild(notesLayer);
+
+          track.notes.forEach(note => {
+            if (note.startBeat >= totalBeats) return;
+            const lookupMidi = isDrum ? mapToDrumMidi(note.midi) : note.midi;
+            const rowIdx = midiToRowIdx.get(lookupMidi);
+            if (rowIdx === undefined) return;
+
+            const leftPx = note.startBeat * pxPerBeat;
+            const durDisplay = isDrum ? Math.min(note.durationBeats, gridStep) : note.durationBeats;
+            const durClamped = Math.min(durDisplay, totalBeats - note.startBeat);
+            const widthPx = Math.max(durClamped * pxPerBeat, isDrum ? 14 : 10);
+
+            const notePc = note.midi % 12;
+            const noteInScale = !isDrum && scaleSet.has(notePc);
+            const noteIsRoot = noteInScale && notePc === state.scaleRoot;
+            const noteDeg = !isDrum ? degreeMap.get(notePc) : undefined;
+            const noteScaleCls = (!isDrum && state.highlightScale)
+              ? (noteIsRoot ? 'is-scale-root' : (noteInScale ? 'is-in-scale' : 'is-out-scale'))
+              : '';
+
+            const el = document.createElement('div');
+            el.className = `pr-note ${noteScaleCls}`.trim();
+            el.style.left = `${leftPx}px`;
+            el.style.width = `${widthPx}px`;
+            el.style.top = `${rowIdx * PR_ROW_HEIGHT + 2}px`;
+            el.style.background = `var(${inst.colorVar})`;
+            el.dataset.noteId = note.id;
+
+            const noteName = isDrum ? getDrumInfo(lookupMidi).name : midiToName(note.midi, preferFlat);
+            const barText = isDrum ? getDrumInfo(lookupMidi).short : noteName;
+            const scaleNoteStatus = isDrum
+              ? ''
+              : (noteInScale ? ` · In ${scaleDisplayName} (deg ${noteDeg}${noteIsRoot ? ', Root' : ''})` : ` · Outside ${scaleDisplayName}`);
+            el.title = isDrum
+              ? `${noteName} · Bar ${formatBarBeat(note.startBeat)}\nClick to remove · Shift+click removes all hits at this beat`
+              : `${noteName}${scaleNoteStatus} · Bar ${formatBarBeat(note.startBeat)} · ${note.durationBeats} beat(s)\nClick to remove · Shift+click removes entire chord · Drag right edge to resize (Shift+drag resizes chord)`;
+
+            const lbl = document.createElement('span');
+            lbl.className = 'pointer-events-none truncate';
+            lbl.textContent = barText;
+            el.appendChild(lbl);
+
+            if (!isDrum && state.highlightScale && noteInScale && noteDeg !== undefined && widthPx >= 36) {
+              const degBadge = document.createElement('span');
+              degBadge.className = 'pr-note-deg';
+              degBadge.textContent = String(noteDeg);
+              el.appendChild(degBadge);
             }
-            renderInstrumentPicker();
-            renderTracks();
-          };
 
-          el.addEventListener('pointerdown', (e) => {
-            if (resizeHandle && e.target === resizeHandle) return;
-            deleteNoteHandler(e);
+            let resizeHandle = null;
+            if (!isDrum) {
+              resizeHandle = document.createElement('div');
+              resizeHandle.className = 'pr-note-resize';
+              resizeHandle.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                const targets = e.shiftKey
+                  ? track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) < 0.025)
+                  : [note];
+                prResizeState = {
+                  targets,
+                  origDurs: targets.map(n => n.durationBeats),
+                  startX: e.clientX,
+                  pxPerBeat,
+                  totalBeats,
+                  gridStep,
+                };
+              });
+              el.appendChild(resizeHandle);
+            }
+
+            const deleteNoteHandler = (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              if (e.shiftKey) {
+                track.notes = track.notes.filter(n => Math.abs(n.startBeat - note.startBeat) >= 0.025);
+              } else {
+                track.notes = track.notes.filter(n => n.id !== note.id);
+              }
+              renderInstrumentPicker();
+              renderTracks();
+            };
+
+            el.addEventListener('pointerdown', (e) => {
+              if (resizeHandle && e.target === resizeHandle) return;
+              deleteNoteHandler(e);
+            });
+            el.addEventListener('contextmenu', deleteNoteHandler);
+
+            notesLayer.appendChild(el);
           });
-          el.addEventListener('contextmenu', deleteNoteHandler);
-
-          notesLayer.appendChild(el);
-        });
+        }
 
         // Step Cursor overlay line
         const gCursor = document.createElement('div');
@@ -4310,8 +5232,8 @@
         updatePianoRollCursorUI();
         updateOverviewViewportBox();
 
-        // Center vertical scroll around C4 (MIDI 60) once on initial open for pitched tracks
-        if (!isDrum && !state.editor.initialScrolled) {
+        // Center vertical scroll around C4 (MIDI 60) once on initial open for Piano Roll
+        if (!isDrum && !isTab && !state.editor.initialScrolled) {
           state.editor.initialScrolled = true;
           const vp = document.getElementById('prScrollViewport');
           const c4Idx = midiToRowIdx.get(60);
@@ -4321,19 +5243,15 @@
         }
       }
 
-      // Compute grid cell (midi, stepBeat) from pixel pointer coordinates
+      // Compute grid cell (midi / stringIndex / fret, stepBeat) from pixel pointer coordinates
       function getPianoRollCellFromEvent(e) {
         const grid = document.getElementById('pianoRollGrid');
         const rect = grid.getBoundingClientRect();
-        const visibleMidis = getEditorVisibleMidis();
-        if (!visibleMidis.length || rect.width <= 0) return null;
+        if (rect.width <= 0) return null;
 
         const pxPerBeat = getEffectivePxPerBeat();
         const relX = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
         const relY = Math.max(0, Math.min(rect.height - 1, e.clientY - rect.top));
-
-        const rowIdx = Math.min(visibleMidis.length - 1, Math.max(0, Math.floor(relY / PR_ROW_HEIGHT)));
-        const midi = visibleMidis[rowIdx];
 
         const totalBeats = getLoopBeats();
         const gridStep = getEditorGridStep();
@@ -4341,7 +5259,21 @@
         const stepIdx = Math.floor(beatRaw / gridStep);
         const stepBeat = Math.round(Math.min(totalBeats - gridStep, Math.max(0, stepIdx * gridStep)) * 1000) / 1000;
 
-        return { midi, stepBeat, visibleMidis, totalBeats, pxPerBeat };
+        if (isTabViewActive()) {
+          const tuning = getTabTuning(state.activeInstrument);
+          const strings = tuning.strings;
+          const stringIndex = Math.min(strings.length - 1, Math.max(0, Math.floor(relY / TAB_ROW_HEIGHT)));
+          const fret = Math.max(0, Math.min(TAB_MAX_FRET, state.editor.tabActiveFret));
+          const midi = strings[stringIndex].midi + fret;
+          return { isTab: true, stringIndex, fret, midi, tuning, stepBeat, totalBeats, pxPerBeat };
+        }
+
+        const visibleMidis = getEditorVisibleMidis();
+        if (!visibleMidis.length) return null;
+        const rowIdx = Math.min(visibleMidis.length - 1, Math.max(0, Math.floor(relY / PR_ROW_HEIGHT)));
+        const midi = visibleMidis[rowIdx];
+
+        return { isTab: false, midi, stepBeat, visibleMidis, totalBeats, pxPerBeat };
       }
 
       function getBrushMidisForRoot(rootMidi) {
@@ -4367,7 +5299,7 @@
         scrollPianoRollToBeat(targetBeat, { align: 'left' });
       });
 
-      // Piano Roll / Drum Grid Hover (ghost preview) & Click-to-Insert
+      // Piano Roll / Guitar TAB / Drum Grid Hover (ghost preview) & Click-to-Insert
       document.getElementById('pianoRollGrid').addEventListener('pointermove', (e) => {
         if (prResizeState) return;
         const cell = getPianoRollCellFromEvent(e);
@@ -4375,8 +5307,8 @@
         const readout = document.getElementById('prHoverReadout');
         if (!cell || !ghostLayer) return;
 
-        // Hide ghost when hovering directly over an existing note block
-        if (e.target && e.target.closest && e.target.closest('.pr-note')) {
+        // Hide ghost when hovering directly over an existing note / fret block
+        if (e.target && e.target.closest && (e.target.closest('.pr-note') || e.target.closest('.tab-note'))) {
           ghostLayer.innerHTML = '';
           return;
         }
@@ -4387,10 +5319,52 @@
           ? Math.min(getEditorGridStep(), 0.5)
           : Math.min(getEditorDurationBeats(), cell.totalBeats - cell.stepBeat);
         const leftPx = cell.stepBeat * cell.pxPerBeat;
+
+        ghostLayer.innerHTML = '';
+        if (cell.isTab) {
+          if (state.editor.brushMode === 'chord' && midis.length > 1) {
+            const tempNotes = midis.map((m, i) => ({ id: `g_${i}`, midi: m, startBeat: cell.stepBeat }));
+            const posMap = assignTabPositionsForNotes(tempNotes, cell.tuning);
+            tempNotes.forEach(tn => {
+              const pos = posMap.get(tn.id);
+              if (!pos) return;
+              const g = document.createElement('div');
+              g.className = 'tab-ghost';
+              g.style.left = `${leftPx}px`;
+              g.style.top = `${pos.stringIndex * TAB_ROW_HEIGHT + 5}px`;
+              g.textContent = String(pos.fret);
+              ghostLayer.appendChild(g);
+            });
+          } else {
+            const g = document.createElement('div');
+            g.className = 'tab-ghost';
+            g.style.left = `${leftPx}px`;
+            g.style.top = `${cell.stringIndex * TAB_ROW_HEIGHT + 5}px`;
+            g.textContent = String(cell.fret);
+            ghostLayer.appendChild(g);
+          }
+
+          if (readout) {
+            const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+            const strName = cell.tuning.strings[cell.stringIndex].name;
+            const scaleIvs = SCALES[state.scaleType].intervals;
+            const degIdx = scaleIvs.findIndex(iv => (state.scaleRoot + iv) % 12 === (cell.midi % 12));
+            const scaleTag = degIdx >= 0
+              ? (degIdx === 0 ? ' · Root (1)' : ` · In Scale (${degIdx + 1})`)
+              : ' · Out of Scale';
+            if (state.editor.brushMode === 'chord' && midis.length > 1) {
+              const harm = detectHarmony(midis, preferFlat);
+              readout.textContent = `${harm ? harm.title : midiToName(cell.midi, preferFlat)} (TAB Chord) · Bar ${formatBarBeat(cell.stepBeat)}`;
+            } else {
+              readout.textContent = `Str ${cell.stringIndex + 1} (${strName}) Fret ${cell.fret} = ${midiToName(cell.midi, preferFlat)}${scaleTag} · Bar ${formatBarBeat(cell.stepBeat)}`;
+            }
+          }
+          return;
+        }
+
         const widthPx = Math.max(dur * cell.pxPerBeat, isDrum ? 14 : 10);
         const midiToRowIdx = new Map(cell.visibleMidis.map((m, idx) => [m, idx]));
 
-        ghostLayer.innerHTML = '';
         midis.forEach(m => {
           const rowIdx = midiToRowIdx.get(m);
           if (rowIdx === undefined) return;
@@ -4425,19 +5399,49 @@
         if (readout) {
           readout.textContent = isDrumInstrument(state.activeInstrument)
             ? 'Click drum grid to toggle hits'
-            : 'Click grid to add · Shift+click note removes chord';
+            : isTabViewActive()
+              ? 'Click string to place fret · Click fret & type 0–24 · Right-click removes'
+              : 'Click grid to add · Shift+click note removes chord';
         }
       });
 
       document.getElementById('pianoRollGrid').addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || prResizeState) return;
-        if (e.target && e.target.closest && e.target.closest('.pr-note')) return;
+        if (e.target && e.target.closest && (e.target.closest('.pr-note') || e.target.closest('.tab-note'))) return;
         e.preventDefault();
         const cell = getPianoRollCellFromEvent(e);
         if (!cell) return;
         const isDrum = isDrumInstrument(state.activeInstrument);
         const midis = getBrushMidisForRoot(cell.midi);
         const dur = isDrum ? Math.min(getEditorGridStep(), 0.5) : getEditorDurationBeats();
+
+        if (cell.isTab) {
+          state.editor.tabActiveString = cell.stringIndex;
+          state.editor.tabDigitBuffer = '';
+          if (state.editor.brushMode === 'chord' && midis.length > 1) {
+            const tempNotes = midis.map((m, i) => ({ id: `c_${i}`, midi: m, startBeat: cell.stepBeat }));
+            const posMap = assignTabPositionsForNotes(tempNotes, cell.tuning);
+            const strIndices = tempNotes.map(tn => {
+              const p = posMap.get(tn.id);
+              return p ? p.stringIndex : undefined;
+            });
+            insertNotesAtBeat(midis, cell.stepBeat, dur, {
+              toggleIfExactMatch: false,
+              audition: true,
+              stringIndices: strIndices,
+              selectFirstInTab: true,
+            });
+          } else {
+            insertNotesAtBeat([cell.midi], cell.stepBeat, dur, {
+              toggleIfExactMatch: false,
+              audition: true,
+              stringIndices: [cell.stringIndex],
+              selectFirstInTab: true,
+            });
+          }
+          return;
+        }
+
         insertNotesAtBeat(midis, cell.stepBeat, dur, {
           toggleIfExactMatch: true,
           audition: true,
@@ -4598,14 +5602,16 @@
             const newStart = Math.round((n.startBeat + beatOffset) * 1000) / 1000;
             if (newStart < 0 || newStart >= maxBeat) return;
             const newDur = Math.min(n.durationBeats, maxBeat - newStart);
-            additions.push({
+            const copied = {
               id: `cpy_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
               midi: n.midi,
               startBeat: newStart,
               durationBeats: Math.round(newDur * 1000) / 1000,
               velocity: n.velocity ?? 0.85,
               takeId,
-            });
+            };
+            if (typeof n.stringIndex === 'number') copied.stringIndex = n.stringIndex;
+            additions.push(copied);
             copiedCount += 1;
           });
           // Replace any overlapping destination notes in destination bar range before pasting
@@ -4648,10 +5654,48 @@
         renderTracks();
       });
 
-      // Piano Roll Toolbar Controls
+      // Piano Roll / Guitar & Bass TAB Toolbar Controls
       document.getElementById('btnTogglePianoRoll').addEventListener('click', () => {
         state.editor.open = !state.editor.open;
         renderPianoRoll();
+      });
+
+      document.getElementById('btnViewPianoRoll').addEventListener('click', () => {
+        if (!isFrettedInstrument(state.activeInstrument)) return;
+        state.editor.trackViews[state.activeInstrument] = 'piano';
+        state.editor.tabSelectedNoteId = null;
+        renderPianoRoll();
+        scheduleAutoSave();
+      });
+
+      document.getElementById('btnViewTab').addEventListener('click', () => {
+        if (!isFrettedInstrument(state.activeInstrument)) return;
+        state.editor.trackViews[state.activeInstrument] = 'tab';
+        renderPianoRoll();
+        scheduleAutoSave();
+      });
+
+      document.getElementById('prTabTuningSelect').addEventListener('change', (e) => {
+        if (!isFrettedInstrument(state.activeInstrument)) return;
+        const val = e.target.value;
+        if (TAB_TUNINGS[val]) {
+          state.editor.trackTunings[state.activeInstrument] = val;
+          renderPianoRoll();
+          scheduleAutoSave();
+        }
+      });
+
+      document.getElementById('btnTabFretDec').addEventListener('click', () => {
+        setTabSelectedNoteFret(Math.max(0, state.editor.tabActiveFret - 1));
+      });
+      document.getElementById('btnTabFretInc').addEventListener('click', () => {
+        setTabSelectedNoteFret(Math.min(TAB_MAX_FRET, state.editor.tabActiveFret + 1));
+      });
+      document.getElementById('prTabFretInput').addEventListener('change', (e) => {
+        setTabSelectedNoteFret(e.target.value);
+      });
+      document.getElementById('btnTabDeleteSelected').addEventListener('click', () => {
+        deleteTabSelectedNote(false);
       });
 
       document.getElementById('prModeNote').addEventListener('click', () => {
@@ -4738,6 +5782,7 @@
         insertNotesAtBeat(parsed.midis, state.editor.cursorBeat, dur, {
           advanceCursor: true,
           audition: true,
+          stringIndices: parsed.stringIndices || null,
         });
         if (readout) {
           if (isDrum) {
@@ -5642,6 +6687,55 @@
           scrollPianoRollToBeat(0);
           return;
         }
+        // Guitar / Bass TAB Keyboard Editing (digits 0–24, ↑↓ fret, Shift+↑↓ string, ←→ cursor, Del/Backspace)
+        if (state.editor.open && isTabViewActive()) {
+          if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            const now = performance.now();
+            let nextFret = Number(e.key);
+            if (state.editor.tabDigitBuffer && (now - state.editor.tabDigitTime) < 650) {
+              const combined = Number(state.editor.tabDigitBuffer + e.key);
+              if (combined <= TAB_MAX_FRET) {
+                nextFret = combined;
+                state.editor.tabDigitBuffer = '';
+              } else {
+                state.editor.tabDigitBuffer = e.key;
+              }
+            } else {
+              state.editor.tabDigitBuffer = e.key;
+            }
+            state.editor.tabDigitTime = now;
+            setTabSelectedNoteFret(nextFret);
+            return;
+          }
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            const dir = e.key === 'ArrowUp' ? -1 : 1;
+            if (e.shiftKey && getSelectedTabNote()) {
+              moveTabSelectedNoteString(dir);
+            } else if (getSelectedTabNote()) {
+              setTabSelectedNoteFret(state.editor.tabActiveFret + (e.key === 'ArrowUp' ? 1 : -1));
+            } else {
+              const tuning = getTabTuning(state.activeInstrument);
+              state.editor.tabActiveString = Math.max(0, Math.min(tuning.strings.length - 1, state.editor.tabActiveString + dir));
+              renderPianoRoll();
+            }
+            return;
+          }
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            const step = getEditorGridStep();
+            const nextBeat = state.editor.cursorBeat + (e.key === 'ArrowRight' ? step : -step);
+            setEditorCursor(nextBeat);
+            scrollPianoRollToBeat(state.editor.cursorBeat, { align: 'center' });
+            return;
+          }
+          if ((e.key === 'Delete' || e.key === 'Backspace') && getSelectedTabNote()) {
+            e.preventDefault();
+            deleteTabSelectedNote(e.shiftKey);
+            return;
+          }
+        }
         if (e.key === 'r' || e.key === 'R') {
           e.preventDefault();
           toggleRecord();
@@ -6081,12 +7175,16 @@
             muted: Boolean(t.muted),
             solo: Boolean(t.solo),
             volume: Math.round((t.volume ?? 0.85) * 1000) / 1000,
-            notes: t.notes.map(n => ({
-              midi: n.midi,
-              startBeat: Math.round(n.startBeat * 1000) / 1000,
-              durationBeats: Math.round(n.durationBeats * 1000) / 1000,
-              velocity: n.velocity != null ? Math.round(n.velocity * 1000) / 1000 : 0.85,
-            })),
+            notes: t.notes.map(n => {
+              const out = {
+                midi: n.midi,
+                startBeat: Math.round(n.startBeat * 1000) / 1000,
+                durationBeats: Math.round(n.durationBeats * 1000) / 1000,
+                velocity: n.velocity != null ? Math.round(n.velocity * 1000) / 1000 : 0.85,
+              };
+              if (typeof n.stringIndex === 'number') out.stringIndex = n.stringIndex;
+              return out;
+            }),
           };
         });
         return {
@@ -6107,6 +7205,8 @@
             followPlayhead: state.editor.followPlayhead,
             gridStep: state.editor.gridStep,
             durationBeats: state.editor.durationBeats,
+            trackViews: { ...state.editor.trackViews },
+            trackTunings: { ...state.editor.trackTunings },
           },
           tracks: tracksOut,
         };
@@ -6166,6 +7266,18 @@
             if (typeof data.editor.followPlayhead === 'boolean') {
               state.editor.followPlayhead = data.editor.followPlayhead;
             }
+            if (data.editor.trackViews && typeof data.editor.trackViews === 'object') {
+              for (const id of FRETTED_INSTRUMENTS) {
+                const v = data.editor.trackViews[id];
+                if (v === 'piano' || v === 'tab') state.editor.trackViews[id] = v;
+              }
+            }
+            if (data.editor.trackTunings && typeof data.editor.trackTunings === 'object') {
+              for (const id of FRETTED_INSTRUMENTS) {
+                const tk = data.editor.trackTunings[id];
+                if (tk && TAB_TUNINGS[tk]) state.editor.trackTunings[id] = tk;
+              }
+            }
           }
 
           if (data.tracks && typeof data.tracks === 'object') {
@@ -6180,14 +7292,20 @@
                 t.notes = Array.isArray(src.notes)
                   ? src.notes
                       .filter(n => n && Number.isFinite(Number(n.midi)) && Number.isFinite(Number(n.startBeat)))
-                      .map((n, i) => ({
-                        id: `load_${inst.id}_${Date.now()}_${i}`,
-                        midi: Math.max(21, Math.min(108, Math.round(Number(n.midi)))),
-                        startBeat: Math.max(0, Number(n.startBeat)),
-                        durationBeats: Math.max(0.125, Number(n.durationBeats) || 0.5),
-                        velocity: typeof n.velocity === 'number' ? Math.max(0.1, Math.min(1, n.velocity)) : 0.85,
-                        takeId: 0,
-                      }))
+                      .map((n, i) => {
+                        const obj = {
+                          id: `load_${inst.id}_${Date.now()}_${i}`,
+                          midi: Math.max(21, Math.min(108, Math.round(Number(n.midi)))),
+                          startBeat: Math.max(0, Number(n.startBeat)),
+                          durationBeats: Math.max(0.125, Number(n.durationBeats) || 0.5),
+                          velocity: typeof n.velocity === 'number' ? Math.max(0.1, Math.min(1, n.velocity)) : 0.85,
+                          takeId: 0,
+                        };
+                        if (typeof n.stringIndex === 'number' && n.stringIndex >= 0 && n.stringIndex <= 7) {
+                          obj.stringIndex = Math.round(n.stringIndex);
+                        }
+                        return obj;
+                      })
                   : [];
               } else {
                 t.muted = false;
@@ -6199,6 +7317,7 @@
 
           state.takeHistory = [];
           state.editor.cursorBeat = 0;
+          state.editor.tabSelectedNoteId = null;
           state.currentBeat = 0;
           return true;
         } finally {
@@ -6273,7 +7392,7 @@
       // Sandbox-Proof Standalone Laptop HTML Export (opens drawer with Copy + auto-selected Ctrl+C fallback)
       function buildStandaloneHtml() {
         const rootClone = document.getElementById('harmonia-root').cloneNode(true);
-        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'sectionsStrip', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg', 'pianoRollRuler', 'pianoRollKeys', 'pianoRollGrid'].forEach(id => {
+        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'sectionsStrip', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg', 'pianoRollRuler', 'pianoRollKeys', 'pianoRollGrid', 'prTabFretStrip'].forEach(id => {
           const el = rootClone.querySelector('#' + id);
           if (el) el.innerHTML = '';
         });
