@@ -2534,8 +2534,8 @@
 
             out.gain.setValueAtTime(0.0001, t0);
             out.gain.linearRampToValueAtTime(0.23 * gainScale, t0 + 0.005);
-            out.gain.exponentialRampToValueAtTime(0.14 * gainScale, t0 + 0.22);
-            out.gain.exponentialRampToValueAtTime(0.06 * gainScale, t0 + 1.4);
+            out.gain.exponentialRampToValueAtTime(0.17 * gainScale, t0 + 0.25);
+            out.gain.exponentialRampToValueAtTime(0.12 * gainScale, t0 + 2.0);
 
             [o1, o2].forEach(o => { o.start(t0); nodes.push(o); });
 
@@ -8547,40 +8547,47 @@
       // ---------- 15E. SMART AUTO-MAPPING TO HARMONIA'S 6 ROCK BAND TRACKS ----------
       function autoAssignImportedTracks(tracks) {
         const assigned = new Set();
-        const result = tracks.map(tr => {
-          const nm = (tr.name || '').toLowerCase();
-          const prog = tr.program ?? -1;
-          const strCnt = tr.tuningPitches ? tr.tuningPitches.length : 0;
-          const avgMidi = tr.notes.length
+        const result = new Array(tracks.length).fill('');
+        const meta = tracks.map(tr => ({
+          nm: (tr.name || '').toLowerCase(),
+          prog: tr.program ?? -1,
+          strCnt: tr.tuningPitches ? tr.tuningPitches.length : 0,
+          avgMidi: tr.notes.length
             ? tr.notes.reduce((a, n) => a + n.midi, 0) / tr.notes.length
-            : 60;
+            : 60,
+          isDrum: tr.isDrum,
+        }));
 
-          if (tr.isDrum || /drum|perc|kit/i.test(nm)) return 'drums';
-          if (/bass/i.test(nm) || (prog >= 32 && prog <= 39) || (strCnt >= 4 && strCnt <= 5 && avgMidi < 50)) {
-            if (!assigned.has('bass_guitar')) { assigned.add('bass_guitar'); return 'bass_guitar'; }
+        // Pass 1: assign strong explicit matches first so extra tracks (e.g. Guitar 3) never steal Vocal/Backing Vocal
+        meta.forEach(({ nm, prog, strCnt, avgMidi, isDrum }, idx) => {
+          if (isDrum || /drum|perc|kit/i.test(nm)) {
+            result[idx] = 'drums';
+            assigned.add('drums');
+          } else if (/bass/i.test(nm) || (prog >= 32 && prog <= 39) || (strCnt >= 4 && strCnt <= 5 && avgMidi < 50)) {
+            if (!assigned.has('bass_guitar')) { assigned.add('bass_guitar'); result[idx] = 'bass_guitar'; }
+          } else if (/back.*voc|harmony|choir|bgv/i.test(nm)) {
+            if (!assigned.has('backing_vocal')) { assigned.add('backing_vocal'); result[idx] = 'backing_vocal'; }
+          } else if (/voc|voice|sing|melody|lyric/i.test(nm) || (prog >= 52 && prog <= 54)) {
+            if (!assigned.has('vocal')) { assigned.add('vocal'); result[idx] = 'vocal'; }
+            else if (!assigned.has('backing_vocal')) { assigned.add('backing_vocal'); result[idx] = 'backing_vocal'; }
+          } else if (/lead|solo/i.test(nm)) {
+            if (!assigned.has('lead_guitar')) { assigned.add('lead_guitar'); result[idx] = 'lead_guitar'; }
+          } else if (/rhythm|rythm|chord|acoustic|clean|dist|overdr|gtr|guitar/i.test(nm) || (prog >= 24 && prog <= 31) || strCnt === 6) {
+            if (!assigned.has('rhythm_guitar')) { assigned.add('rhythm_guitar'); result[idx] = 'rhythm_guitar'; }
+            else if (!assigned.has('lead_guitar')) { assigned.add('lead_guitar'); result[idx] = 'lead_guitar'; }
           }
-          if (/back.*voc|harmony|choir|bgv/i.test(nm)) {
-            if (!assigned.has('backing_vocal')) { assigned.add('backing_vocal'); return 'backing_vocal'; }
-          }
-          if (/voc|voice|sing|melody|lyric/i.test(nm) || (prog >= 52 && prog <= 54)) {
-            if (!assigned.has('vocal')) { assigned.add('vocal'); return 'vocal'; }
-            if (!assigned.has('backing_vocal')) { assigned.add('backing_vocal'); return 'backing_vocal'; }
-          }
-          if (/lead|solo/i.test(nm)) {
-            if (!assigned.has('lead_guitar')) { assigned.add('lead_guitar'); return 'lead_guitar'; }
-          }
-          if (/rhythm|chord|acoustic|clean|dist|overdr|gtr|guitar/i.test(nm) || (prog >= 24 && prog <= 31) || strCnt === 6) {
-            if (!assigned.has('rhythm_guitar')) { assigned.add('rhythm_guitar'); return 'rhythm_guitar'; }
-            if (!assigned.has('lead_guitar')) { assigned.add('lead_guitar'); return 'lead_guitar'; }
-          }
-          // Fallback by pitch register
-          if (avgMidi < 48 && !assigned.has('bass_guitar')) { assigned.add('bass_guitar'); return 'bass_guitar'; }
-          if (!assigned.has('rhythm_guitar')) { assigned.add('rhythm_guitar'); return 'rhythm_guitar'; }
-          if (!assigned.has('lead_guitar')) { assigned.add('lead_guitar'); return 'lead_guitar'; }
-          if (!assigned.has('vocal')) { assigned.add('vocal'); return 'vocal'; }
-          if (!assigned.has('backing_vocal')) { assigned.add('backing_vocal'); return 'backing_vocal'; }
-          return '';
         });
+
+        // Pass 2: assign remaining unmatched tracks only into leftover empty slots
+        meta.forEach(({ avgMidi }, idx) => {
+          if (result[idx]) return;
+          if (avgMidi < 48 && !assigned.has('bass_guitar')) { assigned.add('bass_guitar'); result[idx] = 'bass_guitar'; }
+          else if (!assigned.has('rhythm_guitar')) { assigned.add('rhythm_guitar'); result[idx] = 'rhythm_guitar'; }
+          else if (!assigned.has('lead_guitar')) { assigned.add('lead_guitar'); result[idx] = 'lead_guitar'; }
+          else if (!assigned.has('vocal')) { assigned.add('vocal'); result[idx] = 'vocal'; }
+          else if (!assigned.has('backing_vocal')) { assigned.add('backing_vocal'); result[idx] = 'backing_vocal'; }
+        });
+
         return result;
       }
 
