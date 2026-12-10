@@ -628,6 +628,41 @@
       background: color-mix(in srgb, var(--card) 80%, transparent);
     }
 
+    /* Click-to-Capture for AI Highlight & Mode Styles */
+    .btn-ai-capture.is-capture-active {
+      border-color: var(--warning) !important;
+      background: rgba(245, 158, 11, 0.18) !important;
+      color: var(--warning) !important;
+      font-weight: 600;
+    }
+
+    .btn-ai-capture.is-capture-copied {
+      border-color: var(--success, #22c55e) !important;
+      background: rgba(34, 197, 94, 0.16) !important;
+      color: var(--success, #22c55e) !important;
+      font-weight: 600;
+    }
+
+    .pr-capture-band {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      pointer-events: none;
+      background: rgba(245, 158, 11, 0.16);
+      border-left: 2px solid var(--warning);
+      border-right: 2px solid var(--warning);
+      z-index: 15;
+    }
+
+    body.ai-capture-mode #pianoRollGrid,
+    body.ai-capture-mode #pianoRollRuler,
+    body.ai-capture-mode #timelineRuler,
+    body.ai-capture-mode #overviewChordStrip,
+    body.ai-capture-mode #pianoRollChordStrip,
+    body.ai-capture-mode #tracksContainer .cursor-pointer {
+      cursor: crosshair !important;
+    }
+
     .chord-strip-cell.is-borrowed .chord-roman {
       color: var(--warning);
     }
@@ -1100,6 +1135,10 @@
           <button id="btnTogglePianoRoll" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition" title="Show or hide the interactive Piano-Roll note &amp; chord editor">
             <span>Piano Roll</span>
           </button>
+          <button id="btnMapCaptureForAi" type="button" class="btn-ai-capture inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition" title="Click to pick a start bar and end bar, then copy notes &amp; chords directly for an AI chat">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            <span class="ai-capture-label">Capture for AI</span>
+          </button>
           <button id="btnUndoTake" type="button" disabled="" class="px-2.5 py-1 rounded-lg text-xs bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition" title="Undo last recorded take, manual entry, or bar copy">
             Undo
           </button>
@@ -1293,6 +1332,11 @@
               <input id="chkPrScaleFold" type="checkbox" class="accent-[var(--primary)] cursor-pointer">
               <span>Scale Rows</span>
             </label>
+
+            <button id="btnCaptureForAi" type="button" class="btn-ai-capture inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition" title="Click to pick a start bar and end bar, then copy notes &amp; chords directly for an AI chat">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              <span class="ai-capture-label">Capture for AI</span>
+            </button>
           </div>
         </div>
 
@@ -2904,6 +2948,20 @@
           cadence: 'bar',               // 'bar' | 'half' | 'live'
           source: 'harmony',            // 'harmony' (Guitars + Bass) | 'all' | 'active'
         },
+
+        // Song Metadata (populated from imports, presets, and saved projects)
+        songMeta: {
+          title: '',
+          artist: '',
+        },
+
+        // Click-to-Capture Section for AI State
+        aiCapture: {
+          mode: 'idle',                 // 'idle' | 'pick_start' | 'pick_end'
+          startBar: null,
+          copiedRange: null,
+          feedbackTimer: null,
+        },
       };
 
       function getLoopBeats() {
@@ -4009,6 +4067,12 @@
         const el = document.getElementById(id);
         if (!el) return;
         el.addEventListener('pointerdown', (e) => {
+          if (isAiCaptureActive()) {
+            e.preventDefault();
+            const barNum = getBarNumberFromPointerEvent(el, e, id === 'overviewChordStrip' ? 'overview' : 'pr');
+            if (barNum) handleAiCaptureBarPick(barNum);
+            return;
+          }
           const cell = e.target && e.target.closest ? e.target.closest('.chord-strip-cell') : null;
           if (!cell) return;
           const idx = Number(cell.dataset.chordIdx);
@@ -4033,6 +4097,442 @@
         // In steady Bar / Half-Bar mode, update Theory Inspector cleanly right on chord changes!
         if (state.theory.cadence !== 'live' && state.heldLiveNotes.size === 0) {
           updateTheoryInspector();
+        }
+      }
+
+      /* =========================================================================
+       * 7A-2. CLICK-TO-CAPTURE SECTION FOR AI (DIRECT CLIPBOARD EXPORT)
+       * ========================================================================= */
+      const DEFAULT_AI_THEORY_PROMPT = 'Explain the music theory behind this section of music.';
+
+      function isAiCaptureActive() {
+        return state.aiCapture && (state.aiCapture.mode === 'pick_start' || state.aiCapture.mode === 'pick_end');
+      }
+
+      function getBarNumberFromPointerEvent(el, e, coordMode) {
+        if (!el || !e) return null;
+        const rect = el.getBoundingClientRect();
+        if (!rect || rect.width <= 0) return null;
+        const relX = Math.max(0, Math.min(rect.width - 0.001, e.clientX - rect.left));
+        if (coordMode === 'pr') {
+          const pxPerBeat = getEffectivePxPerBeat();
+          const beat = relX / pxPerBeat;
+          return Math.max(1, Math.min(state.loopBars, Math.floor(beat / state.beatsPerBar) + 1));
+        }
+        const relPct = relX / rect.width;
+        return Math.max(1, Math.min(state.loopBars, Math.floor(relPct * state.loopBars) + 1));
+      }
+
+      function renderAiCaptureHighlight() {
+        const containers = [
+          { el: document.getElementById('timelineRuler'), mode: 'overview' },
+          { el: document.getElementById('pianoRollRuler'), mode: 'pr' },
+          { el: document.getElementById('pianoRollGrid'), mode: 'pr' },
+        ];
+        containers.forEach(({ el }) => {
+          if (!el) return;
+          el.querySelectorAll('.pr-capture-band').forEach(node => node.remove());
+        });
+
+        let startBar = null;
+        let endBar = null;
+        if (state.aiCapture.mode === 'pick_end' && state.aiCapture.startBar) {
+          startBar = state.aiCapture.startBar;
+          endBar = state.aiCapture.startBar;
+        } else if (state.aiCapture.copiedRange) {
+          startBar = state.aiCapture.copiedRange.startBar;
+          endBar = state.aiCapture.copiedRange.endBar;
+        }
+        if (!startBar || !endBar) return;
+
+        const sBar = Math.max(1, Math.min(state.loopBars, startBar));
+        const eBar = Math.max(sBar, Math.min(state.loopBars, endBar));
+        const startBeat = (sBar - 1) * state.beatsPerBar;
+        const endBeat = eBar * state.beatsPerBar;
+        const totalBeats = getLoopBeats();
+        const pxPerBeat = getEffectivePxPerBeat();
+
+        containers.forEach(({ el, mode }) => {
+          if (!el) return;
+          const band = document.createElement('div');
+          band.className = 'pr-capture-band';
+          if (mode === 'overview') {
+            band.style.left = `${(startBeat / totalBeats) * 100}%`;
+            band.style.width = `${((endBeat - startBeat) / totalBeats) * 100}%`;
+          } else {
+            band.style.left = `${startBeat * pxPerBeat}px`;
+            band.style.width = `${(endBeat - startBeat) * pxPerBeat}px`;
+          }
+          el.appendChild(band);
+        });
+      }
+
+      function syncAiCaptureUI() {
+        const cap = state.aiCapture;
+        const active = isAiCaptureActive();
+        const copied = !active && Boolean(cap.copiedRange);
+        if (document.body) {
+          document.body.classList.toggle('ai-capture-mode', active);
+        }
+
+        let label = 'Capture for AI';
+        if (cap.mode === 'pick_start') {
+          label = 'Pick Start Bar…';
+        } else if (cap.mode === 'pick_end') {
+          label = `Bar ${cap.startBar} → Pick End…`;
+        } else if (copied) {
+          const r = cap.copiedRange;
+          label = r.startBar === r.endBar
+            ? `Copied Bar ${r.startBar}! ✓`
+            : `Copied Bars ${r.startBar}–${r.endBar}! ✓`;
+        }
+
+        document.querySelectorAll('.btn-ai-capture').forEach(btn => {
+          btn.classList.toggle('is-capture-active', active);
+          btn.classList.toggle('is-capture-copied', copied);
+          const span = btn.querySelector('.ai-capture-label');
+          if (span) span.textContent = label;
+        });
+
+        const readout = document.getElementById('prHoverReadout');
+        if (readout) {
+          if (cap.mode === 'pick_start') {
+            readout.textContent = 'AI Capture: Click any bar to set Start Bar (Esc to cancel)';
+          } else if (cap.mode === 'pick_end') {
+            readout.textContent = `AI Capture: Start = Bar ${cap.startBar} · Click any bar to set End Bar & copy`;
+          } else if (copied) {
+            const r = cap.copiedRange;
+            const rangeTxt = r.startBar === r.endBar ? `Bar ${r.startBar}` : `Bars ${r.startBar}–${r.endBar}`;
+            readout.textContent = `Copied ${rangeTxt} to clipboard for AI — ready to paste!`;
+          }
+        }
+
+        renderAiCaptureHighlight();
+      }
+
+      function cancelAiCaptureMode() {
+        if (state.aiCapture.feedbackTimer) {
+          clearTimeout(state.aiCapture.feedbackTimer);
+          state.aiCapture.feedbackTimer = null;
+        }
+        state.aiCapture.mode = 'idle';
+        state.aiCapture.startBar = null;
+        state.aiCapture.copiedRange = null;
+        syncAiCaptureUI();
+        const readout = document.getElementById('prHoverReadout');
+        if (readout) {
+          readout.textContent = isDrumInstrument(state.activeInstrument)
+            ? 'Click drum grid to toggle hits'
+            : isTabViewActive()
+              ? 'Click string to place fret · Click fret & type 0–24 · Right-click removes'
+              : 'Click grid to add · Shift+click note removes chord';
+        }
+      }
+
+      function toggleAiCaptureMode() {
+        if (isAiCaptureActive()) {
+          cancelAiCaptureMode();
+          return;
+        }
+        if (state.aiCapture.feedbackTimer) {
+          clearTimeout(state.aiCapture.feedbackTimer);
+          state.aiCapture.feedbackTimer = null;
+        }
+        state.aiCapture.copiedRange = null;
+        state.aiCapture.startBar = null;
+        state.aiCapture.mode = 'pick_start';
+        const ghostLayer = document.getElementById('pianoRollGhostLayer');
+        if (ghostLayer) ghostLayer.innerHTML = '';
+        syncAiCaptureUI();
+      }
+
+      function copyTextToClipboard(text) {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          return navigator.clipboard.writeText(text).catch(() => copyTextFallback(text));
+        }
+        copyTextFallback(text);
+        return Promise.resolve();
+      }
+
+      function copyTextFallback(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          ta.style.top = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          if (typeof document.execCommand === 'function') {
+            document.execCommand('copy');
+          }
+          document.body.removeChild(ta);
+        } catch (err) {
+          console.warn('Clipboard fallback failed:', err);
+        }
+      }
+
+      function formatAiDuration(durBeats) {
+        const eps = 0.04;
+        if (Math.abs(durBeats - state.beatsPerBar) < eps) return '1 bar';
+        if (Math.abs(durBeats - 0.25) < eps) return '1/16';
+        if (Math.abs(durBeats - 0.333) < eps) return '1/8T';
+        if (Math.abs(durBeats - 0.5) < eps) return '1/8';
+        if (Math.abs(durBeats - 0.75) < eps) return '3/16';
+        if (Math.abs(durBeats - 1) < eps) return '1/4';
+        if (Math.abs(durBeats - 1.5) < eps) return '3/8';
+        if (Math.abs(durBeats - 2) < eps) return '1/2';
+        if (Math.abs(durBeats - 3) < eps) return '3/4';
+        if (Math.abs(durBeats - 4) < eps) return 'whole';
+        return `${Math.round(durBeats * 100) / 100}b`;
+      }
+
+      function formatAiBeatNumber(beatInBarZeroBased) {
+        const v = Math.round((beatInBarZeroBased + 1) * 100) / 100;
+        return Number.isInteger(v) ? String(v) : String(v);
+      }
+
+      function getSectionsCoveringRange(startBar, endBar) {
+        const sorted = [...state.sections].sort((a, b) => a.bar - b.bar);
+        if (!sorted.length) return [];
+        const names = [];
+        let activeAtStart = null;
+        for (const sec of sorted) {
+          if (sec.bar <= startBar) activeAtStart = sec.name;
+          else if (sec.bar <= endBar) {
+            if (activeAtStart && !names.includes(activeAtStart)) names.push(activeAtStart);
+            if (!names.includes(sec.name)) names.push(sec.name);
+          }
+        }
+        if (activeAtStart && !names.includes(activeAtStart)) names.unshift(activeAtStart);
+        return names;
+      }
+
+      function buildAiSectionSummary(barA, barB) {
+        const startBar = Math.max(1, Math.min(state.loopBars, Math.min(barA, barB)));
+        const endBar = Math.max(startBar, Math.min(state.loopBars, Math.max(barA, barB)));
+        const startBeat = (startBar - 1) * state.beatsPerBar;
+        const endBeat = endBar * state.beatsPerBar;
+        const barCount = endBar - startBar + 1;
+
+        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const scaleDef = SCALES[state.scaleType] || SCALES.major;
+        const degreeByPc = new Map();
+        scaleDef.intervals.forEach((iv, idx) => {
+          degreeByPc.set((state.scaleRoot + iv) % 12, idx + 1);
+        });
+        const scalePitchList = scaleDef.intervals.map(iv => pcName((state.scaleRoot + iv) % 12, preferFlat)).join(' ');
+        const meterStr = state.beatsPerBar === 6 ? '6/8' : `${state.beatsPerBar}/4`;
+        const barRangeLabel = startBar === endBar ? `Bar ${startBar}` : `Bars ${startBar}–${endBar}`;
+
+        const lines = [];
+        lines.push('## Music Theory Section Capture');
+        const songTitle = (state.songMeta && state.songMeta.title || '').trim();
+        const songArtist = (state.songMeta && state.songMeta.artist || '').trim();
+        if (songTitle) lines.push(`- **Song:** ${songTitle}`);
+        if (songArtist) lines.push(`- **Artist:** ${songArtist}`);
+
+        const overlappingSections = getSectionsCoveringRange(startBar, endBar);
+        if (overlappingSections.length) {
+          lines.push(`- **Section:** ${overlappingSections.join(' → ')} (${barRangeLabel})`);
+        } else {
+          lines.push(`- **Range:** ${barRangeLabel}`);
+        }
+        lines.push(`- **Tempo & Meter:** ${state.bpm} BPM · ${meterStr}`);
+        lines.push(`- **Key / Scale:** ${pcName(state.scaleRoot, preferFlat)} ${scaleDef.name} (${scalePitchList})`);
+
+        // Chord Progression across captured bars
+        if (!songChordSegments.length) {
+          rebuildSongChordMap();
+        }
+        const overlappingChords = songChordSegments.filter(seg => seg.endBeat > startBeat + 1e-4 && seg.startBeat < endBeat - 1e-4);
+        lines.push('');
+        lines.push(`### Chord Progression (${barRangeLabel})`);
+        if (!overlappingChords.length) {
+          lines.push('- (No harmonic chords detected in this range)');
+        } else {
+          for (let bar = startBar; bar <= endBar; bar++) {
+            const bStart = (bar - 1) * state.beatsPerBar;
+            const bEnd = bar * state.beatsPerBar;
+            const barSegs = overlappingChords.filter(seg => seg.endBeat > bStart + 1e-4 && seg.startBeat < bEnd - 1e-4);
+            if (!barSegs.length) continue;
+            const formatted = barSegs.map(seg => {
+              const romanTxt = seg.roman ? ` (${seg.roman}${seg.isBorrowed ? ', borrowed' : ''})` : (seg.isBorrowed ? ' (borrowed)' : '');
+              return `${seg.symbol}${romanTxt}`;
+            });
+            lines.push(`- Bar ${bar}: ${formatted.join(' → ')}`);
+          }
+        }
+
+        // Notes by Track (Active track first, then other pitched tracks with notes; Drums only if active)
+        const activeId = state.activeInstrument;
+        const orderedInsts = [
+          ...INSTRUMENTS.filter(inst => inst.id === activeId),
+          ...INSTRUMENTS.filter(inst => inst.id !== activeId && !inst.isDrum),
+        ];
+
+        const usedPcs = new Set();
+        const outOfScalePcs = new Set();
+        const trackSections = [];
+
+        orderedInsts.forEach(inst => {
+          const track = state.tracks[inst.id];
+          if (!track || !track.notes.length) return;
+          const rangeNotes = track.notes
+            .filter(n => n.startBeat >= startBeat - 1e-4 && n.startBeat < endBeat - 1e-4)
+            .sort((a, b) => (a.startBeat - b.startBeat) || (a.midi - b.midi));
+          const hasSustainedInRange = !inst.isDrum && track.notes.some(
+            n => n.startBeat < startBeat - 1e-4 && (n.startBeat + n.durationBeats) > startBeat + 0.05
+          );
+          if (!rangeNotes.length && !hasSustainedInRange) return;
+
+          const headerTag = inst.id === activeId ? ' (Active Track)' : '';
+          const tLines = [`**${inst.name}${headerTag}**`];
+
+          for (let bar = startBar; bar <= endBar; bar++) {
+            const bStart = (bar - 1) * state.beatsPerBar;
+            const bEnd = bar * state.beatsPerBar;
+            const barNotes = rangeNotes.filter(n => n.startBeat >= bStart - 1e-4 && n.startBeat < bEnd - 1e-4);
+            if (!barNotes.length) {
+              const held = !inst.isDrum
+                ? track.notes
+                    .filter(n => n.startBeat < bStart - 1e-4 && (n.startBeat + n.durationBeats) > bStart + 0.05)
+                    .sort((a, b) => a.midi - b.midi)
+                : [];
+              if (held.length) {
+                const heldNames = [...new Set(held.map(n => {
+                  const pc = ((n.midi % 12) + 12) % 12;
+                  usedPcs.add(pc);
+                  const deg = degreeByPc.get(pc);
+                  if (deg === undefined) outOfScalePcs.add(pc);
+                  return deg !== undefined ? midiToName(n.midi, preferFlat) : `${midiToName(n.midi, preferFlat)}*`;
+                }))];
+                tLines.push(`- Bar ${bar}: (sustained: ${heldNames.join('+')})`);
+              } else if (barCount <= 12) {
+                tLines.push(`- Bar ${bar}: (rest)`);
+              }
+              continue;
+            }
+
+            // Group simultaneous notes (within 0.03 beats)
+            const groups = [];
+            for (const n of barNotes) {
+              const last = groups[groups.length - 1];
+              if (last && Math.abs(n.startBeat - last.startBeat) < 0.03) {
+                last.notes.push(n);
+              } else {
+                groups.push({ startBeat: n.startBeat, notes: [n] });
+              }
+            }
+
+            const eventStrings = groups.map(grp => {
+              const beatLabel = formatAiBeatNumber(Math.max(0, grp.startBeat - bStart));
+              if (inst.isDrum) {
+                const hits = [...new Set(grp.notes.map(n => getDrumInfo(n.midi).short || getDrumInfo(n.midi).name))];
+                return `${beatLabel}: ${hits.join('+')}`;
+              }
+
+              const noteLabels = [];
+              const degs = [];
+              const seenDeg = new Set();
+              let maxDur = 0;
+
+              grp.notes.forEach(n => {
+                const pc = ((n.midi % 12) + 12) % 12;
+                usedPcs.add(pc);
+                const deg = degreeByPc.get(pc);
+                const name = midiToName(n.midi, preferFlat);
+                if (deg !== undefined) {
+                  noteLabels.push(name);
+                  if (!seenDeg.has(deg)) { seenDeg.add(deg); degs.push(String(deg)); }
+                } else {
+                  outOfScalePcs.add(pc);
+                  noteLabels.push(`${name}*`);
+                  if (!seenDeg.has('*')) { seenDeg.add('*'); degs.push('*'); }
+                }
+                if (n.durationBeats > maxDur) maxDur = n.durationBeats;
+              });
+
+              const degStr = degs.join('+');
+              const durStr = formatAiDuration(maxDur);
+              return `${beatLabel}: ${noteLabels.join('+')} (${degStr}, ${durStr})`;
+            });
+
+            tLines.push(`- Bar ${bar}: ${eventStrings.join(' | ')}`);
+          }
+
+          trackSections.push(tLines.join('\n'));
+        });
+
+        lines.push('');
+        lines.push('### Notes by Track');
+        lines.push('*(Beat numbers are 1-based within each bar; scale degree in parentheses, `*` = outside active scale; simultaneous notes joined with `+`)*');
+        if (!trackSections.length) {
+          lines.push('');
+          lines.push('*(No notes found in this bar range)*');
+        } else {
+          trackSections.forEach(sec => {
+            lines.push('');
+            lines.push(sec);
+          });
+        }
+
+        // Pitch & Scale Summary
+        if (usedPcs.size > 0) {
+          lines.push('');
+          lines.push('### Pitch & Scale Summary');
+          const orderedPcs = [...usedPcs].sort((a, b) => ((a - state.scaleRoot + 12) % 12) - ((b - state.scaleRoot + 12) % 12));
+          const pitchList = orderedPcs.map(pc => {
+            const deg = degreeByPc.get(pc);
+            return `${pcName(pc, preferFlat)} (${deg !== undefined ? deg : '*'})`;
+          }).join(', ');
+          lines.push(`- **Pitch classes used:** ${pitchList}`);
+          if (outOfScalePcs.size > 0) {
+            const chromList = [...outOfScalePcs]
+              .sort((a, b) => ((a - state.scaleRoot + 12) % 12) - ((b - state.scaleRoot + 12) % 12))
+              .map(pc => pcName(pc, preferFlat))
+              .join(', ');
+            lines.push(`- **Out-of-scale / chromatic tones:** ${chromList}`);
+          } else {
+            lines.push('- **Out-of-scale / chromatic tones:** None (100% diatonic to active scale)');
+          }
+        }
+
+        lines.push('');
+        lines.push(DEFAULT_AI_THEORY_PROMPT);
+
+        return lines.join('\n');
+      }
+
+      function handleAiCaptureBarPick(barNum) {
+        const clamped = Math.max(1, Math.min(state.loopBars, Math.round(barNum)));
+        if (state.aiCapture.mode === 'pick_start') {
+          state.aiCapture.startBar = clamped;
+          state.aiCapture.mode = 'pick_end';
+          syncAiCaptureUI();
+          return;
+        }
+        if (state.aiCapture.mode === 'pick_end') {
+          const sBar = Math.min(state.aiCapture.startBar, clamped);
+          const eBar = Math.max(state.aiCapture.startBar, clamped);
+          const summary = buildAiSectionSummary(sBar, eBar);
+          copyTextToClipboard(summary);
+
+          state.aiCapture.mode = 'idle';
+          state.aiCapture.startBar = null;
+          state.aiCapture.copiedRange = { startBar: sBar, endBar: eBar };
+          syncAiCaptureUI();
+
+          if (state.aiCapture.feedbackTimer) clearTimeout(state.aiCapture.feedbackTimer);
+          state.aiCapture.feedbackTimer = setTimeout(() => {
+            state.aiCapture.feedbackTimer = null;
+            if (!isAiCaptureActive()) {
+              state.aiCapture.copiedRange = null;
+              syncAiCaptureUI();
+            }
+          }, 2600);
         }
       }
 
@@ -4542,6 +5042,7 @@
         head.className = 'absolute top-0 bottom-0 w-0.5 bg-[var(--primary)] pointer-events-none z-20';
         head.style.left = '0%';
         ruler.appendChild(head);
+        renderAiCaptureHighlight();
       }
 
       function renderTracks() {
@@ -4659,6 +5160,12 @@
           lane.style.backgroundImage = laneBgStyle;
 
           lane.addEventListener('click', (e) => {
+            if (isAiCaptureActive()) {
+              e.preventDefault();
+              const barNum = getBarNumberFromPointerEvent(lane, e, 'overview');
+              if (barNum) handleAiCaptureBarPick(barNum);
+              return;
+            }
             const rect = lane.getBoundingClientRect();
             if (rect.width <= 0) return;
             const relX = Math.max(0, Math.min(0.9999, (e.clientX - rect.left) / rect.width));
@@ -5820,6 +6327,13 @@
           };
 
           notesLayer.addEventListener('pointerdown', (e) => {
+            if (isAiCaptureActive()) {
+              e.stopPropagation();
+              e.preventDefault();
+              const barNum = getBarNumberFromPointerEvent(grid, e, 'pr');
+              if (barNum) handleAiCaptureBarPick(barNum);
+              return;
+            }
             const noteEl = e.target && e.target.closest ? e.target.closest('.tab-note') : null;
             if (!noteEl) return;
             const note = noteById.get(noteEl.dataset.noteId);
@@ -6063,6 +6577,13 @@
           };
 
           notesLayer.addEventListener('pointerdown', (e) => {
+            if (isAiCaptureActive()) {
+              e.stopPropagation();
+              e.preventDefault();
+              const barNum = getBarNumberFromPointerEvent(grid, e, 'pr');
+              if (barNum) handleAiCaptureBarPick(barNum);
+              return;
+            }
             const noteEl = e.target && e.target.closest ? e.target.closest('.pr-note') : null;
             if (!noteEl) return;
             const note = noteById.get(noteEl.dataset.noteId);
@@ -6115,6 +6636,7 @@
         updatePianoRollCursorUI();
         updatePlayheadUI(state.currentBeat);
         updateOverviewViewportBox();
+        renderAiCaptureHighlight();
 
         // Center vertical scroll around C4 (MIDI 60) once on initial open for Piano Roll
         if (!isDrum && !isTab && !state.editor.initialScrolled) {
@@ -6171,9 +6693,15 @@
       document.getElementById('prScrollViewport').addEventListener('scroll', updateOverviewViewportBox);
       window.addEventListener('resize', updateOverviewViewportBox);
 
-      // Overview Song Map Ruler Click -> Seek Playback & Scroll Piano Roll
+      // Overview Song Map Ruler Click -> Seek Playback & Scroll Piano Roll (or pick bar in AI Capture mode)
       document.getElementById('timelineRuler').addEventListener('pointerdown', (e) => {
         const ruler = e.currentTarget;
+        if (isAiCaptureActive()) {
+          e.preventDefault();
+          const barNum = getBarNumberFromPointerEvent(ruler, e, 'overview');
+          if (barNum) handleAiCaptureBarPick(barNum);
+          return;
+        }
         const rect = ruler.getBoundingClientRect();
         if (rect.width <= 0) return;
         const relX = Math.max(0, Math.min(0.9999, (e.clientX - rect.left) / rect.width));
@@ -6183,12 +6711,32 @@
         scrollPianoRollToBeat(targetBeat, { align: 'left' });
       });
 
+      // Wire both "Capture for AI" buttons (Song Map bar + Piano Roll toolbar)
+      document.querySelectorAll('.btn-ai-capture').forEach(btn => {
+        btn.addEventListener('click', toggleAiCaptureMode);
+      });
+
       // Piano Roll / Guitar TAB / Drum Grid Hover (ghost preview) & Click-to-Insert
       document.getElementById('pianoRollGrid').addEventListener('pointermove', (e) => {
         if (prResizeState) return;
-        const cell = getPianoRollCellFromEvent(e);
         const ghostLayer = document.getElementById('pianoRollGhostLayer');
         const readout = document.getElementById('prHoverReadout');
+        if (isAiCaptureActive()) {
+          if (ghostLayer) ghostLayer.innerHTML = '';
+          const hoverBar = getBarNumberFromPointerEvent(e.currentTarget, e, 'pr');
+          if (readout && hoverBar) {
+            if (state.aiCapture.mode === 'pick_start') {
+              readout.textContent = `AI Capture: Click to set Start = Bar ${hoverBar} (Esc to cancel)`;
+            } else {
+              const s = Math.min(state.aiCapture.startBar, hoverBar);
+              const en = Math.max(state.aiCapture.startBar, hoverBar);
+              const lbl = s === en ? `Bar ${s}` : `Bars ${s}–${en}`;
+              readout.textContent = `AI Capture: Click to copy ${lbl} for AI (Esc to cancel)`;
+            }
+          }
+          return;
+        }
+        const cell = getPianoRollCellFromEvent(e);
         if (!cell || !ghostLayer) return;
 
         // Hide ghost when hovering directly over an existing note / fret block
@@ -6279,6 +6827,10 @@
       document.getElementById('pianoRollGrid').addEventListener('pointerleave', () => {
         const ghostLayer = document.getElementById('pianoRollGhostLayer');
         if (ghostLayer) ghostLayer.innerHTML = '';
+        if (isAiCaptureActive() || state.aiCapture.copiedRange) {
+          syncAiCaptureUI();
+          return;
+        }
         const readout = document.getElementById('prHoverReadout');
         if (readout) {
           readout.textContent = isDrumInstrument(state.activeInstrument)
@@ -6291,6 +6843,12 @@
 
       document.getElementById('pianoRollGrid').addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || prResizeState) return;
+        if (isAiCaptureActive()) {
+          e.preventDefault();
+          const barNum = getBarNumberFromPointerEvent(e.currentTarget, e, 'pr');
+          if (barNum) handleAiCaptureBarPick(barNum);
+          return;
+        }
         if (e.target && e.target.closest && (e.target.closest('.pr-note') || e.target.closest('.tab-note'))) return;
         e.preventDefault();
         const cell = getPianoRollCellFromEvent(e);
@@ -6356,9 +6914,15 @@
         renderTracks();
       });
 
-      // Piano Roll Ruler Click -> Move Step Cursor & Seek Playback Live
+      // Piano Roll Ruler Click -> Move Step Cursor & Seek Playback Live (or pick bar in AI Capture mode)
       document.getElementById('pianoRollRuler').addEventListener('pointerdown', (e) => {
         const ruler = e.currentTarget;
+        if (isAiCaptureActive()) {
+          e.preventDefault();
+          const barNum = getBarNumberFromPointerEvent(ruler, e, 'pr');
+          if (barNum) handleAiCaptureBarPick(barNum);
+          return;
+        }
         const rect = ruler.getBoundingClientRect();
         if (rect.width <= 0) return;
         const relX = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
@@ -7130,11 +7694,24 @@
         }
       };
 
+      const PRESET_TITLES = {
+        full_rock_song: 'Full Rock Song (Starter)',
+        classic_rock: 'Classic Rock Anthem',
+        pop_rock: 'Pop-Rock Chorus',
+        blues_rock: 'Blues-Rock Riff',
+        rock_ballad: 'Rock Ballad',
+      };
+
       function loadStarterPreset(key) {
         const preset = STARTER_PRESETS[key];
         if (!preset) return;
         stopTransport(true);
+        if (isAiCaptureActive()) cancelAiCaptureMode();
 
+        state.songMeta = {
+          title: PRESET_TITLES[key] || '',
+          artist: '',
+        };
         state.scaleRoot = preset.scaleRoot;
         state.scaleType = preset.scaleType;
         state.bpm = preset.bpm;
@@ -7560,6 +8137,8 @@
 
       document.getElementById('btnClearAll').addEventListener('click', () => {
         stopTransport(false);
+        if (isAiCaptureActive()) cancelAiCaptureMode();
+        state.songMeta = { title: '', artist: '' };
         state.recordingOpenNotes.clear();
         for (const t of Object.values(state.tracks)) {
           t.notes = [];
@@ -7622,6 +8201,11 @@
       // Computer Keyboard Playing & Studio Shortcuts
       window.addEventListener('keydown', (e) => {
         if (e.repeat) return;
+        if (e.key === 'Escape' && isAiCaptureActive()) {
+          e.preventDefault();
+          cancelAiCaptureMode();
+          return;
+        }
         const tag = (e.target && e.target.tagName) || '';
         if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
 
@@ -8141,6 +8725,10 @@
           version: 2,
           app: 'Harmonia Rock Studio',
           savedAt: new Date().toISOString(),
+          songMeta: {
+            title: (state.songMeta && state.songMeta.title) || '',
+            artist: (state.songMeta && state.songMeta.artist) || '',
+          },
           scaleRoot: state.scaleRoot,
           scaleType: state.scaleType,
           bpm: state.bpm,
@@ -8167,6 +8755,14 @@
         suppressAutoSave = true;
         try {
           stopTransport(true);
+          if (data.songMeta && typeof data.songMeta === 'object') {
+            state.songMeta = {
+              title: typeof data.songMeta.title === 'string' ? data.songMeta.title.trim() : '',
+              artist: typeof data.songMeta.artist === 'string' ? data.songMeta.artist.trim() : '',
+            };
+          } else {
+            state.songMeta = { title: '', artist: '' };
+          }
           if (typeof data.scaleRoot === 'number' && data.scaleRoot >= 0 && data.scaleRoot <= 11) {
             state.scaleRoot = data.scaleRoot;
           }
@@ -8642,10 +9238,13 @@
           }
         });
 
+        const parsedMeta = parseTitleArtistFromFilename(fileName, 'Imported MIDI');
         return {
           format: format === 0 ? 'MIDI (SMF 0)' : 'MIDI (SMF 1)',
           isGuitarPro: false,
-          title: (fileName || 'Imported MIDI').replace(/\.(mid|midi)$/i, ''),
+          title: parsedMeta.artist ? `${parsedMeta.artist} — ${parsedMeta.title}` : parsedMeta.title,
+          songTitle: parsedMeta.title,
+          songArtist: parsedMeta.artist,
           bpm: initialBpm,
           beatsPerBar,
           totalBars,
@@ -8653,6 +9252,22 @@
           sections,
           tracks,
         };
+      }
+
+      function parseTitleArtistFromFilename(fileName, fallbackTitle) {
+        const clean = (fileName || '')
+          .replace(/\.(mid|midi|gp|gp3|gp4|gp5|gpx)$/i, '')
+          .replace(/_/g, ' ')
+          .trim();
+        if (!clean) return { title: fallbackTitle || '', artist: '' };
+        const parts = clean.split(/\s+[-—–]\s+/);
+        if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) {
+          return {
+            artist: parts[0].trim(),
+            title: parts.slice(1).join(' - ').trim(),
+          };
+        }
+        return { title: clean, artist: '' };
       }
 
       // ---------- 15B. MINIMAL PURE-JS ZIP READER FOR .gp (GUITAR PRO 7/8) ----------
@@ -8727,8 +9342,9 @@
           return el ? (el.textContent || '').trim() : '';
         };
 
-        const title = textOf(doc, 'Score > Title') || (fileName || 'Imported Guitar Pro').replace(/\.gp$/i, '');
-        const artist = textOf(doc, 'Score > Artist');
+        const fileMeta = parseTitleArtistFromFilename(fileName, 'Imported Guitar Pro');
+        const title = textOf(doc, 'Score > Title') || fileMeta.title;
+        const artist = textOf(doc, 'Score > Artist') || fileMeta.artist;
 
         // Initial BPM from MasterTrack Automations (pick earliest / first Tempo automation)
         let initialBpm = 120;
@@ -8963,6 +9579,8 @@
           isGuitarPro: true,
           hasMixedMeters,
           title: artist ? `${artist} — ${title}` : title,
+          songTitle: title,
+          songArtist: artist,
           bpm: initialBpm,
           beatsPerBar,
           totalBars: Math.max(1, Math.ceil((curBarStartBeat - 1e-6) / beatsPerBar)),
@@ -9022,9 +9640,10 @@
         }
 
         // 2. Score Info
-        const title = readIntByteSizeString() || (fileName || 'Imported Guitar Pro').replace(/\.gp[345]$/i, '');
+        const fileMeta = parseTitleArtistFromFilename(fileName, 'Imported Guitar Pro');
+        const title = readIntByteSizeString().trim() || fileMeta.title;
         readIntByteSizeString(); // subtitle
-        const artist = readIntByteSizeString();
+        const artist = readIntByteSizeString().trim() || fileMeta.artist;
         readIntByteSizeString(); // album
         if (version >= 500) {
           readIntByteSizeString(); // words
@@ -9391,6 +10010,8 @@
           isGuitarPro: true,
           hasMixedMeters,
           title: artist ? `${artist} — ${title}` : title,
+          songTitle: title,
+          songArtist: artist,
           bpm: initialBpm,
           beatsPerBar,
           totalBars: Math.max(1, Math.ceil((curBarStartBeat - 1e-6) / beatsPerBar)),
@@ -9602,6 +10223,13 @@
         const autoScale = document.getElementById('chkImportAutoScale').checked;
 
         stopTransport(true);
+        if (isAiCaptureActive()) cancelAiCaptureMode();
+
+        // Save song metadata (title & artist) for AI capture headers and project export
+        state.songMeta = {
+          title: (song.songTitle || song.title || '').trim(),
+          artist: (song.songArtist || '').trim(),
+        };
 
         // Clear all existing tracks
         for (const t of Object.values(state.tracks)) {
