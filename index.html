@@ -794,6 +794,7 @@
             <option value="pop_rock">Pop-Rock Chorus (4 Bars · I–V–vi–IV in C)</option>
             <option value="blues_rock">Blues-Rock Riff (2 Bars · E Blues)</option>
             <option value="rock_ballad">Rock Ballad (4 Bars · A Minor 6/8)</option>
+            <option value="major_chord_melody">Major Chord Melody (16 Bars · C Major · Blank Lead)</option>
           </select>
 
           <!-- Save / Load JSON & Import MIDI / Guitar Pro -->
@@ -7691,6 +7692,94 @@
               ...[62, 67].map(m => ({ midi: m, s: 21, d: 2.8 })),
             ],
           }
+        },
+        major_chord_melody: {
+          scaleRoot: 0, scaleType: 'major', bpm: 92, beatsPerBar: 4, loopBars: 16, quantizeBeats: 0.5,
+          activeInstrument: 'lead_guitar',
+          sections: [
+            { id: 'sec_cm_1', name: 'Theme A',     bar: 1 },
+            { id: 'sec_cm_2', name: 'Turnaround',  bar: 5 },
+            { id: 'sec_cm_3', name: 'Theme B',     bar: 9 },
+            { id: 'sec_cm_4', name: 'Resolution',  bar: 13 },
+          ],
+          tracks: (() => {
+            // 16-bar 4-part diatonic C Major chord melody on Rhythm Guitar (real playable 4-string voicings); Lead Guitar intentionally left blank
+            const voicings = [
+              // Bar 1: Cmaj7 -> C (I) | melody E4 -> G4 -> E4
+              { s: 0,    d: 1.9, notes: [[48,4],[55,2],[59,1],[64,0]] },
+              { s: 2,    d: 0.95, notes: [[48,4],[52,3],[59,1],[67,0]] },
+              { s: 3,    d: 0.95, notes: [[48,4],[52,3],[55,2],[64,0]] },
+              // Bar 2: Am7 -> Am11 (vi7) | melody G4 -> E4 -> D4
+              { s: 4,    d: 1.9, notes: [[45,4],[52,3],[60,1],[67,0]] },
+              { s: 6,    d: 0.95, notes: [[45,4],[55,2],[60,1],[64,0]] },
+              { s: 7,    d: 0.95, notes: [[45,4],[52,3],[55,2],[62,1]] },
+              // Bar 3: Fmaj7 -> F -> Fadd9 (IV) | melody E4 -> F4 -> G4
+              { s: 8,    d: 1.9, notes: [[41,5],[48,4],[57,2],[64,0]] },
+              { s: 10,   d: 0.95, notes: [[41,5],[57,2],[60,1],[65,0]] },
+              { s: 11,   d: 0.95, notes: [[41,5],[57,2],[60,1],[67,0]] },
+              // Bar 4: Gadd9 -> G -> G7 (V) | melody A4 -> G4 -> F4
+              { s: 12,   d: 1.45, notes: [[43,5],[50,3],[59,1],[69,0]] },
+              { s: 13.5, d: 1.45, notes: [[43,5],[50,3],[59,1],[67,0]] },
+              { s: 15,   d: 0.95, notes: [[43,5],[47,4],[50,3],[65,0]] },
+              // Bar 5: Em7 -> Em11 (iii7) | melody E4 -> G4 -> A4
+              { s: 16,   d: 1.45, notes: [[40,5],[47,4],[50,3],[64,0]] },
+              { s: 17.5, d: 1.45, notes: [[40,5],[47,4],[50,3],[67,0]] },
+              { s: 19,   d: 0.95, notes: [[40,5],[50,3],[55,2],[69,0]] },
+              // Bar 6: Am7 (vi7) | melody A4 -> G4 -> E4
+              { s: 20,   d: 1.45, notes: [[45,5],[55,3],[60,2],[69,0]] },
+              { s: 21.5, d: 1.45, notes: [[45,4],[52,3],[60,1],[67,0]] },
+              { s: 23,   d: 0.95, notes: [[45,4],[55,2],[60,1],[64,0]] },
+              // Bar 7: Dm7 -> Dm11 -> Dm7 (ii7) | melody F4 -> G4 -> A4
+              { s: 24,   d: 1.9, notes: [[50,3],[57,2],[60,1],[65,0]] },
+              { s: 26,   d: 0.95, notes: [[50,3],[57,2],[60,1],[67,0]] },
+              { s: 27,   d: 0.95, notes: [[50,3],[60,2],[65,1],[69,0]] },
+              // Bar 8: Gsus4 -> G7 (V7) | melody G4 -> F4 -> D4
+              { s: 28,   d: 1.9, notes: [[43,5],[50,3],[60,1],[67,0]] },
+              { s: 30,   d: 0.95, notes: [[43,5],[47,4],[50,3],[65,0]] },
+              { s: 31,   d: 0.95, notes: [[43,5],[47,4],[53,3],[62,1]] },
+              // Bar 9: Fmaj7 -> Fadd9 -> Fmaj7 (IV) | melody A4 -> G4 -> E4
+              { s: 32,   d: 1.45, notes: [[53,3],[60,2],[64,1],[69,0]] },
+              { s: 33.5, d: 1.45, notes: [[53,3],[57,2],[60,1],[67,0]] },
+              { s: 35,   d: 0.95, notes: [[53,3],[57,2],[60,1],[64,0]] },
+              // Bar 10: G -> Gadd9 -> G (V) | melody G4 -> A4 -> B4
+              { s: 36,   d: 1.45, notes: [[43,5],[50,3],[59,1],[67,0]] },
+              { s: 37.5, d: 1.45, notes: [[43,5],[50,3],[59,1],[69,0]] },
+              { s: 39,   d: 0.95, notes: [[55,3],[62,2],[67,1],[71,0]] },
+              // Bar 11: Am7 -> Am9 -> Am7 (vi7 climax) | melody C5 -> B4 -> A4
+              { s: 40,   d: 1.9, notes: [[45,5],[55,3],[64,1],[72,0]] },
+              { s: 42,   d: 0.95, notes: [[45,5],[55,3],[60,2],[71,0]] },
+              { s: 43,   d: 0.95, notes: [[45,5],[55,3],[60,2],[69,0]] },
+              // Bar 12: Em7 (iii7) | melody G4 -> E4 -> D4
+              { s: 44,   d: 1.9, notes: [[40,5],[47,4],[50,3],[67,0]] },
+              { s: 46,   d: 0.95, notes: [[40,5],[47,4],[50,3],[64,0]] },
+              { s: 47,   d: 0.95, notes: [[40,5],[47,4],[55,2],[62,1]] },
+              // Bar 13: Fmaj7 -> F -> F6 (IV) | melody E4 -> C4 -> D4
+              { s: 48,   d: 1.45, notes: [[53,3],[57,2],[60,1],[64,0]] },
+              { s: 49.5, d: 1.45, notes: [[41,5],[48,4],[57,2],[60,1]] },
+              { s: 51,   d: 0.95, notes: [[41,5],[48,4],[57,2],[62,1]] },
+              // Bar 14: Dm7 -> Dm9 (ii7) | melody F4 -> E4
+              { s: 52,   d: 1.9, notes: [[50,3],[57,2],[60,1],[65,0]] },
+              { s: 54,   d: 1.9, notes: [[50,3],[57,2],[60,1],[64,0]] },
+              // Bar 15: G -> G7 (V7) | melody G4 -> F4 -> D4
+              { s: 56,   d: 1.45, notes: [[43,5],[50,3],[59,1],[67,0]] },
+              { s: 57.5, d: 1.45, notes: [[43,5],[47,4],[50,3],[65,0]] },
+              { s: 59,   d: 0.95, notes: [[43,5],[47,4],[53,3],[62,1]] },
+              // Bar 16: Cmaj7 -> Cadd9 -> C (I home resolution) | melody E4 -> D4 -> C4
+              { s: 60,   d: 1.9, notes: [[48,4],[52,3],[59,1],[64,0]] },
+              { s: 62,   d: 0.95, notes: [[48,4],[52,3],[55,2],[62,1]] },
+              { s: 63,   d: 0.95, notes: [[48,4],[52,3],[55,2],[60,1]] },
+            ];
+            const rhythm = [];
+            voicings.forEach(v => {
+              v.notes.forEach(([midi, str]) => {
+                rhythm.push({ midi, s: v.s, d: v.d, str });
+              });
+            });
+            return {
+              lead_guitar: [],
+              rhythm_guitar: rhythm,
+            };
+          })(),
         }
       };
 
@@ -7700,6 +7789,7 @@
         pop_rock: 'Pop-Rock Chorus',
         blues_rock: 'Blues-Rock Riff',
         rock_ballad: 'Rock Ballad',
+        major_chord_melody: 'Major Chord Melody (4-Part Rhythm + Blank Lead)',
       };
 
       function loadStarterPreset(key) {
@@ -7737,15 +7827,19 @@
         Object.entries(preset.tracks).forEach(([instId, list], idx) => {
           if (idx === 0) firstInst = instId;
           if (!state.tracks[instId]) return;
-          state.tracks[instId].notes = list.map((n, i) => ({
-            id: `preset_${instId}_${i}`,
-            midi: n.midi,
-            startBeat: n.s,
-            durationBeats: n.d,
-            takeId: 0,
-          }));
+          state.tracks[instId].notes = list.map((n, i) => {
+            const obj = {
+              id: `preset_${instId}_${i}`,
+              midi: n.midi,
+              startBeat: n.s,
+              durationBeats: n.d,
+              takeId: 0,
+            };
+            if (typeof n.str === 'number') obj.stringIndex = n.str;
+            return obj;
+          });
         });
-        state.activeInstrument = firstInst;
+        state.activeInstrument = preset.activeInstrument || firstInst;
 
         syncControlsFromState();
         renderAll();
