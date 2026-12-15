@@ -636,7 +636,8 @@
       font-weight: 600;
     }
 
-    .btn-ai-capture.is-capture-copied {
+    .btn-ai-capture.is-capture-copied,
+    .btn-ai-capture-all.is-capture-copied {
       border-color: var(--success, #22c55e) !important;
       background: rgba(34, 197, 94, 0.16) !important;
       color: var(--success, #22c55e) !important;
@@ -1136,10 +1137,15 @@
           <button id="btnTogglePianoRoll" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition" title="Show or hide the interactive Piano-Roll note &amp; chord editor">
             <span>Piano Roll</span>
           </button>
-          <button id="btnMapCaptureForAi" type="button" class="btn-ai-capture inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition" title="Click to pick a start bar and end bar, then copy notes &amp; chords directly for an AI chat">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-            <span class="ai-capture-label">Capture for AI</span>
-          </button>
+          <div class="inline-flex items-center rounded-lg overflow-hidden border border-[var(--card-border)] bg-[var(--content)]">
+            <button id="btnMapCaptureForAi" type="button" class="btn-ai-capture inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium hover:bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition" title="Click to pick a start bar and end bar, then copy notes &amp; chords directly for an AI chat">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              <span class="ai-capture-label">Capture for AI</span>
+            </button>
+            <button id="btnMapCaptureWholeSong" type="button" class="btn-ai-capture-all inline-flex items-center px-2 py-1 text-xs font-medium border-l border-[var(--card-border)] hover:bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition" title="Copy the entire song (all bars) directly to clipboard for AI">
+              <span class="ai-capture-all-label">Whole Song</span>
+            </button>
+          </div>
           <button id="btnUndoTake" type="button" disabled="" class="px-2.5 py-1 rounded-lg text-xs bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition" title="Undo last recorded take, manual entry, or bar copy">
             Undo
           </button>
@@ -1334,10 +1340,15 @@
               <span>Scale Rows</span>
             </label>
 
-            <button id="btnCaptureForAi" type="button" class="btn-ai-capture inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition" title="Click to pick a start bar and end bar, then copy notes &amp; chords directly for an AI chat">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-              <span class="ai-capture-label">Capture for AI</span>
-            </button>
+            <div class="inline-flex items-center rounded-md overflow-hidden border border-[var(--border)] bg-[var(--content)]">
+              <button id="btnCaptureForAi" type="button" class="btn-ai-capture inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium hover:bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition" title="Click to pick a start bar and end bar, then copy notes &amp; chords directly for an AI chat">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                <span class="ai-capture-label">Capture for AI</span>
+              </button>
+              <button id="btnCaptureWholeSong" type="button" class="btn-ai-capture-all inline-flex items-center px-1.5 py-0.5 text-xs font-medium border-l border-[var(--border)] hover:bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition" title="Copy the entire song (all bars) directly to clipboard for AI">
+                <span class="ai-capture-all-label">Whole Song</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -4102,9 +4113,10 @@
       }
 
       /* =========================================================================
-       * 7A-2. CLICK-TO-CAPTURE SECTION FOR AI (DIRECT CLIPBOARD EXPORT)
+       * 7A-2. CLICK-TO-CAPTURE SECTION / WHOLE SONG FOR AI (DIRECT CLIPBOARD EXPORT)
        * ========================================================================= */
       const DEFAULT_AI_THEORY_PROMPT = 'Explain the music theory behind this section of music.';
+      const DEFAULT_AI_SONG_PROMPT = 'Explain the music theory behind this song.';
 
       function isAiCaptureActive() {
         return state.aiCapture && (state.aiCapture.mode === 'pick_start' || state.aiCapture.mode === 'pick_end');
@@ -4172,6 +4184,8 @@
         const cap = state.aiCapture;
         const active = isAiCaptureActive();
         const copied = !active && Boolean(cap.copiedRange);
+        const copiedFullSong = copied && Boolean(cap.copiedRange.fullSong);
+        const copiedSection = copied && !copiedFullSong;
         if (document.body) {
           document.body.classList.toggle('ai-capture-mode', active);
         }
@@ -4181,7 +4195,7 @@
           label = 'Pick Start Bar…';
         } else if (cap.mode === 'pick_end') {
           label = `Bar ${cap.startBar} → Pick End…`;
-        } else if (copied) {
+        } else if (copiedSection) {
           const r = cap.copiedRange;
           label = r.startBar === r.endBar
             ? `Copied Bar ${r.startBar}! ✓`
@@ -4190,18 +4204,28 @@
 
         document.querySelectorAll('.btn-ai-capture').forEach(btn => {
           btn.classList.toggle('is-capture-active', active);
-          btn.classList.toggle('is-capture-copied', copied);
+          btn.classList.toggle('is-capture-copied', copiedSection);
           const span = btn.querySelector('.ai-capture-label');
           if (span) span.textContent = label;
+        });
+
+        const allLabel = copiedFullSong ? 'Copied Song! ✓' : 'Whole Song';
+        document.querySelectorAll('.btn-ai-capture-all').forEach(btn => {
+          btn.classList.toggle('is-capture-copied', copiedFullSong);
+          const span = btn.querySelector('.ai-capture-all-label');
+          if (span) span.textContent = allLabel;
         });
 
         const readout = document.getElementById('prHoverReadout');
         if (readout) {
           if (cap.mode === 'pick_start') {
-            readout.textContent = 'AI Capture: Click any bar to set Start Bar (Esc to cancel)';
+            readout.textContent = 'AI Capture: Click any bar to set Start Bar (or click Whole Song · Esc to cancel)';
           } else if (cap.mode === 'pick_end') {
             readout.textContent = `AI Capture: Start = Bar ${cap.startBar} · Click any bar to set End Bar & copy`;
-          } else if (copied) {
+          } else if (copiedFullSong) {
+            const r = cap.copiedRange;
+            readout.textContent = `Copied full song (Bars ${r.startBar}–${r.endBar}) to clipboard for AI — ready to paste!`;
+          } else if (copiedSection) {
             const r = cap.copiedRange;
             const rangeTxt = r.startBar === r.endBar ? `Bar ${r.startBar}` : `Bars ${r.startBar}–${r.endBar}`;
             readout.textContent = `Copied ${rangeTxt} to clipboard for AI — ready to paste!`;
@@ -4311,12 +4335,13 @@
         return names;
       }
 
-      function buildAiSectionSummary(barA, barB) {
+      function buildAiSectionSummary(barA, barB, opts = {}) {
         const startBar = Math.max(1, Math.min(state.loopBars, Math.min(barA, barB)));
         const endBar = Math.max(startBar, Math.min(state.loopBars, Math.max(barA, barB)));
         const startBeat = (startBar - 1) * state.beatsPerBar;
         const endBeat = endBar * state.beatsPerBar;
         const barCount = endBar - startBar + 1;
+        const isFullSong = Boolean(opts && opts.fullSong);
 
         const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
         const scaleDef = SCALES[state.scaleType] || SCALES.major;
@@ -4329,14 +4354,20 @@
         const barRangeLabel = startBar === endBar ? `Bar ${startBar}` : `Bars ${startBar}–${endBar}`;
 
         const lines = [];
-        lines.push('## Music Theory Section Capture');
+        lines.push(isFullSong ? '## Music Theory Full Song Capture' : '## Music Theory Section Capture');
         const songTitle = (state.songMeta && state.songMeta.title || '').trim();
         const songArtist = (state.songMeta && state.songMeta.artist || '').trim();
         if (songTitle) lines.push(`- **Song:** ${songTitle}`);
         if (songArtist) lines.push(`- **Artist:** ${songArtist}`);
 
         const overlappingSections = getSectionsCoveringRange(startBar, endBar);
-        if (overlappingSections.length) {
+        if (isFullSong) {
+          if (overlappingSections.length) {
+            lines.push(`- **Sections:** ${overlappingSections.join(' → ')} (Full Song, ${barRangeLabel})`);
+          } else {
+            lines.push(`- **Range:** Full Song (${barRangeLabel})`);
+          }
+        } else if (overlappingSections.length) {
           lines.push(`- **Section:** ${overlappingSections.join(' → ')} (${barRangeLabel})`);
         } else {
           lines.push(`- **Range:** ${barRangeLabel}`);
@@ -4502,9 +4533,38 @@
         }
 
         lines.push('');
-        lines.push(DEFAULT_AI_THEORY_PROMPT);
+        lines.push(isFullSong ? DEFAULT_AI_SONG_PROMPT : DEFAULT_AI_THEORY_PROMPT);
 
         return lines.join('\n');
+      }
+
+      function copyAiRangeToClipboard(barA, barB, opts = {}) {
+        const sBar = Math.max(1, Math.min(state.loopBars, Math.min(barA, barB)));
+        const eBar = Math.max(sBar, Math.min(state.loopBars, Math.max(barA, barB)));
+        const fullSong = Boolean(opts && opts.fullSong);
+        const summary = buildAiSectionSummary(sBar, eBar, { fullSong });
+        copyTextToClipboard(summary);
+
+        state.aiCapture.mode = 'idle';
+        state.aiCapture.startBar = null;
+        state.aiCapture.copiedRange = { startBar: sBar, endBar: eBar, fullSong };
+        syncAiCaptureUI();
+
+        if (state.aiCapture.feedbackTimer) clearTimeout(state.aiCapture.feedbackTimer);
+        state.aiCapture.feedbackTimer = setTimeout(() => {
+          state.aiCapture.feedbackTimer = null;
+          if (!isAiCaptureActive()) {
+            state.aiCapture.copiedRange = null;
+            syncAiCaptureUI();
+          }
+        }, 2600);
+        return summary;
+      }
+
+      function captureWholeSongForAi() {
+        const ghostLayer = document.getElementById('pianoRollGhostLayer');
+        if (ghostLayer) ghostLayer.innerHTML = '';
+        return copyAiRangeToClipboard(1, state.loopBars, { fullSong: true });
       }
 
       function handleAiCaptureBarPick(barNum) {
@@ -4518,22 +4578,7 @@
         if (state.aiCapture.mode === 'pick_end') {
           const sBar = Math.min(state.aiCapture.startBar, clamped);
           const eBar = Math.max(state.aiCapture.startBar, clamped);
-          const summary = buildAiSectionSummary(sBar, eBar);
-          copyTextToClipboard(summary);
-
-          state.aiCapture.mode = 'idle';
-          state.aiCapture.startBar = null;
-          state.aiCapture.copiedRange = { startBar: sBar, endBar: eBar };
-          syncAiCaptureUI();
-
-          if (state.aiCapture.feedbackTimer) clearTimeout(state.aiCapture.feedbackTimer);
-          state.aiCapture.feedbackTimer = setTimeout(() => {
-            state.aiCapture.feedbackTimer = null;
-            if (!isAiCaptureActive()) {
-              state.aiCapture.copiedRange = null;
-              syncAiCaptureUI();
-            }
-          }, 2600);
+          copyAiRangeToClipboard(sBar, eBar, { fullSong: false });
         }
       }
 
@@ -6712,9 +6757,12 @@
         scrollPianoRollToBeat(targetBeat, { align: 'left' });
       });
 
-      // Wire both "Capture for AI" buttons (Song Map bar + Piano Roll toolbar)
+      // Wire both "Capture for AI" and "Whole Song" buttons (Song Map bar + Piano Roll toolbar)
       document.querySelectorAll('.btn-ai-capture').forEach(btn => {
         btn.addEventListener('click', toggleAiCaptureMode);
+      });
+      document.querySelectorAll('.btn-ai-capture-all').forEach(btn => {
+        btn.addEventListener('click', captureWholeSongForAi);
       });
 
       // Piano Roll / Guitar TAB / Drum Grid Hover (ghost preview) & Click-to-Insert
