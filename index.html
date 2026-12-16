@@ -1036,17 +1036,22 @@
             <span class="text-xs font-medium text-[var(--muted-foreground)]">Scale</span>
             <select id="scaleRootSelect" aria-label="Scale root note" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
               <option value="0">C</option>
-              <option value="1">C♯ / D♭</option>
+              <option value="1:sharp">C♯</option>
+              <option value="1:flat">D♭</option>
               <option value="2">D</option>
-              <option value="3">E♭</option>
+              <option value="3:sharp">D♯</option>
+              <option value="3:flat">E♭</option>
               <option value="4">E</option>
               <option value="5">F</option>
-              <option value="6">F♯ / G♭</option>
+              <option value="6:sharp">F♯</option>
+              <option value="6:flat">G♭</option>
               <option value="7">G</option>
-              <option value="8">A♭</option>
+              <option value="8:sharp">G♯</option>
+              <option value="8:flat">A♭</option>
               <option value="9">A</option>
-              <option value="10">B♭</option>
+              <option value="10:flat">B♭</option>
               <option value="11">B</option>
+              <option value="11:flat">C♭</option>
             </select>
             <select id="scaleTypeSelect" aria-label="Scale or mode type" class="px-2.5 py-1 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
               <optgroup label="Diatonic Modes">
@@ -1649,6 +1654,51 @@
         { intervals: [0, 5, 7, 10],      suffix: '7sus4',   label: 'Dominant 7sus4' },
       ];
 
+      const LETTER_NAMES   = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+      const LETTER_BASE_PC = [0, 2, 4, 5, 7, 9, 11];
+
+      // Readable single-accidental chromatic lookup tables (never double-sharps or double-flats)
+      const SHARP_SPELLINGS = [
+        { letterIdx: 0, acc: 0, name: 'C'  },
+        { letterIdx: 0, acc: 1, name: 'C♯' },
+        { letterIdx: 1, acc: 0, name: 'D'  },
+        { letterIdx: 1, acc: 1, name: 'D♯' },
+        { letterIdx: 2, acc: 0, name: 'E'  },
+        { letterIdx: 3, acc: 0, name: 'F'  },
+        { letterIdx: 3, acc: 1, name: 'F♯' },
+        { letterIdx: 4, acc: 0, name: 'G'  },
+        { letterIdx: 4, acc: 1, name: 'G♯' },
+        { letterIdx: 5, acc: 0, name: 'A'  },
+        { letterIdx: 5, acc: 1, name: 'A♯' },
+        { letterIdx: 6, acc: 0, name: 'B'  },
+      ];
+      const FLAT_SPELLINGS = [
+        { letterIdx: 0, acc: 0,  name: 'C'  },
+        { letterIdx: 1, acc: -1, name: 'D♭' },
+        { letterIdx: 1, acc: 0,  name: 'D'  },
+        { letterIdx: 2, acc: -1, name: 'E♭' },
+        { letterIdx: 2, acc: 0,  name: 'E'  },
+        { letterIdx: 3, acc: 0,  name: 'F'  },
+        { letterIdx: 4, acc: -1, name: 'G♭' },
+        { letterIdx: 4, acc: 0,  name: 'G'  },
+        { letterIdx: 5, acc: -1, name: 'A♭' },
+        { letterIdx: 5, acc: 0,  name: 'A'  },
+        { letterIdx: 6, acc: -1, name: 'B♭' },
+        { letterIdx: 6, acc: 0,  name: 'B'  },
+      ];
+
+      // Underlying 7-letter degree positions for non-7-note subset scales
+      const SCALE_DEGREE_LETTERS = {
+        pentMajor:  [0, 1, 2, 4, 5],
+        pentMinor:  [0, 2, 3, 4, 6],
+        blues:      [0, 2, 3, 4, 4, 6],
+        majorBlues: [0, 1, 2, 2, 4, 5],
+        hirajoshi:  [0, 1, 2, 4, 5],
+        insen:      [0, 1, 3, 4, 6],
+      };
+
+      const keySpellingCache = new Map();
+
       function useFlatsForScale(root, scaleKey) {
         if (FLAT_ROOTS.has(root)) return true;
         const FLAT_LEANING = [
@@ -1662,14 +1712,171 @@
         return false;
       }
 
-      function pcName(pc, preferFlat) {
-        const idx = ((pc % 12) + 12) % 12;
-        return preferFlat ? FLAT_NAMES[idx] : SHARP_NAMES[idx];
+      function evaluateScaleSpellingFromTonic(tonicEntry, root, scaleKey) {
+        const scale = SCALES[scaleKey] || SCALES.major;
+        const ivs = scale.intervals;
+        const n = ivs.length;
+        const letterOffsets = n === 7 ? [0, 1, 2, 3, 4, 5, 6] : (SCALE_DEGREE_LETTERS[scaleKey] || null);
+        const fallbackFlat = tonicEntry.acc < 0 ? true : tonicEntry.acc > 0 ? false : useFlatsForScale(root, scaleKey);
+
+        let doubleAccCount = 0;
+        let sharpCount = 0;
+        let flatCount = 0;
+        const rawDegrees = [];
+
+        for (let d = 0; d < n; d++) {
+          const pc = ((root + ivs[d]) % 12 + 12) % 12;
+          let letterIdx = null;
+          let acc = 0;
+
+          if (d === 0) {
+            letterIdx = tonicEntry.letterIdx;
+            acc = tonicEntry.acc;
+          } else if (letterOffsets) {
+            const targetLetter = (tonicEntry.letterIdx + letterOffsets[d]) % 7;
+            let diff = ((pc - LETTER_BASE_PC[targetLetter]) % 12 + 12) % 12;
+            if (diff > 6) diff -= 12;
+            if (Math.abs(diff) <= 1) {
+              letterIdx = targetLetter;
+              acc = diff;
+            } else {
+              // Avoid double-sharps / double-flats (e.g., F𝄪 or B𝄫): fall back to readable single accidental
+              doubleAccCount++;
+              const fb = fallbackFlat ? FLAT_SPELLINGS[pc] : SHARP_SPELLINGS[pc];
+              letterIdx = fb.letterIdx;
+              acc = fb.acc;
+            }
+          } else {
+            const fb = fallbackFlat ? FLAT_SPELLINGS[pc] : SHARP_SPELLINGS[pc];
+            letterIdx = fb.letterIdx;
+            acc = fb.acc;
+          }
+
+          if (acc > 0) sharpCount++;
+          else if (acc < 0) flatCount++;
+
+          const name = LETTER_NAMES[letterIdx] + (acc === 1 ? '♯' : acc === -1 ? '♭' : '');
+          rawDegrees.push({ pc, degree: d + 1, degIdx: d, letterIdx, acc, name });
+        }
+
+        const preferFlat = flatCount > sharpCount
+          ? true
+          : sharpCount > flatCount
+            ? false
+            : fallbackFlat;
+
+        return {
+          tonic: { letterIdx: tonicEntry.letterIdx, acc: tonicEntry.acc, name: rawDegrees[0].name },
+          scaleDegrees: rawDegrees,
+          preferFlat,
+          doubleAccCount,
+          accCount: sharpCount + flatCount,
+        };
       }
 
-      function midiToName(midi, preferFlat = false) {
-        const oct = Math.floor(midi / 12) - 1;
-        return pcName(midi % 12, preferFlat) + oct;
+      function getKeySpelling(root, scaleKey, rootAccPref = null) {
+        const cleanRoot = ((root % 12) + 12) % 12;
+        const cleanScale = SCALES[scaleKey] ? scaleKey : 'major';
+        const cleanPref = (rootAccPref === 'sharp' || rootAccPref === 'flat') ? rootAccPref : null;
+        const cacheKey = `${cleanRoot}|${cleanScale}|${cleanPref || 'auto'}`;
+        if (keySpellingCache.has(cacheKey)) return keySpellingCache.get(cacheKey);
+
+        const isNatural = LETTER_BASE_PC.includes(cleanRoot);
+        let chosen = null;
+
+        if (isNatural) {
+          let tonicEntry;
+          if (cleanRoot === 11 && cleanPref === 'flat') {
+            tonicEntry = { letterIdx: 0, acc: -1, name: 'C♭' };
+          } else if (cleanRoot === 0 && cleanPref === 'sharp') {
+            tonicEntry = { letterIdx: 6, acc: 1, name: 'B♯' };
+          } else if (cleanRoot === 5 && cleanPref === 'sharp') {
+            tonicEntry = { letterIdx: 2, acc: 1, name: 'E♯' };
+          } else if (cleanRoot === 4 && cleanPref === 'flat') {
+            tonicEntry = { letterIdx: 3, acc: -1, name: 'F♭' };
+          } else {
+            const lIdx = LETTER_BASE_PC.indexOf(cleanRoot);
+            tonicEntry = { letterIdx: lIdx, acc: 0, name: LETTER_NAMES[lIdx] };
+          }
+          chosen = evaluateScaleSpellingFromTonic(tonicEntry, cleanRoot, cleanScale);
+        } else {
+          const sharpCand = evaluateScaleSpellingFromTonic(SHARP_SPELLINGS[cleanRoot], cleanRoot, cleanScale);
+          const flatCand  = evaluateScaleSpellingFromTonic(FLAT_SPELLINGS[cleanRoot], cleanRoot, cleanScale);
+          if (cleanPref === 'sharp') {
+            chosen = sharpCand;
+          } else if (cleanPref === 'flat') {
+            chosen = flatCand;
+          } else if (sharpCand.doubleAccCount !== flatCand.doubleAccCount) {
+            chosen = sharpCand.doubleAccCount < flatCand.doubleAccCount ? sharpCand : flatCand;
+          } else if (sharpCand.accCount !== flatCand.accCount) {
+            chosen = sharpCand.accCount < flatCand.accCount ? sharpCand : flatCand;
+          } else {
+            chosen = useFlatsForScale(cleanRoot, cleanScale) ? flatCand : sharpCand;
+          }
+        }
+
+        // Build full 12-tone lookup: diatonic scale tones use 7-letter spelling; out-of-scale tones use key's sharp/flat bias (capped at single accidentals)
+        const chromaticBase = chosen.preferFlat ? FLAT_SPELLINGS : SHARP_SPELLINGS;
+        const byPc = chromaticBase.map((entry, pc) => ({
+          pc,
+          letterIdx: entry.letterIdx,
+          acc: entry.acc,
+          name: entry.name,
+          inScale: false,
+          degree: null,
+          degIdx: -1,
+        }));
+        const scalePcSet = new Set();
+        for (const deg of chosen.scaleDegrees) {
+          scalePcSet.add(deg.pc);
+          byPc[deg.pc] = {
+            pc: deg.pc,
+            letterIdx: deg.letterIdx,
+            acc: deg.acc,
+            name: deg.name,
+            inScale: true,
+            degree: deg.degree,
+            degIdx: deg.degIdx,
+          };
+        }
+
+        const result = {
+          root: cleanRoot,
+          scaleKey: cleanScale,
+          rootAccPref: cleanPref,
+          tonic: chosen.tonic,
+          preferFlat: chosen.preferFlat,
+          scaleDegrees: chosen.scaleDegrees,
+          scalePcSet,
+          byPc,
+        };
+        keySpellingCache.set(cacheKey, result);
+        return result;
+      }
+
+      function getActiveKeySpelling() {
+        return getKeySpelling(state.scaleRoot, state.scaleType, state.scaleRootAcc);
+      }
+
+      function spellPcEntry(pc, preferFlatOrSpelling) {
+        const idx = ((pc % 12) + 12) % 12;
+        if (preferFlatOrSpelling && typeof preferFlatOrSpelling === 'object' && preferFlatOrSpelling.byPc) {
+          return preferFlatOrSpelling.byPc[idx];
+        }
+        if (preferFlatOrSpelling === undefined && typeof state !== 'undefined') {
+          return getActiveKeySpelling().byPc[idx];
+        }
+        return preferFlatOrSpelling ? FLAT_SPELLINGS[idx] : SHARP_SPELLINGS[idx];
+      }
+
+      function pcName(pc, preferFlatOrSpelling) {
+        return spellPcEntry(pc, preferFlatOrSpelling).name;
+      }
+
+      function midiToName(midi, preferFlatOrSpelling) {
+        const entry = spellPcEntry(midi, preferFlatOrSpelling);
+        const oct = Math.round((midi - LETTER_BASE_PC[entry.letterIdx] - entry.acc) / 12) - 1;
+        return entry.name + oct;
       }
 
       function midiToFreq(midi) {
@@ -1777,7 +1984,7 @@
 
       function buildDiatonicChords(root, scaleKey, useSevenths) {
         const scale = SCALES[scaleKey];
-        const preferFlat = useFlatsForScale(root, scaleKey);
+        const spelling = getKeySpelling(root, scaleKey, (typeof state !== 'undefined' && state.scaleRoot === root) ? state.scaleRootAcc : null);
         const ivs = scale.intervals;
         const n = ivs.length;
         const ROMAN_UPPER = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
@@ -1793,7 +2000,7 @@
             const mRoot = baseOctaveMidi + semi;
             const intervals = useSevenths ? [0, 4, 8, 10] : [0, 4, 8];
             const notes = intervals.map(iv => mRoot + iv).map(m => m > 76 ? m - 12 : m);
-            const rootName = pcName(pc, preferFlat);
+            const rootName = pcName(pc, spelling);
             return {
               degree: deg + 1,
               roman: useSevenths ? `${ROMAN_UPPER[deg]}+7` : `${ROMAN_UPPER[deg]}+`,
@@ -1817,7 +2024,7 @@
               intervals = [0, 4, 8];
             }
             const notes = intervals.map(iv => mRoot + iv).map(m => m > 76 ? m - 12 : m);
-            const rootName = pcName(pc, preferFlat);
+            const rootName = pcName(pc, spelling);
             const { symbol, suffix } = labelIntervalsAsChord(rootName, intervals);
             const isMin = suffix.startsWith('m') && !suffix.startsWith('maj');
             return { degree: deg + 1, roman: `${isMin ? ROMAN_LOWER[deg] : ROMAN_UPPER[deg]}`, symbol, notes };
@@ -1838,7 +2045,7 @@
               intervals = useSevenths && hasRel(pc, 9) ? [0, 3, 6, 9] : [0, 3, 6];
             }
             const notes = intervals.map(iv => mRoot + iv).map(m => m > 76 ? m - 12 : m);
-            const rootName = pcName(pc, preferFlat);
+            const rootName = pcName(pc, spelling);
             const { symbol, suffix } = labelIntervalsAsChord(rootName, intervals);
             const isLow = suffix.startsWith('m') && !suffix.startsWith('maj') || suffix.startsWith('dim');
             let roman = isLow ? ROMAN_LOWER[deg] : ROMAN_UPPER[deg];
@@ -1918,7 +2125,7 @@
               else roman += '7';
             }
 
-            const rootName = pcName((root + semi) % 12, preferFlat);
+            const rootName = spelling.scaleDegrees[deg] ? spelling.scaleDegrees[deg].name : pcName((root + semi) % 12, spelling);
             const symbol = useSevenths
               ? `${rootName}${seventhLabel}`
               : `${rootName}${quality === '°' ? 'dim' : quality === '+' ? 'aug' : quality}`;
@@ -1947,7 +2154,7 @@
             intervals = useSevenths ? [0, third, 7, 10] : [0, third, 7];
           }
           const notes = intervals.map(iv => mRoot + iv).map(m => m > 76 ? m - 12 : m);
-          const rootName = pcName(pc, preferFlat);
+          const rootName = spelling.scaleDegrees[deg] ? spelling.scaleDegrees[deg].name : pcName(pc, spelling);
           const { symbol } = labelIntervalsAsChord(rootName, intervals);
           return { degree: deg + 1, roman: `${deg + 1}`, symbol, notes };
         });
@@ -2852,6 +3059,7 @@
       const state = {
         // Music Theory Explorer
         scaleRoot: 0,
+        scaleRootAcc: null, // null (auto) | 'sharp' | 'flat'
         scaleType: 'major',
         highlightScale: true,
         useSevenths: false,
@@ -3531,7 +3739,7 @@
         const totalKeys = state.keySpan; // 25 (2 octaves) or 37 (3 octaves, matches Starrykey-37 Play)
         container.style.minWidth = totalKeys === 37 ? '940px' : '660px';
         const octavesCount = totalKeys === 37 ? 3 : 2;
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const spelling = getActiveKeySpelling();
         const scaleIntervals = SCALES[state.scaleType].intervals;
         const scaleSet = new Set(scaleIntervals.map(iv => (state.scaleRoot + iv) % 12));
         const degreeMap = new Map(scaleIntervals.map((iv, idx) => [(state.scaleRoot + iv) % 12, idx + 1]));
@@ -3557,7 +3765,7 @@
           el.type = 'button';
           el.className = 'white-key';
           el.dataset.midi = String(midi);
-          el.setAttribute('aria-label', midiToName(midi, preferFlat));
+          el.setAttribute('aria-label', midiToName(midi, spelling));
 
           if (state.highlightScale && scaleSet.has(pc)) {
             el.classList.add('in-scale');
@@ -3584,7 +3792,7 @@
 
           const lbl = document.createElement('span');
           lbl.className = 'text-xs font-medium leading-none pointer-events-none';
-          lbl.textContent = pc === 0 ? midiToName(midi, preferFlat) : pcName(pc, preferFlat);
+          lbl.textContent = pc === 0 ? midiToName(midi, spelling) : pcName(pc, spelling);
           el.appendChild(lbl);
 
           attachKeyEvents(el, midi);
@@ -3598,7 +3806,7 @@
           el.type = 'button';
           el.className = 'black-key';
           el.dataset.midi = String(midi);
-          el.setAttribute('aria-label', midiToName(midi, preferFlat));
+          el.setAttribute('aria-label', midiToName(midi, spelling));
 
           let fineOffset = 0;
           if (pc === 1 || pc === 6) fineOffset = -0.06;
@@ -3755,6 +3963,9 @@
 
       const ROMAN_SEMITONE_UPPER = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♯IV', 'V', '♭VI', 'VI', '♭VII', 'VII'];
       const ROMAN_SEMITONE_LOWER = ['i', '♭ii', 'ii', '♭iii', 'iii', 'iv', '♯iv', 'v', '♭vi', 'vi', '♭vii', 'vii'];
+      const ROMAN_DEGREE_UPPER   = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+      const ROMAN_DEGREE_LOWER   = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
+      const MAJOR_REF_INTERVALS  = [0, 2, 4, 5, 7, 9, 11];
 
       let songChordSegments = [];        // merged spans: { startBeat, endBeat, symbol, label, roman, isBorrowed, rootPc, bassPc, voicingMidis, tonePcs }
       let cachedOverviewChordEls = [];
@@ -3788,11 +3999,29 @@
         };
       }
 
-      function formatRomanForChord(rootPc, tpl, scaleRoot, scalePcSet) {
-        const semi = ((rootPc - scaleRoot) % 12 + 12) % 12;
-        const base = tpl.minorCase ? ROMAN_SEMITONE_LOWER[semi] : ROMAN_SEMITONE_UPPER[semi];
+      function formatRomanForChord(rootPc, tpl, keySpelling) {
+        const cleanRootPc = ((rootPc % 12) + 12) % 12;
+        const scaleRoot = keySpelling.root;
+        const scalePcSet = keySpelling.scalePcSet;
+        const scaleDef = SCALES[keySpelling.scaleKey] || SCALES.major;
+        const entry = keySpelling.byPc[cleanRootPc];
+
+        let base;
+        if (scaleDef.intervals.length === 7 && entry && entry.inScale && entry.degIdx >= 0 && entry.degIdx < 7) {
+          const degIdx = entry.degIdx;
+          const delta = scaleDef.intervals[degIdx] - MAJOR_REF_INTERVALS[degIdx];
+          const accPrefix = delta === -1 ? '♭' : delta === 1 ? '♯' : delta === -2 ? '♭♭' : delta === 2 ? '♯♯' : '';
+          base = accPrefix + (tpl.minorCase ? ROMAN_DEGREE_LOWER[degIdx] : ROMAN_DEGREE_UPPER[degIdx]);
+        } else {
+          const semi = ((cleanRootPc - scaleRoot) % 12 + 12) % 12;
+          if (semi === 6 && keySpelling.preferFlat) {
+            base = tpl.minorCase ? '♭v' : '♭V';
+          } else {
+            base = tpl.minorCase ? ROMAN_SEMITONE_LOWER[semi] : ROMAN_SEMITONE_UPPER[semi];
+          }
+        }
         const roman = `${base}${tpl.romanSuffix}`;
-        const isDiatonic = tpl.intervals.every(iv => scalePcSet.has((rootPc + iv) % 12));
+        const isDiatonic = tpl.intervals.every(iv => scalePcSet.has((cleanRootPc + iv) % 12));
         return { roman, isBorrowed: !isDiatonic };
       }
 
@@ -3807,7 +4036,8 @@
         return [...new Set(all)].sort((a, b) => a - b);
       }
 
-      function analyzeChordInWindow(winStart, winEnd, trackEntries, preferFlat, scaleRoot, scalePcSet) {
+      function analyzeChordInWindow(winStart, winEnd, trackEntries, keySpelling) {
+        const scalePcSet = keySpelling.scalePcSet;
         const pcWeights = new Float64Array(12);
         const bassWeights = new Float64Array(12);
         let totalWeight = 0;
@@ -3860,8 +4090,8 @@
 
         if (significantPcs.length === 1) {
           const rootPc = bassPc >= 0 ? bassPc : topPc;
-          const rootStr = pcName(rootPc, preferFlat);
-          const { roman, isBorrowed } = formatRomanForChord(rootPc, { intervals: [0], minorCase: false, romanSuffix: '' }, scaleRoot, scalePcSet);
+          const rootStr = pcName(rootPc, keySpelling);
+          const { roman, isBorrowed } = formatRomanForChord(rootPc, { intervals: [0], minorCase: false, romanSuffix: '' }, keySpelling);
           return {
             symbol: rootStr,
             label: 'Single Tone / Unison',
@@ -3915,10 +4145,10 @@
 
         if (!best) return null;
         const { rootPc, tpl } = best;
-        const rootStr = pcName(rootPc, preferFlat);
+        const rootStr = pcName(rootPc, keySpelling);
         const showSlash = bassPc >= 0 && bassPc !== rootPc && bassTotal > 0.12 && tpl.intervals.includes(((bassPc - rootPc) + 12) % 12);
-        const slash = showSlash ? `/${pcName(bassPc, preferFlat)}` : '';
-        const { roman, isBorrowed } = formatRomanForChord(rootPc, tpl, scaleRoot, scalePcSet);
+        const slash = showSlash ? `/${pcName(bassPc, keySpelling)}` : '';
+        const { roman, isBorrowed } = formatRomanForChord(rootPc, tpl, keySpelling);
         const tonePcs = tpl.intervals.map(iv => (rootPc + iv) % 12);
         return {
           symbol: `${rootStr}${tpl.suffix}${slash}`,
@@ -3937,9 +4167,8 @@
         const winBeats = state.theory.cadence === 'half'
           ? Math.max(1, state.beatsPerBar / 2)
           : state.beatsPerBar;
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const spelling = getActiveKeySpelling();
         const scale = SCALES[state.scaleType];
-        const scalePcSet = new Set(scale.intervals.map(iv => (state.scaleRoot + iv) % 12));
 
         const weightsMap = getTheoryTrackWeights();
         const trackEntries = [];
@@ -3954,7 +4183,7 @@
         for (let b = 0; b < totalBeats - 1e-4; b += winBeats) {
           const endB = Math.min(totalBeats, b + winBeats);
           const chord = trackEntries.length
-            ? analyzeChordInWindow(b, endB, trackEntries, preferFlat, state.scaleRoot, scalePcSet)
+            ? analyzeChordInWindow(b, endB, trackEntries, spelling)
             : null;
           rawWindows.push({ startBeat: b, endBeat: endB, chord });
         }
@@ -3977,7 +4206,7 @@
 
         const scaleBadge = document.getElementById('overviewScaleBadge');
         if (scaleBadge) {
-          scaleBadge.textContent = `${pcName(state.scaleRoot, preferFlat)} ${scale.name.split(' ')[0]}`;
+          scaleBadge.textContent = `${spelling.tonic.name} ${scale.name.split(' ')[0]}`;
         }
 
         renderOverviewChordStrip();
@@ -4019,7 +4248,7 @@
           return;
         }
         const totalBeats = getLoopBeats();
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const spelling = getActiveKeySpelling();
         const frag = document.createDocumentFragment();
 
         for (let i = 0; i < songChordSegments.length; i++) {
@@ -4033,7 +4262,7 @@
           el.dataset.chordIdx = String(i);
           const startBar = Math.floor(seg.startBeat / state.beatsPerBar) + 1;
           const endBar = Math.max(startBar, Math.ceil(seg.endBeat / state.beatsPerBar));
-          const tones = seg.tonePcs.map(pc => pcName(pc, preferFlat)).join(' · ');
+          const tones = seg.tonePcs.map(pc => pcName(pc, spelling)).join(' · ');
           el.title = `${seg.symbol} (${seg.roman}${seg.isBorrowed ? ' · Borrowed' : ''}) · ${seg.label}\nTones: ${tones} · Bar ${startBar}${endBar > startBar ? `–${endBar}` : ''}\nClick to jump · Shift+click to audition`;
           el.innerHTML = `<span class="chord-sym">${seg.symbol}</span><span class="chord-roman">${seg.roman}</span>`;
           cachedOverviewChordEls.push(el);
@@ -4050,7 +4279,7 @@
         cachedPrChordEls = [];
         if (!songChordSegments.length) return;
 
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const spelling = getActiveKeySpelling();
         const frag = document.createDocumentFragment();
         for (let i = 0; i < songChordSegments.length; i++) {
           const seg = songChordSegments[i];
@@ -4063,7 +4292,7 @@
           el.dataset.chordIdx = String(i);
           const startBar = Math.floor(seg.startBeat / state.beatsPerBar) + 1;
           const endBar = Math.max(startBar, Math.ceil(seg.endBeat / state.beatsPerBar));
-          const tones = seg.tonePcs.map(pc => pcName(pc, preferFlat)).join(' · ');
+          const tones = seg.tonePcs.map(pc => pcName(pc, spelling)).join(' · ');
           el.title = `${seg.symbol} (${seg.roman}${seg.isBorrowed ? ' · Borrowed' : ''}) · ${seg.label}\nTones: ${tones} · Bar ${startBar}${endBar > startBar ? `–${endBar}` : ''}\nClick to jump · Shift+click to audition`;
           el.innerHTML = widthPx >= 54
             ? `<span class="chord-sym">${seg.symbol}</span><span class="chord-roman">${seg.roman}</span>`
@@ -4343,13 +4572,13 @@
         const barCount = endBar - startBar + 1;
         const isFullSong = Boolean(opts && opts.fullSong);
 
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const spelling = getActiveKeySpelling();
         const scaleDef = SCALES[state.scaleType] || SCALES.major;
         const degreeByPc = new Map();
-        scaleDef.intervals.forEach((iv, idx) => {
-          degreeByPc.set((state.scaleRoot + iv) % 12, idx + 1);
+        spelling.scaleDegrees.forEach(d => {
+          degreeByPc.set(d.pc, d.degree);
         });
-        const scalePitchList = scaleDef.intervals.map(iv => pcName((state.scaleRoot + iv) % 12, preferFlat)).join(' ');
+        const scalePitchList = spelling.scaleDegrees.map(d => d.name).join(' ');
         const meterStr = state.beatsPerBar === 6 ? '6/8' : `${state.beatsPerBar}/4`;
         const barRangeLabel = startBar === endBar ? `Bar ${startBar}` : `Bars ${startBar}–${endBar}`;
 
@@ -4373,12 +4602,10 @@
           lines.push(`- **Range:** ${barRangeLabel}`);
         }
         lines.push(`- **Tempo & Meter:** ${state.bpm} BPM · ${meterStr}`);
-        lines.push(`- **Key / Scale:** ${pcName(state.scaleRoot, preferFlat)} ${scaleDef.name} (${scalePitchList})`);
+        lines.push(`- **Key / Scale:** ${spelling.tonic.name} ${scaleDef.name} (${scalePitchList})`);
 
-        // Chord Progression across captured bars
-        if (!songChordSegments.length) {
-          rebuildSongChordMap();
-        }
+        // Ensure Chord Progression reflects active key signature
+        rebuildSongChordMap();
         const overlappingChords = songChordSegments.filter(seg => seg.endBeat > startBeat + 1e-4 && seg.startBeat < endBeat - 1e-4);
         lines.push('');
         lines.push(`### Chord Progression (${barRangeLabel})`);
@@ -4439,7 +4666,7 @@
                   usedPcs.add(pc);
                   const deg = degreeByPc.get(pc);
                   if (deg === undefined) outOfScalePcs.add(pc);
-                  return deg !== undefined ? midiToName(n.midi, preferFlat) : `${midiToName(n.midi, preferFlat)}*`;
+                  return deg !== undefined ? midiToName(n.midi, spelling) : `${midiToName(n.midi, spelling)}*`;
                 }))];
                 tLines.push(`- Bar ${bar}: (sustained: ${heldNames.join('+')})`);
               } else if (barCount <= 12) {
@@ -4475,7 +4702,7 @@
                 const pc = ((n.midi % 12) + 12) % 12;
                 usedPcs.add(pc);
                 const deg = degreeByPc.get(pc);
-                const name = midiToName(n.midi, preferFlat);
+                const name = midiToName(n.midi, spelling);
                 if (deg !== undefined) {
                   noteLabels.push(name);
                   if (!seenDeg.has(deg)) { seenDeg.add(deg); degs.push(String(deg)); }
@@ -4518,13 +4745,13 @@
           const orderedPcs = [...usedPcs].sort((a, b) => ((a - state.scaleRoot + 12) % 12) - ((b - state.scaleRoot + 12) % 12));
           const pitchList = orderedPcs.map(pc => {
             const deg = degreeByPc.get(pc);
-            return `${pcName(pc, preferFlat)} (${deg !== undefined ? deg : '*'})`;
+            return `${pcName(pc, spelling)} (${deg !== undefined ? deg : '*'})`;
           }).join(', ');
           lines.push(`- **Pitch classes used:** ${pitchList}`);
           if (outOfScalePcs.size > 0) {
             const chromList = [...outOfScalePcs]
               .sort((a, b) => ((a - state.scaleRoot + 12) % 12) - ((b - state.scaleRoot + 12) % 12))
-              .map(pc => pcName(pc, preferFlat))
+              .map(pc => pcName(pc, spelling))
               .join(', ');
             lines.push(`- **Out-of-scale / chromatic tones:** ${chromList}`);
           } else {
@@ -4617,7 +4844,7 @@
       let lastTheorySignature = null;
 
       function updateTheoryInspector() {
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const spelling = getActiveKeySpelling();
         const titleEl = document.getElementById('harmonyTitle');
         const subEl = document.getElementById('harmonySubtitle');
         const chipsEl = document.getElementById('activeNotesRow');
@@ -4630,13 +4857,13 @@
           const segIdx = findChordSegmentIndexAtBeat(curBeat);
           const seg = segIdx >= 0 ? songChordSegments[segIdx] : null;
           const nextSeg = (segIdx >= 0 && segIdx + 1 < songChordSegments.length) ? songChordSegments[segIdx + 1] : null;
-          const sig = `steady|${segIdx}|${seg ? seg.symbol : ''}|${nextSeg ? nextSeg.symbol : ''}|${state.scaleRoot}|${state.scaleType}`;
+          const sig = `steady|${segIdx}|${seg ? seg.symbol : ''}|${nextSeg ? nextSeg.symbol : ''}|${state.scaleRoot}|${state.scaleRootAcc || ''}|${state.scaleType}`;
           if (sig === lastTheorySignature) return;
           lastTheorySignature = sig;
 
           if (seg) {
             const scale = SCALES[state.scaleType];
-            const keyName = `${pcName(state.scaleRoot, preferFlat)} ${scale.name.split(' ')[0]}`;
+            const keyName = `${spelling.tonic.name} ${scale.name.split(' ')[0]}`;
             const startBar = Math.floor(seg.startBeat / state.beatsPerBar) + 1;
             const endBar = Math.max(startBar, Math.ceil(seg.endBeat / state.beatsPerBar));
             const barLbl = endBar > startBar ? `Bars ${startBar}–${endBar}` : `Bar ${startBar}`;
@@ -4658,11 +4885,11 @@
             chipsEl.innerHTML =
               `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-bold ${roleCls} border">${seg.roman}</span>` +
               seg.tonePcs.map((pc, idx) => {
-                const name = pcName(pc, preferFlat);
+                const name = pcName(pc, spelling);
                 const role = idx === 0 ? 'R' : (idx === 1 ? (seg.symbol.endsWith('5') ? '5' : '3') : (idx === 2 ? '5' : '7'));
                 return `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-[var(--content)] text-[var(--foreground)] border border-[var(--card-border)]">${name}<span class="opacity-60 ml-1 text-[10px]">${role}</span></span>`;
               }).join('');
-            renderGrandStaff(seg.voicingMidis, preferFlat);
+            renderGrandStaff(seg.voicingMidis, spelling);
             return;
           }
         }
@@ -4671,7 +4898,7 @@
 
         const midis = getAllActiveMidis();
         const drumMidis = getActiveDrumMidis();
-        const sig = `live|${midis.join(',')}|${drumMidis.join(',')}|${preferFlat ? 1 : 0}`;
+        const sig = `live|${midis.join(',')}|${drumMidis.join(',')}|${state.scaleRoot}|${state.scaleRootAcc || ''}|${state.scaleType}`;
         if (sig === lastTheorySignature) return;
         lastTheorySignature = sig;
 
@@ -4687,30 +4914,24 @@
             `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-[var(--chart-5)]/15 text-[var(--foreground)] border border-[var(--chart-5)]/35">${name}</span>`
           ).join('');
         } else {
-          const info = detectHarmony(midis, preferFlat);
+          const info = detectHarmony(midis, spelling);
           titleEl.textContent = info.title;
           subEl.textContent = info.subtitle;
           chipsEl.innerHTML = midis.map(m => {
-            const name = midiToName(m, preferFlat);
+            const name = midiToName(m, spelling);
             return `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-[var(--primary)]/15 text-[var(--foreground)] border border-[var(--primary)]/30">${name}</span>`;
           }).join('');
         }
 
-        renderGrandStaff(midis, preferFlat);
+        renderGrandStaff(midis, spelling);
       }
 
-      // Diatonic step lookup for accurate grand staff notation
-      const SHARP_LETTER = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]; // C, C#, D, D#, E, F, F#, G, G#, A, A#, B
-      const SHARP_ACC    = ['', '♯', '', '♯', '', '', '♯', '', '♯', '', '♯', ''];
-      const FLAT_LETTER  = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6]; // C, Db, D, Eb, E, F, Gb, G, Ab, A, Bb, B
-      const FLAT_ACC     = ['', '♭', '', '♭', '', '', '♭', '', '♭', '', '♭', ''];
-
-      function midiToStaffPosition(midi, preferFlat) {
-        const oct = Math.floor(midi / 12) - 1;
-        const pc = midi % 12;
-        const letter = preferFlat ? FLAT_LETTER[pc] : SHARP_LETTER[pc];
-        const acc = preferFlat ? FLAT_ACC[pc] : SHARP_ACC[pc];
-        const diatonicStep = oct * 7 + letter; // C4 = 28, E4 = 30, F5 = 38, A3 = 26, G2 = 18
+      // Diatonic step lookup for accurate grand staff notation (supports key-aware enharmonics like E♯, B♯, C♭, F♭)
+      function midiToStaffPosition(midi, preferFlatOrSpelling) {
+        const entry = spellPcEntry(midi, preferFlatOrSpelling);
+        const oct = Math.round((midi - LETTER_BASE_PC[entry.letterIdx] - entry.acc) / 12) - 1;
+        const diatonicStep = oct * 7 + entry.letterIdx; // C4 = 28, E4 = 30, F5 = 38, A3 = 26, G2 = 18
+        const acc = entry.acc === 1 ? '♯' : entry.acc === -1 ? '♭' : '';
         return { diatonicStep, acc };
       }
 
@@ -4743,7 +4964,7 @@
         return staffNotesLayerEl;
       }
 
-      function renderGrandStaff(midis, preferFlat) {
+      function renderGrandStaff(midis, preferFlatOrSpelling) {
         const svg = document.getElementById('staffSvg');
         if (!svg) return;
         const stepPx = 4.2; // half-space per diatonic step (8.4px between staff lines)
@@ -4760,7 +4981,7 @@
         const placed = [];
 
         midis.forEach((midi, idx) => {
-          const { diatonicStep, acc } = midiToStaffPosition(midi, preferFlat);
+          const { diatonicStep, acc } = midiToStaffPosition(midi, preferFlatOrSpelling);
           const isTreble = midi >= 60;
           const y = isTreble
             ? trebleBottomY - (diatonicStep - 30) * stepPx
@@ -4823,7 +5044,7 @@
        * ========================================================================= */
       function renderScaleExplorer() {
         const scale = SCALES[state.scaleType];
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const spelling = getActiveKeySpelling();
 
         document.getElementById('scaleFormulaText').textContent = scale.formula;
         document.getElementById('scaleMoodHint').textContent = scale.mood;
@@ -4840,7 +5061,8 @@
           btn.className = idx === 0
             ? 'px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer hover:opacity-90 transition'
             : 'px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer hover:border-[var(--primary)] transition';
-          btn.textContent = `${idx + 1} · ${pcName((state.scaleRoot + semi) % 12, preferFlat)}`;
+          const degName = spelling.scaleDegrees[idx] ? spelling.scaleDegrees[idx].name : pcName((state.scaleRoot + semi) % 12, spelling);
+          btn.textContent = `${idx + 1} · ${degName}`;
           btn.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             triggerNoteOn(`scale_${idx}`, midi);
@@ -5098,7 +5320,7 @@
         container.innerHTML = '';
 
         const totalBeats = getLoopBeats();
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const preferFlat = getActiveKeySpelling();
 
         // Show every track that has notes OR is the active instrument
         const visibleTracks = INSTRUMENTS
@@ -5942,7 +6164,7 @@
         }
         const strIdx = Math.max(0, state.editor.tabActiveString);
         const strObj = tuning.strings[strIdx];
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const preferFlat = getActiveKeySpelling();
         const scaleIvs = SCALES[state.scaleType].intervals;
         const scaleSet = new Set(scaleIvs.map(iv => (state.scaleRoot + iv) % 12));
         const degreeMap = new Map(scaleIvs.map((iv, idx) => [(state.scaleRoot + iv) % 12, idx + 1]));
@@ -6003,7 +6225,7 @@
         const gridStep = getEditorGridStep();
         const pxPerBeat = getEffectivePxPerBeat();
         const gridWidthPx = getPianoRollGridWidthPx();
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const preferFlat = getActiveKeySpelling();
         const scaleObj = SCALES[state.scaleType];
         const scaleIntervals = scaleObj.intervals;
         const scaleSet = new Set(scaleIntervals.map(iv => (state.scaleRoot + iv) % 12));
@@ -6826,7 +7048,7 @@
           }
 
           if (readout) {
-            const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+            const preferFlat = getActiveKeySpelling();
             const strName = cell.tuning.strings[cell.stringIndex].name;
             const scaleIvs = SCALES[state.scaleType].intervals;
             const degIdx = scaleIvs.findIndex(iv => (state.scaleRoot + iv) % 12 === (cell.midi % 12));
@@ -6861,7 +7083,7 @@
           if (isDrum) {
             readout.textContent = `${getDrumInfo(cell.midi).name} · Bar ${formatBarBeat(cell.stepBeat)}`;
           } else {
-            const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+            const preferFlat = getActiveKeySpelling();
             const harm = detectHarmony(midis, preferFlat);
             const scaleIvs = SCALES[state.scaleType].intervals;
             const degIdx = scaleIvs.findIndex(iv => (state.scaleRoot + iv) % 12 === (cell.midi % 12));
@@ -7285,7 +7507,7 @@
           if (isDrum) {
             readout.textContent = `Added ${parsed.midis.map(m => getDrumInfo(m).name).join(' + ')}`;
           } else {
-            const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+            const preferFlat = getActiveKeySpelling();
             const harm = detectHarmony(parsed.midis, preferFlat);
             if (harm) readout.textContent = `Added ${harm.title}`;
           }
@@ -7851,6 +8073,7 @@
           artist: '',
         };
         state.scaleRoot = preset.scaleRoot;
+        state.scaleRootAcc = preset.scaleRootAcc || null;
         state.scaleType = preset.scaleType;
         state.bpm = preset.bpm;
         state.beatsPerBar = preset.beatsPerBar;
@@ -7985,8 +8208,17 @@
         scheduleAutoSave();
       }
 
+      function getScaleRootSelectValue() {
+        const sp = getActiveKeySpelling();
+        const r = state.scaleRoot;
+        if (sp.tonic.acc === 1 && (r === 1 || r === 3 || r === 6 || r === 8)) return `${r}:sharp`;
+        if (sp.tonic.acc === -1 && (r === 1 || r === 3 || r === 6 || r === 8 || r === 10 || r === 11)) return `${r}:flat`;
+        if (r === 10) return '10:flat';
+        return String(r);
+      }
+
       function syncControlsFromState() {
-        document.getElementById('scaleRootSelect').value = String(state.scaleRoot);
+        document.getElementById('scaleRootSelect').value = getScaleRootSelectValue();
         document.getElementById('scaleTypeSelect').value = state.scaleType;
         document.getElementById('bpmSlider').value = String(state.bpm);
         document.getElementById('bpmValue').textContent = String(state.bpm);
@@ -8186,7 +8418,10 @@
       }
 
       document.getElementById('scaleRootSelect').addEventListener('change', (e) => {
-        state.scaleRoot = Number(e.target.value);
+        const raw = String(e.target.value || '0');
+        const [numPart, accPart] = raw.split(':');
+        state.scaleRoot = Number(numPart) || 0;
+        state.scaleRootAcc = (accPart === 'sharp' || accPart === 'flat') ? accPart : null;
         lastTheorySignature = null;
         renderScaleExplorer();
         renderPiano();
@@ -8198,6 +8433,7 @@
       document.getElementById('scaleTypeSelect').addEventListener('change', (e) => {
         state.scaleType = e.target.value;
         lastTheorySignature = null;
+        document.getElementById('scaleRootSelect').value = getScaleRootSelectValue();
         renderScaleExplorer();
         renderPiano();
         rebuildSongChordMap();
@@ -8579,7 +8815,7 @@
         if (status >= 0xf8) return;
 
         flashMidiLed();
-        const preferFlat = useFlatsForScale(state.scaleRoot, state.scaleType);
+        const preferFlat = getActiveKeySpelling();
         const monitor = document.getElementById('midiMonitorText');
 
         // 1. MIDI Learn Capture Mode
@@ -8872,6 +9108,7 @@
             artist: (state.songMeta && state.songMeta.artist) || '',
           },
           scaleRoot: state.scaleRoot,
+          scaleRootAcc: state.scaleRootAcc || null,
           scaleType: state.scaleType,
           bpm: state.bpm,
           beatsPerBar: state.beatsPerBar,
@@ -8908,6 +9145,7 @@
           if (typeof data.scaleRoot === 'number' && data.scaleRoot >= 0 && data.scaleRoot <= 11) {
             state.scaleRoot = data.scaleRoot;
           }
+          state.scaleRootAcc = (data.scaleRootAcc === 'sharp' || data.scaleRootAcc === 'flat') ? data.scaleRootAcc : null;
           if (typeof data.scaleType === 'string' && SCALES[data.scaleType]) {
             state.scaleType = data.scaleType;
           }
@@ -9214,6 +9452,7 @@
         let timeSigDen = 4;
         let timeSigFound = false;
         let keySigRoot = null;
+        let keySigAcc = null;
         let keySigMinor = false;
         const rawMarkers = [];
         const parsedTracks = [];
@@ -9286,6 +9525,7 @@
                 keySigMinor = mi === 1;
                 const majRoot = ((sf * 7) % 12 + 12) % 12;
                 keySigRoot = keySigMinor ? (majRoot + 9) % 12 : majRoot;
+                keySigAcc = sf > 0 ? 'sharp' : (sf < 0 ? 'flat' : null);
               }
               pos = dataEnd;
             } else if (status === 0xf0 || status === 0xf7) {
@@ -9390,7 +9630,7 @@
           bpm: initialBpm,
           beatsPerBar,
           totalBars,
-          keySig: keySigRoot !== null ? { scaleRoot: keySigRoot, scaleType: keySigMinor ? 'minor' : 'major' } : null,
+          keySig: keySigRoot !== null ? { scaleRoot: keySigRoot, scaleRootAcc: keySigAcc, scaleType: keySigMinor ? 'minor' : 'major' } : null,
           sections,
           tracks,
         };
@@ -10145,7 +10385,11 @@
         }
 
         const majRoot = ((keyFifths * 7) % 12 + 12) % 12;
-        const keySig = { scaleRoot: keySigMinor ? (majRoot + 9) % 12 : majRoot, scaleType: keySigMinor ? 'minor' : 'major' };
+        const keySig = {
+          scaleRoot: keySigMinor ? (majRoot + 9) % 12 : majRoot,
+          scaleRootAcc: keyFifths > 0 ? 'sharp' : (keyFifths < 0 ? 'flat' : null),
+          scaleType: keySigMinor ? 'minor' : 'major',
+        };
 
         return {
           format: `Guitar Pro ${verMajor}`,
@@ -10461,9 +10705,13 @@
           if (detected && SCALES[detected.scaleType]) {
             state.scaleRoot = detected.scaleRoot;
             state.scaleType = detected.scaleType;
+            state.scaleRootAcc = (song.keySig && song.keySig.scaleRoot === detected.scaleRoot)
+              ? (song.keySig.scaleRootAcc || null)
+              : null;
           }
         } else if (song.keySig && SCALES[song.keySig.scaleType]) {
           state.scaleRoot = song.keySig.scaleRoot;
+          state.scaleRootAcc = song.keySig.scaleRootAcc || null;
           state.scaleType = song.keySig.scaleType;
         }
 
