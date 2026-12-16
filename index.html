@@ -739,7 +739,150 @@
     .tab-fret-pill.is-active {
       box-shadow: 0 0 0 2px var(--warning);
     }
-  
+
+    /* =========================================================================
+     * PRINTABLE SCORE / GUITAR TAB SHEET STYLING & @MEDIA PRINT
+     * ========================================================================= */
+    .print-sheet-root {
+      display: none;
+    }
+
+    .print-sheet-paper {
+      background: #ffffff;
+      color: #111111;
+      font-family: Georgia, "Times New Roman", serif;
+      padding: 28px 30px;
+      border-radius: 6px;
+      box-shadow: 0 2px 14px rgba(0, 0, 0, 0.16);
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .print-sheet-header {
+      text-align: center;
+      border-bottom: 1.5px solid #18181b;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .print-sheet-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #111111;
+      margin: 0;
+      line-height: 1.2;
+    }
+
+    .print-sheet-artist {
+      font-size: 13px;
+      font-style: italic;
+      color: #444444;
+      margin-top: 3px;
+    }
+
+    .print-sheet-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px 16px;
+      margin-top: 10px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 11px;
+      color: #27272a;
+    }
+
+    .print-sheet-meta strong {
+      font-weight: 700;
+      color: #111111;
+    }
+
+    .print-chord-glossary {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      margin-bottom: 14px;
+      padding: 8px 10px 6px;
+      border: 1px solid #d4d4d8;
+      border-radius: 5px;
+      background: #fafafa;
+    }
+
+    .print-chord-glossary-label {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #52525b;
+      margin-bottom: 6px;
+    }
+
+    .print-chord-glossary-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      align-items: flex-start;
+    }
+
+    .print-system {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      margin-bottom: 10px;
+    }
+
+    .print-system svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .print-sheet-footer {
+      margin-top: 14px;
+      padding-top: 8px;
+      border-top: 1px solid #e4e4e7;
+      display: flex;
+      justify-content: space-between;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 9.5px;
+      color: #71717a;
+    }
+
+    @media print {
+      @page {
+        size: letter portrait;
+        margin: 0.45in;
+      }
+
+      html, body {
+        background: #ffffff !important;
+        color: #111111 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      #harmonia-root {
+        display: none !important;
+      }
+
+      #printSheetRoot {
+        display: block !important;
+      }
+
+      .print-sheet-paper {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        max-width: none !important;
+        margin: 0 !important;
+      }
+
+      .print-chord-glossary {
+        background: #ffffff !important;
+      }
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
@@ -803,6 +946,10 @@
             <button id="btnSaveProject" type="button" class="px-2 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--card)] cursor-pointer transition" title="Export full song project as JSON file">Save</button>
             <button id="btnLoadProject" type="button" class="px-2 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--card)] border-l border-[var(--card-border)] cursor-pointer transition" title="Load a saved Harmonia song JSON file">Load</button>
             <button id="btnImportSong" type="button" class="px-2.5 py-1.5 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--card)] border-l border-[var(--card-border)] cursor-pointer transition" title="Import a Standard MIDI (.mid) or Guitar Pro (.gp, .gp5, .gp4, .gp3) file — or drag &amp; drop anywhere">Import</button>
+            <button id="btnPrintScore" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--card)] border-l border-[var(--card-border)] cursor-pointer transition" title="Print or save PDF sheet music / Guitar TAB for a single instrument">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+              <span>Print</span>
+            </button>
             <input id="projectFileInput" type="file" accept=".json,application/json" class="hidden" />
             <input id="importFileInput" type="file" accept=".mid,.midi,.gp,.gp5,.gp4,.gp3" class="hidden" />
           </div>
@@ -1559,7 +1706,84 @@
       </div>
     </div>
 
+    <!-- Print Score / Guitar TAB Modal with Live Sheet Preview -->
+    <div id="printModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="printModalTitle">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+        <!-- Modal Header -->
+        <div class="px-4 py-3 border-b border-[var(--card-border)] flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h2 id="printModalTitle" class="text-sm font-semibold text-[var(--foreground)] truncate">Print Score / Guitar TAB</h2>
+              <span id="printSummaryBadge" class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--accent)] text-[var(--primary)]">Score</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">Choose an instrument &amp; format, review the sheet preview, then print or Save as PDF.</p>
+          </div>
+          <button id="btnClosePrintModal" type="button" class="px-2 py-1 rounded-md text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--content)] cursor-pointer transition" aria-label="Close print dialog">✕</button>
+        </div>
+
+        <!-- Print Controls Bar -->
+        <div class="px-4 py-2.5 border-b border-[var(--card-border)] bg-[var(--content)]/60 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+          <!-- Title & Artist -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <label for="printTitleInput" class="text-[var(--muted-foreground)] font-medium">Title</label>
+            <input id="printTitleInput" type="text" placeholder="Song Title" class="w-36 sm:w-44 px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+            <label for="printArtistInput" class="text-[var(--muted-foreground)] font-medium ml-1">Artist</label>
+            <input id="printArtistInput" type="text" placeholder="Artist (optional)" class="w-28 sm:w-36 px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+          </div>
+
+          <!-- Instrument Picker -->
+          <div class="flex items-center gap-1.5">
+            <label for="printInstrumentSelect" class="text-[var(--muted-foreground)] font-medium">Instrument</label>
+            <select id="printInstrumentSelect" class="px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer focus:outline-none"></select>
+          </div>
+
+          <!-- Notation Format: Standard Score vs Guitar TAB -->
+          <div class="inline-flex items-center rounded-md bg-[var(--card)] border border-[var(--border)] p-0.5 font-medium" role="group" aria-label="Print notation format">
+            <button id="btnPrintFormatScore" type="button" data-format="score" class="px-2.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition">Standard Score</button>
+            <button id="btnPrintFormatTab" type="button" data-format="tab" class="px-2.5 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">Guitar TAB</button>
+          </div>
+
+          <!-- Bars per Line -->
+          <div class="flex items-center gap-1.5">
+            <label for="printBarsPerLineSelect" class="text-[var(--muted-foreground)] font-medium">Bars/Line</label>
+            <select id="printBarsPerLineSelect" class="px-1.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] font-mono cursor-pointer focus:outline-none">
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4" selected="">4</option>
+            </select>
+          </div>
+
+          <!-- Chord & Diagram Toggles -->
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="chkPrintChords" type="checkbox" checked="" class="accent-[var(--primary)] cursor-pointer" />
+            <span>Chords</span>
+          </label>
+          <label id="printDiagramsLabel" class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="chkPrintChordDiagrams" type="checkbox" checked="" class="accent-[var(--primary)] cursor-pointer" />
+            <span>Chord Diagrams</span>
+          </label>
+        </div>
+
+        <!-- Scrollable WYSIWYG White-Paper Sheet Preview -->
+        <div id="printPreviewContainer" class="flex-1 overflow-y-auto studio-scroll bg-zinc-700/35 p-4 sm:p-6"></div>
+
+        <!-- Modal Footer -->
+        <div class="px-4 py-3 border-t border-[var(--card-border)] bg-[var(--content)]/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span id="printFooterNote" class="text-[var(--muted-foreground)]">Tip: Choose "Save as PDF" in your browser's print dialog to export a clean PDF.</span>
+          <div class="flex items-center gap-2">
+            <button id="btnCancelPrint" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer transition">Close</button>
+            <button id="btnConfirmPrint" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+              <span>Print / Save PDF</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
+  <!-- Dedicated Print-Only Sheet Output (visible only under @media print) -->
+  <div id="printSheetRoot" class="print-sheet-root" aria-hidden="true"></div>
   <script id="harmonia-script">
     (() => {
       'use strict';
@@ -11522,15 +11746,1140 @@
         }
       });
 
+      /* =========================================================================
+       * 16. PRINTABLE SCORE & GUITAR / BASS TAB ENGRAVING ENGINE
+       * ========================================================================= */
+      const printOptions = {
+        instrumentId: 'rhythm_guitar',
+        format: 'score', // 'score' | 'tab'
+        barsPerLine: 4,
+        showChords: true,
+        showDiagrams: true,
+      };
+
+      function escapePrintHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Build an idiomatic, playable guitar/bass chord voicing for a chord segment when the track doesn't have an explicit chord hit
+      function buildStandardDiagramVoicing(seg, tuning) {
+        const strings = tuning.strings;
+        const n = strings.length;
+        const isBass = tuning.family === 'bass';
+        const rootPc = ((seg.rootPc % 12) + 12) % 12;
+        const bassPc = typeof seg.bassPc === 'number' ? ((seg.bassPc % 12) + 12) % 12 : rootPc;
+        const tonePcs = (seg.tonePcs && seg.tonePcs.length) ? seg.tonePcs : [rootPc];
+        const minOpen = strings[n - 1].midi;
+
+        // Place bass/root note in low playable register on neck (prefer open..fret 7)
+        let rootMidi = minOpen + ((bassPc - (minOpen % 12) + 12) % 12);
+        if (rootMidi - minOpen > 7 && !isBass) {
+          // Try 5th string (A) or 4th string (D) for cleaner open/mid shapes like C, D, A
+          const altBase = strings[Math.max(0, n - 2)].midi;
+          const altMidi = altBase + ((bassPc - (altBase % 12) + 12) % 12);
+          if (altMidi - altBase <= 5) rootMidi = altMidi;
+        }
+
+        if (isBass) {
+          return [{ id: 'dg_0', midi: rootMidi, startBeat: 0 }];
+        }
+
+        const midis = [rootMidi];
+        const toneSet = new Set(tonePcs.map(p => ((p % 12) + 12) % 12));
+        // Add remaining chord tones ascending cleanly above root within ~1.5 octaves
+        const orderedPcs = [...tonePcs];
+        if (seg.symbol && seg.symbol.endsWith('5') && orderedPcs.length === 2) {
+          // Power chord: Root + 5th + Octave
+          const fifth = rootMidi + ((orderedPcs[1] - (rootMidi % 12) + 12) % 12 || 7);
+          midis.push(fifth, rootMidi + 12);
+        } else {
+          // Build 3-to-4 note guitar voicing: prefer root, 5th, octave/7th, 3rd on upper strings
+          const added = new Set([rootMidi]);
+          for (let semi = 3; semi <= 19 && midis.length < 4; semi++) {
+            const cand = rootMidi + semi;
+            const pc = cand % 12;
+            if (!toneSet.has(pc)) continue;
+            // Avoid muddy low 3rds below C3 (MIDI 48)
+            if (cand < 48 && pc !== rootPc && ((pc - rootPc + 12) % 12) !== 7) continue;
+            if (!added.has(cand)) {
+              added.add(cand);
+              midis.push(cand);
+            }
+          }
+          // Ensure every chord tone is represented at least once
+          for (const tpc of orderedPcs) {
+            if (!midis.some(m => (m % 12) === tpc)) {
+              let cand = rootMidi + ((tpc - (rootMidi % 12) + 12) % 12);
+              while (cand <= rootMidi || cand < 52) cand += 12;
+              midis.push(cand);
+            }
+          }
+        }
+
+        const uniq = [...new Set(midis)].sort((a, b) => a - b).slice(0, Math.min(n, 5));
+        return uniq.map((m, i) => ({ id: `dg_${i}`, midi: m, startBeat: 0 }));
+      }
+
+      function resolveChordDiagramPositions(seg, instId, tuning) {
+        const real = pickRealGuitarVoicingForSegment(seg, instId, tuning);
+        const snapNotes = (real && (real.length >= 2 || tuning.family === 'bass'))
+          ? real
+          : buildStandardDiagramVoicing(seg, tuning);
+        const posMap = assignTabPositionsForNotes(snapNotes, tuning);
+        const byString = new Map();
+        for (let i = 0; i < snapNotes.length; i++) {
+          const pos = posMap.get(snapNotes[i].id);
+          if (pos && !byString.has(pos.stringIndex)) {
+            byString.set(pos.stringIndex, { stringIndex: pos.stringIndex, fret: pos.fret, midi: pos.fittedMidi });
+          }
+        }
+        return byString;
+      }
+
+      // Render a crisp print-ready black-and-white vertical fretboard chord diagram as SVG group or standalone SVG
+      function renderPrintChordDiagramGroup(byString, rootPc, tuning, x0, y0, opts = {}) {
+        const n = tuning.strings.length;
+        const boxW = opts.boxW || (n <= 4 ? 32 : 42);
+        const frets = 4;
+        const fretH = opts.fretH || 10.5;
+        const boxH = frets * fretH;
+        const stepX = boxW / Math.max(1, n - 1);
+
+        const played = [...byString.values()];
+        const posFrets = played.map(p => p.fret).filter(f => f > 0);
+        const minFret = posFrets.length ? Math.min(...posFrets) : 1;
+        const maxFret = posFrets.length ? Math.max(...posFrets) : 0;
+        const baseFret = maxFret <= frets ? 1 : minFret;
+        const isChord = played.length >= 2;
+
+        let g = '';
+        // Optional title above box
+        if (opts.title) {
+          g += `<text x="${x0 + boxW / 2}" y="${y0 - 11}" text-anchor="middle" font-size="${opts.titleSize || 10}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-weight="700" fill="#111111">${escapePrintHtml(opts.title)}</text>`;
+        }
+
+        // Top nut (thick when open position) or fret position label (e.g. 5fr)
+        g += `<line x1="${x0}" y1="${y0}" x2="${x0 + boxW}" y2="${y0}" stroke="#111111" stroke-width="${baseFret === 1 ? '2.4' : '0.9'}" />`;
+        if (baseFret > 1) {
+          g += `<text x="${x0 - 3}" y="${y0 + fretH * 0.78}" text-anchor="end" font-size="7.5" font-family="ui-monospace, Menlo, monospace" font-weight="700" fill="#333333">${baseFret}fr</text>`;
+        }
+
+        // Horizontal fret wires
+        for (let f = 1; f <= frets; f++) {
+          const fy = y0 + f * fretH;
+          g += `<line x1="${x0}" y1="${fy}" x2="${x0 + boxW}" y2="${fy}" stroke="#52525b" stroke-width="0.7" />`;
+        }
+
+        // Vertical strings (left = lowest string [n-1], right = highest string [0])
+        for (let col = 0; col < n; col++) {
+          const strIdx = (n - 1) - col;
+          const sx = x0 + col * stepX;
+          const sw = (1.1 - (col / Math.max(1, n - 1)) * 0.4).toFixed(2);
+          g += `<line x1="${sx}" y1="${y0}" x2="${sx}" y2="${y0 + boxH}" stroke="#27272a" stroke-width="${sw}" />`;
+
+          const hit = byString.get(strIdx);
+          if (!hit) {
+            if (isChord) {
+              g += `<text x="${sx}" y="${y0 - 3.2}" text-anchor="middle" font-size="7.5" font-family="ui-monospace, Menlo, monospace" font-weight="600" fill="#52525b">×</text>`;
+            }
+            continue;
+          }
+          const isRoot = typeof rootPc === 'number' && ((hit.midi % 12 + 12) % 12) === rootPc;
+          if (hit.fret === 0) {
+            g += `<circle cx="${sx}" cy="${y0 - 5.2}" r="2.2" fill="${isRoot ? '#111111' : '#ffffff'}" stroke="#111111" stroke-width="1.05" />`;
+          } else {
+            const rel = hit.fret - baseFret + 1;
+            if (rel >= 1 && rel <= frets) {
+              const cy = y0 + (rel - 0.5) * fretH;
+              g += `<circle cx="${sx}" cy="${cy}" r="${opts.dotR || 3.3}" fill="#111111" />`;
+              if (isRoot) {
+                g += `<circle cx="${sx}" cy="${cy}" r="${opts.rootInnerR || 1.3}" fill="#ffffff" />`;
+              }
+            } else {
+              g += `<text x="${sx}" y="${y0 + boxH + 7.5}" text-anchor="middle" font-size="7" font-family="ui-monospace, Menlo, monospace" font-weight="700" fill="#111111">${hit.fret}</text>`;
+            }
+          }
+        }
+        return g;
+      }
+
+      function renderStandaloneChordGlossarySvg(symbol, byString, rootPc, tuning) {
+        const w = 68;
+        const h = 76;
+        const boxW = tuning.strings.length <= 4 ? 32 : 42;
+        const x0 = Math.round((w - boxW) / 2) + 4;
+        const y0 = 24;
+        return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapePrintHtml(symbol)} chord diagram">`
+          + renderPrintChordDiagramGroup(byString, rootPc, tuning, x0, y0, { title: symbol, titleSize: 10.5, boxW, fretH: 10.5, dotR: 3.4, rootInnerR: 1.35 })
+          + `</svg>`;
+      }
+
+      // Classify note duration into engraving type (whole / half / quarter / eighth / sixteenth) + dotted flag
+      function classifyPrintDuration(durBeats) {
+        if (durBeats >= 3.5) return { kind: 'whole', beams: 0, dotted: false };
+        if (durBeats >= 2.75) return { kind: 'half', beams: 0, dotted: true };
+        if (durBeats >= 1.75) return { kind: 'half', beams: 0, dotted: false };
+        if (durBeats >= 1.35) return { kind: 'quarter', beams: 0, dotted: true };
+        if (durBeats >= 0.85) return { kind: 'quarter', beams: 0, dotted: false };
+        if (durBeats >= 0.65) return { kind: 'eighth', beams: 1, dotted: true };
+        if (durBeats >= 0.38) return { kind: 'eighth', beams: 1, dotted: false };
+        return { kind: 'sixteenth', beams: 2, dotted: false };
+      }
+
+      // Group notes in a single bar [barStart, barEnd) into simultaneous onset events
+      function collectBarNoteGroups(sortedNotes, barStart, barEnd) {
+        let lo = 0, hi = sortedNotes.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          if (sortedNotes[mid].startBeat < barStart - 1e-4) lo = mid + 1;
+          else hi = mid;
+        }
+        const groups = [];
+        for (let i = lo; i < sortedNotes.length; i++) {
+          const n = sortedNotes[i];
+          if (n.startBeat >= barEnd - 1e-4) break;
+          const last = groups.length ? groups[groups.length - 1] : null;
+          if (last && Math.abs(n.startBeat - last.startBeat) < 0.03) {
+            last.notes.push(n);
+            if (n.durationBeats > last.durBeats) last.durBeats = n.durationBeats;
+          } else {
+            groups.push({ startBeat: n.startBeat, durBeats: n.durationBeats, notes: [n] });
+          }
+        }
+        return groups;
+      }
+
+      // Compute key signature accidentals from the active 7-letter key spelling
+      const SHARP_LETTER_ORDER = [3, 0, 4, 1, 5, 2, 6]; // F C G D A E B
+      const FLAT_LETTER_ORDER  = [6, 2, 5, 1, 4, 0, 3]; // B E A D G C F
+      // Diatonic step positions (oct*7 + letterIdx) for key signature glyphs on Treble & Bass clefs
+      const TREBLE_SHARP_STEPS = [38, 35, 39, 36, 33, 37, 34]; // F5 C5 G5 D5 A4 E5 B4
+      const TREBLE_FLAT_STEPS  = [34, 37, 33, 36, 32, 35, 31]; // B4 E5 A4 D5 G4 C5 F4
+      const BASS_SHARP_STEPS   = [24, 21, 25, 22, 19, 23, 20]; // F3 C3 G3 D3 A2 E3 B2
+      const BASS_FLAT_STEPS    = [20, 23, 19, 22, 18, 21, 17]; // B2 E3 A2 D3 G2 C3 F2
+
+      function getPrintKeySignature(keySpelling) {
+        const degs = keySpelling && keySpelling.scaleDegrees ? keySpelling.scaleDegrees : [];
+        if (degs.length !== 7) {
+          return { accType: 0, count: 0, letterAcc: [0, 0, 0, 0, 0, 0, 0] };
+        }
+        let sharps = 0, flats = 0;
+        const letterAcc = [0, 0, 0, 0, 0, 0, 0];
+        for (let i = 0; i < degs.length; i++) {
+          const d = degs[i];
+          if (d.acc === 1) sharps++;
+          else if (d.acc === -1) flats++;
+        }
+        // Only emit a standard key signature when all accidentals share one sign & match standard circle-of-fifths order
+        if (sharps > 0 && flats === 0) {
+          const sharpSet = new Set(degs.filter(d => d.acc === 1).map(d => d.letterIdx));
+          let validPrefix = true;
+          for (let i = 0; i < sharps; i++) {
+            if (!sharpSet.has(SHARP_LETTER_ORDER[i])) { validPrefix = false; break; }
+          }
+          if (validPrefix) {
+            for (let i = 0; i < sharps; i++) letterAcc[SHARP_LETTER_ORDER[i]] = 1;
+            return { accType: 1, count: sharps, letterAcc };
+          }
+        } else if (flats > 0 && sharps === 0) {
+          const flatSet = new Set(degs.filter(d => d.acc === -1).map(d => d.letterIdx));
+          let validPrefix = true;
+          for (let i = 0; i < flats; i++) {
+            if (!flatSet.has(FLAT_LETTER_ORDER[i])) { validPrefix = false; break; }
+          }
+          if (validPrefix) {
+            for (let i = 0; i < flats; i++) letterAcc[FLAT_LETTER_ORDER[i]] = -1;
+            return { accType: -1, count: flats, letterAcc };
+          }
+        }
+        return { accType: 0, count: 0, letterAcc };
+      }
+
+      // Render one horizontal Guitar / Bass TAB system (bars startBar..endBar, 0-indexed)
+      function renderPrintTabSystemSvg(params) {
+        const {
+          startBar, endBar, totalBars, bpb, sortedNotes, posMap, tuning,
+          instId, showChords, showDiagrams, chordSegs, chordDiagramCache, sectionByBar, isFirstSystem,
+        } = params;
+        const W = 960;
+        const leftPad = 14;
+        const rightEdge = W - 14;
+        const strings = tuning.strings;
+        const n = strings.length;
+        const stringGap = n <= 4 ? 14 : 12;
+
+        const hasInlineDiagrams = showChords && showDiagrams;
+        const sectionY = 13;
+        const chordY = hasInlineDiagrams ? 30 : (showChords ? 28 : 14);
+        const diagramTopY = chordY + 12;
+        const staffTopY = hasInlineDiagrams ? (diagramTopY + 50) : (showChords ? 42 : 24);
+        const staffBottomY = staffTopY + (n - 1) * stringGap;
+        const stemTopY = staffBottomY + 7;
+        const stemBotY = stemTopY + 20;
+        const H = stemBotY + 12;
+
+        const clefW = isFirstSystem ? 44 : 30;
+        const barsStartX = leftPad + clefW;
+        const barsInSys = endBar - startBar + 1;
+        const barW = (rightEdge - barsStartX) / barsInSys;
+
+        let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+
+        // Bar number at top-left of system
+        svg += `<text x="${leftPad}" y="${staffTopY - 6}" font-size="9.5" font-style="italic" font-family="Georgia, serif" fill="#52525b">${startBar + 1}</text>`;
+
+        // Left vertical barline & string lines across full system
+        svg += `<line x1="${leftPad}" y1="${staffTopY}" x2="${leftPad}" y2="${staffBottomY}" stroke="#111111" stroke-width="1.6" />`;
+        for (let s = 0; s < n; s++) {
+          const y = staffTopY + s * stringGap;
+          const sw = (0.75 + (s / Math.max(1, n - 1)) * 0.65).toFixed(2);
+          svg += `<line x1="${leftPad}" y1="${y}" x2="${rightEdge}" y2="${y}" stroke="#52525b" stroke-width="${sw}" />`;
+          if (isFirstSystem) {
+            svg += `<text x="${leftPad + 32}" y="${y + 3.2}" text-anchor="middle" font-size="8.5" font-family="ui-monospace, Menlo, monospace" font-weight="600" fill="#52525b">${escapePrintHtml(strings[s].name)}</text>`;
+          }
+        }
+
+        // Vertical T-A-B clef letters
+        const midY = (staffTopY + staffBottomY) / 2;
+        const clefSpan = Math.min(18, (staffBottomY - staffTopY) * 0.34);
+        const clefX = leftPad + 14;
+        svg += `<text x="${clefX}" y="${midY - clefSpan + 3.5}" text-anchor="middle" font-size="11.5" font-family="ui-monospace, Menlo, monospace" font-weight="800" fill="#111111">T</text>`;
+        svg += `<text x="${clefX}" y="${midY + 4}" text-anchor="middle" font-size="11.5" font-family="ui-monospace, Menlo, monospace" font-weight="800" fill="#111111">A</text>`;
+        svg += `<text x="${clefX}" y="${midY + clefSpan + 4.5}" text-anchor="middle" font-size="11.5" font-family="ui-monospace, Menlo, monospace" font-weight="800" fill="#111111">B</text>`;
+
+        // Draw section rehearsal marks, chords (+ inline chord diagrams), barlines, frets & rhythm stems
+        let lastDiagramRightX = -999;
+        let lastChordSymDrawn = '';
+
+        for (let bi = 0; bi < barsInSys; bi++) {
+          const barIdx = startBar + bi;
+          const barX = barsStartX + bi * barW;
+          const barEndX = barX + barW;
+          const barStartBeat = barIdx * bpb;
+          const barEndBeat = (barIdx + 1) * bpb;
+          const isFinalBar = barIdx === totalBars - 1;
+
+          // Barline at end of measure (double final barline on last bar of piece)
+          if (isFinalBar) {
+            svg += `<line x1="${barEndX - 4.5}" y1="${staffTopY}" x2="${barEndX - 4.5}" y2="${staffBottomY}" stroke="#111111" stroke-width="1" />`;
+            svg += `<line x1="${barEndX}" y1="${staffTopY}" x2="${barEndX}" y2="${staffBottomY}" stroke="#111111" stroke-width="3" />`;
+          } else {
+            svg += `<line x1="${barEndX}" y1="${staffTopY}" x2="${barEndX}" y2="${staffBottomY}" stroke="#111111" stroke-width="1.1" />`;
+          }
+
+          // Rehearsal section label (boxed) if a section starts on this bar
+          const secName = sectionByBar.get(barIdx + 1);
+          if (secName) {
+            const boxW = Math.max(36, secName.length * 6.2 + 12);
+            svg += `<rect x="${barX + 2}" y="${sectionY - 10}" width="${boxW}" height="13" rx="2" fill="#f4f4f5" stroke="#18181b" stroke-width="0.9" />`;
+            svg += `<text x="${barX + 8}" y="${sectionY}" font-size="8.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-weight="700" fill="#111111">${escapePrintHtml(secName)}</text>`;
+          }
+
+          // Chord symbols & inline chord diagrams starting in (or continuing into first bar of system)
+          if (showChords && chordSegs.length) {
+            for (let ci = 0; ci < chordSegs.length; ci++) {
+              const seg = chordSegs[ci];
+              const startsInBar = seg.startBeat >= barStartBeat - 1e-4 && seg.startBeat < barEndBeat - 1e-4;
+              const continuesIntoSysStart = bi === 0 && seg.startBeat < barStartBeat - 1e-4 && seg.endBeat > barStartBeat + 1e-4;
+              if (!startsInBar && !continuesIntoSysStart) continue;
+
+              const relBeat = startsInBar ? (seg.startBeat - barStartBeat) : 0;
+              const cx = barX + 12 + (relBeat / bpb) * (barW - 22);
+              const sym = seg.symbol;
+              const roman = seg.roman ? ` (${seg.roman})` : '';
+              svg += `<text x="${cx}" y="${chordY}" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-weight="700" fill="#111111">${escapePrintHtml(sym)}<tspan font-size="8.2" font-weight="500" fill="#71717a">${escapePrintHtml(roman)}</tspan></text>`;
+
+              // Inline mini chord diagram right under chord name (avoid overlapping adjacent diagrams & skip identical repeat)
+              if (hasInlineDiagrams && cx > lastDiagramRightX + 12 && (sym !== lastChordSymDrawn || bi === 0)) {
+                const diagByStr = chordDiagramCache.get(sym) || resolveChordDiagramPositions(seg, instId, tuning);
+                const dBoxW = n <= 4 ? 26 : 34;
+                const dx = Math.min(cx + 4, rightEdge - dBoxW - 6);
+                svg += renderPrintChordDiagramGroup(diagByStr, seg.rootPc, tuning, dx, diagramTopY, {
+                  boxW: dBoxW, fretH: 8.5, dotR: 2.6, rootInnerR: 1.0,
+                });
+                lastDiagramRightX = dx + dBoxW + 8;
+                lastChordSymDrawn = sym;
+              }
+            }
+          }
+
+          // Collect & draw simultaneous note groups in this bar
+          const groups = collectBarNoteGroups(sortedNotes, barStartBeat, barEndBeat);
+          if (!groups.length) {
+            // Centered whole-measure rest mark
+            const rx = barX + barW / 2;
+            const ry = staffTopY + ((n - 1) * stringGap) / 2;
+            svg += `<rect x="${rx - 7}" y="${ry - 2.5}" width="14" height="4.5" fill="#71717a" />`;
+            continue;
+          }
+
+          const innerPadL = 16;
+          const innerPadR = 14;
+          const usableW = Math.max(24, barW - innerPadL - innerPadR);
+
+          // Precompute x and duration class for rhythm beaming
+          const renderedEvents = [];
+          for (let gi = 0; gi < groups.length; gi++) {
+            const grp = groups[gi];
+            const rel = (grp.startBeat - barStartBeat) / bpb;
+            const gx = barX + innerPadL + rel * usableW;
+            const durCls = classifyPrintDuration(grp.durBeats);
+            renderedEvents.push({ grp, gx, durCls, beatIdx: Math.floor(grp.startBeat - barStartBeat + 1e-4) });
+
+            // Render fret numbers on their strings with white knockout backing
+            for (let ni = 0; ni < grp.notes.length; ni++) {
+              const note = grp.notes[ni];
+              const pos = posMap.get(note.id);
+              if (!pos) continue;
+              const fy = staffTopY + pos.stringIndex * stringGap;
+              const fStr = String(pos.fret);
+              const koW = fStr.length >= 2 ? 15 : 10;
+              svg += `<rect x="${gx - koW / 2}" y="${fy - 5.5}" width="${koW}" height="11" rx="2" fill="#ffffff" />`;
+              svg += `<text x="${gx}" y="${fy + 3.6}" text-anchor="middle" font-size="10.2" font-family="ui-monospace, Menlo, monospace" font-weight="700" fill="#111111">${fStr}</text>`;
+            }
+
+            // Rhythm stem underneath the TAB staff
+            if (durCls.kind !== 'whole') {
+              const stTop = durCls.kind === 'half' ? (stemTopY + 7) : stemTopY;
+              svg += `<line x1="${gx}" y1="${stTop}" x2="${gx}" y2="${stemBotY}" stroke="#27272a" stroke-width="1" />`;
+              if (durCls.dotted) {
+                svg += `<circle cx="${gx + 4.5}" cy="${stemBotY - 3}" r="1.4" fill="#27272a" />`;
+              }
+            }
+          }
+
+          // Connect eighth / sixteenth rhythm stems with clean horizontal beams within each beat
+          let ei = 0;
+          while (ei < renderedEvents.length) {
+            const ev = renderedEvents[ei];
+            if (ev.durCls.beams === 0) { ei++; continue; }
+            let ej = ei + 1;
+            while (
+              ej < renderedEvents.length &&
+              renderedEvents[ej].durCls.beams > 0 &&
+              renderedEvents[ej].beatIdx === ev.beatIdx
+            ) {
+              ej++;
+            }
+            const count = ej - ei;
+            if (count >= 2) {
+              const x1 = renderedEvents[ei].gx;
+              const x2 = renderedEvents[ej - 1].gx;
+              // Primary eighth beam
+              svg += `<line x1="${x1}" y1="${stemBotY}" x2="${x2}" y2="${stemBotY}" stroke="#111111" stroke-width="2.4" />`;
+              // Secondary sixteenth sub-beams
+              for (let k = ei; k < ej; k++) {
+                if (renderedEvents[k].durCls.beams >= 2) {
+                  const kx = renderedEvents[k].gx;
+                  let bx1 = kx, bx2 = kx;
+                  if (k + 1 < ej && renderedEvents[k + 1].durCls.beams >= 2) {
+                    bx2 = renderedEvents[k + 1].gx;
+                  } else if (k > ei && renderedEvents[k - 1].durCls.beams >= 2) {
+                    continue; // already covered from previous 16th
+                  } else {
+                    bx2 = k + 1 < ej ? Math.min(kx + 8, renderedEvents[k + 1].gx) : Math.max(x1, kx - 8);
+                  }
+                  svg += `<line x1="${bx1}" y1="${stemBotY - 4}" x2="${bx2}" y2="${stemBotY - 4}" stroke="#111111" stroke-width="2" />`;
+                }
+              }
+            } else {
+              // Single beamed note -> neat angled flag
+              svg += `<path d="M${ev.gx} ${stemBotY} Q${ev.gx + 5} ${stemBotY - 3} ${ev.gx + 6} ${stemBotY - 8}" fill="none" stroke="#111111" stroke-width="1.4" />`;
+              if (ev.durCls.beams >= 2) {
+                svg += `<path d="M${ev.gx} ${stemBotY - 4} Q${ev.gx + 5} ${stemBotY - 7} ${ev.gx + 6} ${stemBotY - 12}" fill="none" stroke="#111111" stroke-width="1.3" />`;
+              }
+            }
+            ei = ej;
+          }
+        }
+
+        svg += '</svg>';
+        return svg;
+      }
+
+      // Drum kit staff position map (step relative to bottom staff line = 0; lines at 0, 2, 4, 6, 8)
+      const PRINT_DRUM_MAP = {
+        36: { relStep: 1,  head: 'oval' }, // Kick -> F4 bottom space
+        43: { relStep: 3,  head: 'oval' }, // Floor Tom -> A4 2nd space
+        38: { relStep: 5,  head: 'oval' }, // Snare -> C5 3rd space
+        45: { relStep: 6,  head: 'oval' }, // Mid Tom -> D5 4th line
+        48: { relStep: 7,  head: 'oval' }, // High Tom -> E5 top space
+        51: { relStep: 8,  head: 'x' },    // Ride -> F5 top line
+        42: { relStep: 9,  head: 'x' },    // Closed HH -> G5 above top line
+        46: { relStep: 9,  head: 'x_open' }, // Open HH -> G5 with open ring
+        49: { relStep: 10, head: 'x' },    // Crash -> A5 ledger above
+      };
+
+      // Render one horizontal Standard Notation Score system (Treble, Bass, or Drum Percussion Clef)
+      function renderPrintScoreSystemSvg(params) {
+        const {
+          startBar, endBar, totalBars, bpb, sortedNotes, instId,
+          keySpelling, keySig, showChords, chordSegs, sectionByBar, isFirstSystem, clefMode,
+        } = params;
+
+        const W = 960;
+        const leftPad = 14;
+        const rightEdge = W - 14;
+        const stepPx = 4.6; // half-space; 5 staff lines span 8 * stepPx = 36.8px
+        const sectionY = 13;
+        const chordY = showChords ? 29 : 14;
+        const staffTopY = showChords ? 52 : 38;
+        const staffBottomY = staffTopY + 8 * stepPx; // bottom line
+        const H = staffBottomY + 42;
+
+        const isDrum = clefMode === 'percussion';
+        const isBass = clefMode === 'bass';
+        const bottomLineStep = isBass ? 18 : 30; // Bass bottom line = G2 (18), Treble bottom line = E4 (30)
+        const midLineStep = bottomLineStep + 4;
+        // Standard guitar & bass sheet music are transposed +1 octave (written 8vb)
+        const octaveShift = (instId === 'lead_guitar' || instId === 'rhythm_guitar' || instId === 'bass_guitar') ? 12 : 0;
+
+        const keySigW = isDrum ? 0 : (keySig.count * 9 + (keySig.count ? 6 : 0));
+        const timeSigW = isFirstSystem ? 22 : 0;
+        const headerW = 34 + keySigW + timeSigW;
+        const barsStartX = leftPad + headerW;
+        const barsInSys = endBar - startBar + 1;
+        const barW = (rightEdge - barsStartX) / barsInSys;
+
+        let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+
+        // Bar number above left of system
+        svg += `<text x="${leftPad}" y="${staffTopY - 8}" font-size="9.5" font-style="italic" font-family="Georgia, serif" fill="#52525b">${startBar + 1}</text>`;
+
+        // Left vertical barline + 5 staff lines
+        svg += `<line x1="${leftPad}" y1="${staffTopY}" x2="${leftPad}" y2="${staffBottomY}" stroke="#111111" stroke-width="1.5" />`;
+        for (let i = 0; i < 5; i++) {
+          const y = staffTopY + i * 2 * stepPx;
+          svg += `<line x1="${leftPad}" y1="${y}" x2="${rightEdge}" y2="${y}" stroke="#27272a" stroke-width="0.95" />`;
+        }
+
+        // Clef glyph
+        if (isDrum) {
+          // Neutral percussion clef (||)
+          const cy1 = staffTopY + 2 * stepPx;
+          const cy2 = staffTopY + 6 * stepPx;
+          svg += `<rect x="${leftPad + 11}" y="${cy1}" width="3.2" height="${cy2 - cy1}" fill="#111111" />`;
+          svg += `<rect x="${leftPad + 17}" y="${cy1}" width="3.2" height="${cy2 - cy1}" fill="#111111" />`;
+        } else if (isBass) {
+          // Crisp Bass Clef
+          const fLineY = staffTopY + 2 * stepPx; // F3 line
+          svg += `<g fill="#111111" stroke="#111111" stroke-linecap="round">
+            <circle cx="${leftPad + 11}" cy="${fLineY}" r="2.6" stroke="none" />
+            <path d="M${leftPad + 11} ${fLineY} C${leftPad + 11} ${fLineY - 9} ${leftPad + 24} ${fLineY - 9} ${leftPad + 24} ${fLineY + 1} C${leftPad + 24} ${fLineY + 10} ${leftPad + 16} ${fLineY + 18} ${leftPad + 8} ${fLineY + 23}" fill="none" stroke-width="2.2" />
+            <circle cx="${leftPad + 28}" cy="${fLineY - 4.2}" r="1.5" stroke="none" />
+            <circle cx="${leftPad + 28}" cy="${fLineY + 4.4}" r="1.5" stroke="none" />
+          </g>`;
+          if (octaveShift === 12) {
+            svg += `<text x="${leftPad + 16}" y="${staffBottomY + 12}" text-anchor="middle" font-size="8.5" font-style="italic" font-family="Georgia, serif" font-weight="700" fill="#333333">8</text>`;
+          }
+        } else {
+          // Crisp Treble Clef
+          const gLineY = staffBottomY - 2 * stepPx; // G4 line
+          svg += `<g stroke="#111111" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M${leftPad + 19} ${staffBottomY + 7} C${leftPad + 15} ${staffBottomY + 7} ${leftPad + 13} ${staffBottomY + 3} ${leftPad + 15} ${staffBottomY} C${leftPad + 17} ${staffBottomY - 3} ${leftPad + 24} ${gLineY + 2} ${leftPad + 24} ${gLineY - 4} C${leftPad + 24} ${gLineY - 10} ${leftPad + 14} ${gLineY - 11} ${leftPad + 14} ${gLineY - 4} C${leftPad + 14} ${gLineY + 1} ${leftPad + 20} ${gLineY + 2} ${leftPad + 22} ${gLineY - 2} M${leftPad + 18.5} ${staffBottomY + 7} L${leftPad + 18.5} ${staffTopY - 8} C${leftPad + 18.5} ${staffTopY - 13} ${leftPad + 23} ${staffTopY - 11} ${leftPad + 23} ${staffTopY - 5} C${leftPad + 23} ${staffTopY + 2} ${leftPad + 14} ${gLineY - 8} ${leftPad + 14} ${gLineY - 2}" stroke-width="1.8" />
+            <circle cx="${leftPad + 15}" cy="${staffBottomY + 6}" r="1.6" fill="#111111" stroke="none" />
+          </g>`;
+          if (octaveShift === 12) {
+            svg += `<text x="${leftPad + 18}" y="${staffBottomY + 16}" text-anchor="middle" font-size="8.5" font-style="italic" font-family="Georgia, serif" font-weight="700" fill="#333333">8</text>`;
+          }
+        }
+
+        // Key Signature on every system
+        if (!isDrum && keySig.count > 0) {
+          const stepsArr = keySig.accType === 1
+            ? (isBass ? BASS_SHARP_STEPS : TREBLE_SHARP_STEPS)
+            : (isBass ? BASS_FLAT_STEPS : TREBLE_FLAT_STEPS);
+          const glyph = keySig.accType === 1 ? '♯' : '♭';
+          for (let k = 0; k < keySig.count; k++) {
+            const ky = staffBottomY - (stepsArr[k] - bottomLineStep) * stepPx;
+            const kx = leftPad + 36 + k * 8.5;
+            svg += `<text x="${kx}" y="${ky + 4.2}" text-anchor="middle" font-size="13.5" font-family="Georgia, serif" font-weight="700" fill="#111111">${glyph}</text>`;
+          }
+        }
+
+        // Time Signature on first system only
+        if (isFirstSystem) {
+          const tsX = leftPad + 34 + keySigW + 10;
+          const topNum = bpb === 6 ? '6' : String(bpb);
+          const botNum = bpb === 6 ? '8' : '4';
+          svg += `<text x="${tsX}" y="${staffTopY + 4 * stepPx - 1.5}" text-anchor="middle" font-size="17" font-family="Georgia, serif" font-weight="800" fill="#111111">${topNum}</text>`;
+          svg += `<text x="${tsX}" y="${staffBottomY - 0.5}" text-anchor="middle" font-size="17" font-family="Georgia, serif" font-weight="800" fill="#111111">${botNum}</text>`;
+        }
+
+        // Render bars, chords, notes, accidentals, stems, beams & rests
+        for (let bi = 0; bi < barsInSys; bi++) {
+          const barIdx = startBar + bi;
+          const barX = barsStartX + bi * barW;
+          const barEndX = barX + barW;
+          const barStartBeat = barIdx * bpb;
+          const barEndBeat = (barIdx + 1) * bpb;
+          const isFinalBar = barIdx === totalBars - 1;
+
+          // Barline
+          if (isFinalBar) {
+            svg += `<line x1="${barEndX - 4.5}" y1="${staffTopY}" x2="${barEndX - 4.5}" y2="${staffBottomY}" stroke="#111111" stroke-width="1" />`;
+            svg += `<line x1="${barEndX}" y1="${staffTopY}" x2="${barEndX}" y2="${staffBottomY}" stroke="#111111" stroke-width="3" />`;
+          } else {
+            svg += `<line x1="${barEndX}" y1="${staffTopY}" x2="${barEndX}" y2="${staffBottomY}" stroke="#111111" stroke-width="1" />`;
+          }
+
+          // Rehearsal section box
+          const secName = sectionByBar.get(barIdx + 1);
+          if (secName) {
+            const boxW = Math.max(36, secName.length * 6.2 + 12);
+            svg += `<rect x="${barX + 2}" y="${sectionY - 10}" width="${boxW}" height="13" rx="2" fill="#f4f4f5" stroke="#18181b" stroke-width="0.9" />`;
+            svg += `<text x="${barX + 8}" y="${sectionY}" font-size="8.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-weight="700" fill="#111111">${escapePrintHtml(secName)}</text>`;
+          }
+
+          // Chord symbols above the measure
+          if (showChords && chordSegs.length) {
+            for (let ci = 0; ci < chordSegs.length; ci++) {
+              const seg = chordSegs[ci];
+              const startsInBar = seg.startBeat >= barStartBeat - 1e-4 && seg.startBeat < barEndBeat - 1e-4;
+              const continuesIntoSysStart = bi === 0 && seg.startBeat < barStartBeat - 1e-4 && seg.endBeat > barStartBeat + 1e-4;
+              if (!startsInBar && !continuesIntoSysStart) continue;
+              const relBeat = startsInBar ? (seg.startBeat - barStartBeat) : 0;
+              const cx = barX + 12 + (relBeat / bpb) * (barW - 22);
+              const roman = seg.roman ? ` (${seg.roman})` : '';
+              svg += `<text x="${cx}" y="${chordY}" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-weight="700" fill="#111111">${escapePrintHtml(seg.symbol)}<tspan font-size="8.2" font-weight="500" fill="#71717a">${escapePrintHtml(roman)}</tspan></text>`;
+            }
+          }
+
+          const groups = collectBarNoteGroups(sortedNotes, barStartBeat, barEndBeat);
+          if (!groups.length) {
+            // Whole-measure rest rectangle hanging from the 4th line (staffTopY + 2 * stepPx)
+            const rx = barX + barW / 2;
+            const ry = staffTopY + 2 * stepPx;
+            svg += `<rect x="${rx - 6}" y="${ry}" width="12" height="4.4" fill="#111111" />`;
+            continue;
+          }
+
+          // Per-bar accidental memory (diatonicStep -> active acc -1|0|1, initialized from key signature)
+          const barAccState = new Map();
+          const innerPadL = 16;
+          const innerPadR = 14;
+          const usableW = Math.max(24, barW - innerPadL - innerPadR);
+
+          const renderedEvents = [];
+
+          for (let gi = 0; gi < groups.length; gi++) {
+            const grp = groups[gi];
+            const rel = (grp.startBeat - barStartBeat) / bpb;
+            const gx = barX + innerPadL + rel * usableW;
+            const durCls = classifyPrintDuration(grp.durBeats);
+            const isHollow = durCls.kind === 'whole' || durCls.kind === 'half';
+
+            // Map each note in this chord/attack to its staff step
+            const heads = [];
+            for (let ni = 0; ni < grp.notes.length; ni++) {
+              const n = grp.notes[ni];
+              if (isDrum) {
+                const dm = mapToDrumMidi(n.midi);
+                const dInfo = PRINT_DRUM_MAP[dm] || { relStep: 5, head: 'oval' };
+                const step = bottomLineStep + dInfo.relStep;
+                heads.push({ step, y: staffBottomY - dInfo.relStep * stepPx, headType: dInfo.head, accGlyph: '' });
+              } else {
+                const writtenMidi = Math.max(24, Math.min(108, n.midi + octaveShift));
+                const entry = spellPcEntry(writtenMidi, keySpelling);
+                const oct = Math.round((writtenMidi - LETTER_BASE_PC[entry.letterIdx] - entry.acc) / 12) - 1;
+                const step = oct * 7 + entry.letterIdx;
+                const curBarAcc = barAccState.has(step) ? barAccState.get(step) : keySig.letterAcc[entry.letterIdx];
+                let accGlyph = '';
+                if (entry.acc !== curBarAcc) {
+                  accGlyph = entry.acc === 1 ? '♯' : (entry.acc === -1 ? '♭' : '♮');
+                  barAccState.set(step, entry.acc);
+                }
+                const y = staffBottomY - (step - bottomLineStep) * stepPx;
+                heads.push({ step, y, headType: 'oval', accGlyph });
+              }
+            }
+
+            // Sort bottom -> top for clean chord rendering & second-offsetting
+            heads.sort((a, b) => a.step - b.step);
+            const avgStep = heads.reduce((s, h) => s + h.step, 0) / heads.length;
+            const stemUp = isDrum ? true : (avgStep < midLineStep);
+
+            // Offset colliding seconds (adjacent diatonic steps) by 1 notehead width
+            for (let hi = 1; hi < heads.length; hi++) {
+              if (heads[hi].step - heads[hi - 1].step <= 1 && !heads[hi - 1].shifted) {
+                heads[hi].shifted = true;
+              }
+            }
+
+            // Draw ledger lines + noteheads + accidentals
+            let accColOffset = 0;
+            for (let hi = 0; hi < heads.length; hi++) {
+              const hd = heads[hi];
+              const nx = hd.shifted ? (stemUp ? gx + 8.6 : gx - 8.6) : gx;
+
+              // Ledger lines above top staff line (bottomLineStep + 8) or below bottom line (bottomLineStep)
+              const relStep = hd.step - bottomLineStep;
+              if (relStep >= 10) {
+                for (let ls = 10; ls <= relStep; ls += 2) {
+                  const ly = staffBottomY - ls * stepPx;
+                  svg += `<line x1="${nx - 8}" y1="${ly}" x2="${nx + 8}" y2="${ly}" stroke="#27272a" stroke-width="0.95" />`;
+                }
+              } else if (relStep <= -2) {
+                for (let ls = -2; ls >= relStep; ls -= 2) {
+                  const ly = staffBottomY - ls * stepPx;
+                  svg += `<line x1="${nx - 8}" y1="${ly}" x2="${nx + 8}" y2="${ly}" stroke="#27272a" stroke-width="0.95" />`;
+                }
+              }
+
+              // Accidental glyph to the left of notehead
+              if (hd.accGlyph) {
+                svg += `<text x="${gx - 10 - accColOffset}" y="${hd.y + 4}" text-anchor="middle" font-size="12" font-family="Georgia, serif" font-weight="700" fill="#111111">${hd.accGlyph}</text>`;
+                accColOffset += 7;
+              }
+
+              // Notehead
+              if (hd.headType === 'x' || hd.headType === 'x_open') {
+                svg += `<line x1="${nx - 3.6}" y1="${hd.y - 3.6}" x2="${nx + 3.6}" y2="${hd.y + 3.6}" stroke="#111111" stroke-width="1.35" />`;
+                svg += `<line x1="${nx + 3.6}" y1="${hd.y - 3.6}" x2="${nx - 3.6}" y2="${hd.y + 3.6}" stroke="#111111" stroke-width="1.35" />`;
+                if (hd.headType === 'x_open') {
+                  svg += `<circle cx="${nx}" cy="${hd.y - 8}" r="2.2" fill="none" stroke="#111111" stroke-width="1" />`;
+                }
+              } else if (isHollow) {
+                svg += `<ellipse cx="${nx}" cy="${hd.y}" rx="4.7" ry="3.3" transform="rotate(-18 ${nx} ${hd.y})" fill="#ffffff" stroke="#111111" stroke-width="1.45" />`;
+              } else {
+                svg += `<ellipse cx="${nx}" cy="${hd.y}" rx="4.6" ry="3.25" transform="rotate(-18 ${nx} ${hd.y})" fill="#111111" />`;
+              }
+
+              // Augmentation dot for dotted rhythms
+              if (durCls.dotted) {
+                const dotY = (relStep % 2 === 0) ? (hd.y - 2.2) : hd.y;
+                svg += `<circle cx="${nx + 7.5}" cy="${dotY}" r="1.45" fill="#111111" />`;
+              }
+            }
+
+            // Stem (all durations except whole notes)
+            if (durCls.kind !== 'whole') {
+              const lowestY = heads[0].y;
+              const highestY = heads[heads.length - 1].y;
+              const stemX = stemUp ? (gx + 4.2) : (gx - 4.2);
+              const stemEndY = stemUp ? (highestY - 24) : (lowestY + 24);
+              const stemStartY = stemUp ? lowestY : highestY;
+              renderedEvents.push({
+                gx, lowestY, highestY, stemX, stemStartY, stemEndY, stemUp, durCls,
+                beatIdx: Math.floor(grp.startBeat - barStartBeat + 1e-4),
+              });
+            }
+          }
+
+          // Render stems + clean rhythmic beams/flags for score notes
+          let ei = 0;
+          while (ei < renderedEvents.length) {
+            const ev = renderedEvents[ei];
+            if (ev.durCls.beams === 0) {
+              svg += `<line x1="${ev.stemX}" y1="${ev.stemStartY}" x2="${ev.stemX}" y2="${ev.stemEndY}" stroke="#111111" stroke-width="1.1" />`;
+              ei++;
+              continue;
+            }
+            let ej = ei + 1;
+            while (
+              ej < renderedEvents.length &&
+              renderedEvents[ej].durCls.beams > 0 &&
+              renderedEvents[ej].beatIdx === ev.beatIdx
+            ) {
+              ej++;
+            }
+            const count = ej - ei;
+            if (count >= 2) {
+              // Unify stem direction & flat beam height across the beamed beat group
+              let upCount = 0;
+              for (let k = ei; k < ej; k++) if (renderedEvents[k].stemUp) upCount++;
+              const grpUp = upCount >= count / 2;
+              let beamY = grpUp ? 9999 : -9999;
+              for (let k = ei; k < ej; k++) {
+                const r = renderedEvents[k];
+                r._sx = grpUp ? (r.gx + 4.2) : (r.gx - 4.2);
+                r._sy = grpUp ? r.lowestY : r.highestY;
+                const targetEnd = grpUp ? (r.highestY - 24) : (r.lowestY + 24);
+                if (grpUp && targetEnd < beamY) beamY = targetEnd;
+                if (!grpUp && targetEnd > beamY) beamY = targetEnd;
+              }
+              for (let k = ei; k < ej; k++) {
+                const r = renderedEvents[k];
+                svg += `<line x1="${r._sx}" y1="${r._sy}" x2="${r._sx}" y2="${beamY}" stroke="#111111" stroke-width="1.1" />`;
+              }
+              const x1 = renderedEvents[ei]._sx;
+              const x2 = renderedEvents[ej - 1]._sx;
+              svg += `<line x1="${x1}" y1="${beamY}" x2="${x2}" y2="${beamY}" stroke="#111111" stroke-width="2.6" />`;
+              const subDy = grpUp ? 4.2 : -4.2;
+              for (let k = ei; k < ej; k++) {
+                if (renderedEvents[k].durCls.beams >= 2) {
+                  const kx = renderedEvents[k]._sx;
+                  let bx2 = kx;
+                  if (k + 1 < ej && renderedEvents[k + 1].durCls.beams >= 2) {
+                    bx2 = renderedEvents[k + 1]._sx;
+                  } else if (k > ei && renderedEvents[k - 1].durCls.beams >= 2) {
+                    continue;
+                  } else {
+                    bx2 = k + 1 < ej ? Math.min(kx + 8, renderedEvents[k + 1]._sx) : Math.max(x1, kx - 8);
+                  }
+                  svg += `<line x1="${kx}" y1="${beamY + subDy}" x2="${bx2}" y2="${beamY + subDy}" stroke="#111111" stroke-width="2.1" />`;
+                }
+              }
+            } else {
+              svg += `<line x1="${ev.stemX}" y1="${ev.stemStartY}" x2="${ev.stemX}" y2="${ev.stemEndY}" stroke="#111111" stroke-width="1.1" />`;
+              const fDir = ev.stemUp ? 1 : -1;
+              svg += `<path d="M${ev.stemX} ${ev.stemEndY} Q${ev.stemX + 6} ${ev.stemEndY + fDir * 4} ${ev.stemX + 5.5} ${ev.stemEndY + fDir * 11}" fill="none" stroke="#111111" stroke-width="1.5" />`;
+              if (ev.durCls.beams >= 2) {
+                svg += `<path d="M${ev.stemX} ${ev.stemEndY + fDir * 4.5} Q${ev.stemX + 6} ${ev.stemEndY + fDir * 8.5} ${ev.stemX + 5.5} ${ev.stemEndY + fDir * 15.5}" fill="none" stroke="#111111" stroke-width="1.4" />`;
+              }
+            }
+            ei = ej;
+          }
+        }
+
+        svg += '</svg>';
+        return svg;
+      }
+
+      function buildPrintableSheetHtml() {
+        const inst = getInst(printOptions.instrumentId);
+        const track = state.tracks[inst.id];
+        const isDrum = Boolean(inst.isDrum);
+        const format = isDrum ? 'score' : printOptions.format;
+        const isTab = format === 'tab';
+        const bpb = state.beatsPerBar;
+        const totalBars = Math.max(1, state.loopBars);
+        const barsPerLine = Math.max(1, Math.min(4, Number(printOptions.barsPerLine) || 4));
+        const showChords = Boolean(printOptions.showChords);
+        const showDiagrams = Boolean(printOptions.showDiagrams) && isTab && showChords;
+
+        // Ensure chord map & sorted notes are up to date
+        if (!songChordSegments.length && Object.values(state.tracks).some(t => t.notes.length > 0)) {
+          rebuildSongChordMap();
+        }
+        const sortedNotes = ensureTrackNotesSorted(track);
+        const keySpelling = getActiveKeySpelling();
+        const keySig = getPrintKeySignature(keySpelling);
+        const scaleName = SCALES[state.scaleType] ? SCALES[state.scaleType].name.split(' ')[0] : 'Major';
+        const keyLabel = `${keySpelling.tonic.name} ${scaleName}`;
+        const timeSigLabel = bpb === 6 ? '6/8' : `${bpb}/4`;
+
+        const titleInput = document.getElementById('printTitleInput');
+        const artistInput = document.getElementById('printArtistInput');
+        const title = (titleInput && titleInput.value.trim())
+          || (state.songMeta && state.songMeta.title)
+          || 'Untitled Song';
+        const artist = (artistInput && artistInput.value.trim())
+          || (state.songMeta && state.songMeta.artist)
+          || '';
+
+        // Select guitar/bass tuning for TAB mode (vocal/other pitched instruments default to Standard Guitar)
+        const tuningKey = (state.editor && state.editor.trackTunings && state.editor.trackTunings[inst.id])
+          || (inst.id === 'bass_guitar' ? 'bass_standard' : 'gtr_standard');
+        const tuning = TAB_TUNINGS[tuningKey] || (inst.id === 'bass_guitar' ? TAB_TUNINGS.bass_standard : TAB_TUNINGS.gtr_standard);
+        const posMap = isTab ? getCachedTabPositions(track, tuning) : null;
+
+        // Choose clef for Standard Score mode
+        let clefMode = 'treble';
+        if (isDrum) {
+          clefMode = 'percussion';
+        } else if (inst.id === 'bass_guitar') {
+          clefMode = 'bass';
+        } else if ((inst.id === 'vocal' || inst.id === 'backing_vocal') && sortedNotes.length) {
+          const midSum = sortedNotes.reduce((s, n) => s + n.midi, 0);
+          if (midSum / sortedNotes.length < 56) clefMode = 'bass';
+        }
+
+        const sectionByBar = new Map();
+        for (let i = 0; i < state.sections.length; i++) {
+          const s = state.sections[i];
+          if (s.bar >= 1 && s.bar <= totalBars && !sectionByBar.has(s.bar)) {
+            sectionByBar.set(s.bar, s.name);
+          }
+        }
+
+        // Precompute unique chord diagrams for Guitar/Bass TAB glossary + inline system diagrams
+        const chordDiagramCache = new Map();
+        const uniqueGlossaryChords = [];
+        if (showDiagrams && songChordSegments.length) {
+          for (let i = 0; i < songChordSegments.length; i++) {
+            const seg = songChordSegments[i];
+            if (chordDiagramCache.has(seg.symbol)) continue;
+            const byStr = resolveChordDiagramPositions(seg, inst.id, tuning);
+            chordDiagramCache.set(seg.symbol, byStr);
+            uniqueGlossaryChords.push({ seg, byStr });
+          }
+        }
+
+        const instMetaText = isTab
+          ? `<strong>${escapePrintHtml(inst.name)}</strong> · ${escapePrintHtml(tuning.label)}`
+          : `<strong>${escapePrintHtml(inst.name)}</strong> (${isDrum ? 'Drum Score' : (clefMode === 'bass' ? 'Bass Clef' : 'Standard Score')})`;
+
+        let html = '<div class="print-sheet-paper">';
+        html += '<div class="print-sheet-header">';
+        html += `<h1 class="print-sheet-title">${escapePrintHtml(title)}</h1>`;
+        if (artist) {
+          html += `<div class="print-sheet-artist">${escapePrintHtml(artist)}</div>`;
+        }
+        html += '<div class="print-sheet-meta">';
+        html += `<span>${instMetaText}</span>`;
+        html += `<span>Key: <strong>${escapePrintHtml(keyLabel)}</strong> &nbsp;·&nbsp; Time: <strong>${timeSigLabel}</strong></span>`;
+        html += `<span><strong>♩ = ${state.bpm} BPM</strong> &nbsp;·&nbsp; ${totalBars} Bar${totalBars === 1 ? '' : 's'}</span>`;
+        html += '</div></div>';
+
+        // Chord Diagrams Glossary Box (Guitar / Bass TAB mode)
+        if (showDiagrams && uniqueGlossaryChords.length > 0) {
+          html += '<div class="print-chord-glossary">';
+          html += `<div class="print-chord-glossary-label">${tuning.family === 'bass' ? 'Bass Chord / Root Shapes' : 'Chords Used'} (${uniqueGlossaryChords.length})</div>`;
+          html += '<div class="print-chord-glossary-grid">';
+          for (let i = 0; i < uniqueGlossaryChords.length; i++) {
+            const { seg, byStr } = uniqueGlossaryChords[i];
+            html += renderStandaloneChordGlossarySvg(seg.symbol, byStr, seg.rootPc, tuning);
+          }
+          html += '</div></div>';
+        }
+
+        // Render systems (rows of barsPerLine bars each)
+        for (let bStart = 0; bStart < totalBars; bStart += barsPerLine) {
+          const bEnd = Math.min(totalBars - 1, bStart + barsPerLine - 1);
+          const sysSvg = isTab
+            ? renderPrintTabSystemSvg({
+                startBar: bStart,
+                endBar: bEnd,
+                totalBars,
+                bpb,
+                sortedNotes,
+                posMap,
+                tuning,
+                instId: inst.id,
+                showChords,
+                showDiagrams,
+                chordSegs: songChordSegments,
+                chordDiagramCache,
+                sectionByBar,
+                isFirstSystem: bStart === 0,
+              })
+            : renderPrintScoreSystemSvg({
+                startBar: bStart,
+                endBar: bEnd,
+                totalBars,
+                bpb,
+                sortedNotes,
+                instId: inst.id,
+                keySpelling,
+                keySig,
+                showChords,
+                chordSegs: songChordSegments,
+                sectionByBar,
+                isFirstSystem: bStart === 0,
+                clefMode,
+              });
+          html += `<div class="print-system">${sysSvg}</div>`;
+        }
+
+        html += `<div class="print-sheet-footer"><span>Generated by Harmonia Rock Studio</span><span>${escapePrintHtml(inst.name)} · ${isTab ? 'TAB' : 'Score'} · ${state.bpm} BPM</span></div>`;
+        html += '</div>';
+        return html;
+      }
+
+      function syncPrintModalControls() {
+        const inst = getInst(printOptions.instrumentId);
+        const isDrum = Boolean(inst.isDrum);
+        if (isDrum && printOptions.format === 'tab') {
+          printOptions.format = 'score';
+        }
+
+        const activeCls = 'px-2.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition';
+        const idleCls = 'px-2.5 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition';
+        const bScore = document.getElementById('btnPrintFormatScore');
+        const bTab = document.getElementById('btnPrintFormatTab');
+        if (bScore) bScore.className = printOptions.format === 'score' ? activeCls : idleCls;
+        if (bTab) {
+          bTab.disabled = isDrum;
+          bTab.textContent = inst.id === 'bass_guitar' ? 'Bass TAB' : 'Guitar TAB';
+          bTab.className = isDrum
+            ? 'px-2.5 py-0.5 rounded text-[var(--muted-foreground)] opacity-40 cursor-not-allowed'
+            : (printOptions.format === 'tab' ? activeCls : idleCls);
+        }
+
+        const diagLabel = document.getElementById('printDiagramsLabel');
+        const diagChk = document.getElementById('chkPrintChordDiagrams');
+        const canDiagrams = printOptions.format === 'tab' && printOptions.showChords;
+        if (diagLabel) diagLabel.classList.toggle('opacity-45', !canDiagrams);
+        if (diagChk) diagChk.disabled = !canDiagrams;
+
+        const badge = document.getElementById('printSummaryBadge');
+        if (badge) {
+          badge.textContent = printOptions.format === 'tab'
+            ? (inst.id === 'bass_guitar' ? 'Bass TAB' : 'Guitar TAB')
+            : (isDrum ? 'Drum Score' : 'Standard Score');
+        }
+      }
+
+      function renderPrintPreview() {
+        syncPrintModalControls();
+        const sheetHtml = buildPrintableSheetHtml();
+        const preview = document.getElementById('printPreviewContainer');
+        const printRoot = document.getElementById('printSheetRoot');
+        if (preview) preview.innerHTML = sheetHtml;
+        if (printRoot) printRoot.innerHTML = sheetHtml;
+      }
+
+      function openPrintModal() {
+        const modal = document.getElementById('printModal');
+        if (!modal) return;
+
+        // Populate instrument selector with live note counts
+        const instSel = document.getElementById('printInstrumentSelect');
+        if (instSel) {
+          instSel.innerHTML = '';
+          let defaultInst = state.activeInstrument;
+          if (!state.tracks[defaultInst] || !state.tracks[defaultInst].notes.length) {
+            const firstPop = INSTRUMENTS.find(i => state.tracks[i.id] && state.tracks[i.id].notes.length > 0);
+            if (firstPop) defaultInst = firstPop.id;
+          }
+          printOptions.instrumentId = defaultInst;
+
+          // Default to TAB if a guitar/bass track is selected and currently viewed in TAB mode (or Theory Inspector is in TAB)
+          if (isDrumInstrument(defaultInst)) {
+            printOptions.format = 'score';
+          } else if (isFrettedInstrument(defaultInst) && (state.editor.trackViews[defaultInst] === 'tab' || state.theory.view === 'tab')) {
+            printOptions.format = 'tab';
+          } else {
+            printOptions.format = 'score';
+          }
+
+          INSTRUMENTS.forEach(inst => {
+            const cnt = state.tracks[inst.id] ? state.tracks[inst.id].notes.length : 0;
+            const opt = document.createElement('option');
+            opt.value = inst.id;
+            opt.textContent = `${inst.name} (${cnt} note${cnt === 1 ? '' : 's'})`;
+            instSel.appendChild(opt);
+          });
+          instSel.value = printOptions.instrumentId;
+        }
+
+        const titleEl = document.getElementById('printTitleInput');
+        const artistEl = document.getElementById('printArtistInput');
+        if (titleEl) titleEl.value = (state.songMeta && state.songMeta.title) || '';
+        if (artistEl) artistEl.value = (state.songMeta && state.songMeta.artist) || '';
+
+        const barsSel = document.getElementById('printBarsPerLineSelect');
+        if (barsSel) barsSel.value = String(printOptions.barsPerLine);
+        const chkChords = document.getElementById('chkPrintChords');
+        if (chkChords) chkChords.checked = printOptions.showChords;
+        const chkDiag = document.getElementById('chkPrintChordDiagrams');
+        if (chkDiag) chkDiag.checked = printOptions.showDiagrams;
+
+        renderPrintPreview();
+        modal.classList.remove('hidden');
+      }
+
+      function closePrintModal() {
+        const modal = document.getElementById('printModal');
+        if (modal) modal.classList.add('hidden');
+      }
+
+      // Wire Print Score UI events
+      const btnPrintScore = document.getElementById('btnPrintScore');
+      if (btnPrintScore) btnPrintScore.addEventListener('click', openPrintModal);
+      const btnClosePrint = document.getElementById('btnClosePrintModal');
+      if (btnClosePrint) btnClosePrint.addEventListener('click', closePrintModal);
+      const btnCancelPrint = document.getElementById('btnCancelPrint');
+      if (btnCancelPrint) btnCancelPrint.addEventListener('click', closePrintModal);
+
+      const printModalEl = document.getElementById('printModal');
+      if (printModalEl) {
+        printModalEl.addEventListener('click', (e) => {
+          if (e.target === printModalEl) closePrintModal();
+        });
+      }
+
+      const printInstSel = document.getElementById('printInstrumentSelect');
+      if (printInstSel) {
+        printInstSel.addEventListener('change', (e) => {
+          printOptions.instrumentId = e.target.value;
+          if (isDrumInstrument(printOptions.instrumentId)) {
+            printOptions.format = 'score';
+          }
+          renderPrintPreview();
+        });
+      }
+
+      ['btnPrintFormatScore', 'btnPrintFormatTab'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+          if (btn.disabled) return;
+          printOptions.format = btn.dataset.format === 'tab' ? 'tab' : 'score';
+          renderPrintPreview();
+        });
+      });
+
+      const printBarsSel = document.getElementById('printBarsPerLineSelect');
+      if (printBarsSel) {
+        printBarsSel.addEventListener('change', (e) => {
+          printOptions.barsPerLine = Number(e.target.value) || 4;
+          renderPrintPreview();
+        });
+      }
+
+      const chkPrintChordsEl = document.getElementById('chkPrintChords');
+      if (chkPrintChordsEl) {
+        chkPrintChordsEl.addEventListener('change', (e) => {
+          printOptions.showChords = Boolean(e.target.checked);
+          renderPrintPreview();
+        });
+      }
+
+      const chkPrintDiagEl = document.getElementById('chkPrintChordDiagrams');
+      if (chkPrintDiagEl) {
+        chkPrintDiagEl.addEventListener('change', (e) => {
+          printOptions.showDiagrams = Boolean(e.target.checked);
+          renderPrintPreview();
+        });
+      }
+
+      ['printTitleInput', 'printArtistInput'].forEach(id => {
+        const inp = document.getElementById(id);
+        if (!inp) return;
+        inp.addEventListener('input', () => {
+          state.songMeta.title = (document.getElementById('printTitleInput').value || '').trim();
+          state.songMeta.artist = (document.getElementById('printArtistInput').value || '').trim();
+          renderPrintPreview();
+          scheduleAutoSave();
+        });
+      });
+
+      const btnConfirmPrint = document.getElementById('btnConfirmPrint');
+      if (btnConfirmPrint) {
+        btnConfirmPrint.addEventListener('click', () => {
+          renderPrintPreview();
+          if (typeof window.print === 'function') {
+            window.print();
+          }
+        });
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const pm = document.getElementById('printModal');
+          if (pm && !pm.classList.contains('hidden')) {
+            closePrintModal();
+          }
+        }
+      });
+
       // Sandbox-Proof Standalone Laptop HTML Export (opens drawer with Copy + auto-selected Ctrl+C fallback)
       function buildStandaloneHtml() {
         const rootClone = document.getElementById('harmonia-root').cloneNode(true);
-        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'sectionsStrip', 'overviewChordStrip', 'pianoRollChordStrip', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg', 'pianoRollRuler', 'pianoRollKeys', 'pianoRollGrid', 'prTabFretStrip', 'importTrackList'].forEach(id => {
+        ['pianoKeyboard', 'tracksContainer', 'timelineRuler', 'sectionsStrip', 'overviewChordStrip', 'pianoRollChordStrip', 'instrumentPicker', 'scaleNotesStrip', 'chordPadsGrid', 'staffSvg', 'pianoRollRuler', 'pianoRollKeys', 'pianoRollGrid', 'prTabFretStrip', 'importTrackList', 'printPreviewContainer'].forEach(id => {
           const el = rootClone.querySelector('#' + id);
           if (el) el.innerHTML = '';
         });
         const impModal = rootClone.querySelector('#importModal');
         if (impModal) impModal.classList.add('hidden');
+        const prModal = rootClone.querySelector('#printModal');
+        if (prModal) prModal.classList.add('hidden');
         const dropOv = rootClone.querySelector('#dropZoneOverlay');
         if (dropOv) dropOv.classList.add('hidden');
         const dlBtn = rootClone.querySelector('#btnDownloadApp');
@@ -11578,6 +12927,7 @@
           + '  <style id="harmonia-styles">\n' + themeCss + '\n' + baseStyles + '\n  </style>\n'
           + '</head>\n<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">\n'
           + rootClone.outerHTML + '\n'
+          + '  <div id="printSheetRoot" class="print-sheet-root" aria-hidden="true"></div>\n'
           + '  <scr' + 'ipt id="harmonia-script">' + scriptCode + '</scr' + 'ipt>\n'
           + '</body>\n</html>\n';
       }
