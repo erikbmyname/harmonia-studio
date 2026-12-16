@@ -2308,7 +2308,8 @@
         const result = new Map();
         if (!notes || !notes.length || !tuning) return result;
         const strings = tuning.strings;
-        const minOpen = strings[strings.length - 1].midi;
+        const numStrings = strings.length;
+        const minOpen = strings[numStrings - 1].midi;
         const maxMidi = strings[0].midi + TAB_MAX_FRET;
 
         // Normalize a pitch into playable fretboard range if recorded/entered out-of-range
@@ -2320,10 +2321,22 @@
         };
 
         // Group notes by onset beat (within 0.025 beats) so chords never collide on the same string
-        const sorted = [...notes].sort((a, b) => a.startBeat - b.startBeat || b.midi - a.midi);
+        let needsSort = false;
+        for (let i = 1; i < notes.length; i++) {
+          const prev = notes[i - 1], cur = notes[i];
+          if (cur.startBeat < prev.startBeat || (cur.startBeat === prev.startBeat && cur.midi > prev.midi)) {
+            needsSort = true;
+            break;
+          }
+        }
+        const sorted = needsSort
+          ? [...notes].sort((a, b) => a.startBeat - b.startBeat || b.midi - a.midi)
+          : notes;
+
         const groups = [];
-        for (const n of sorted) {
-          const last = groups[groups.length - 1];
+        for (let i = 0; i < sorted.length; i++) {
+          const n = sorted[i];
+          const last = groups.length ? groups[groups.length - 1] : null;
           if (last && Math.abs(last[0].startBeat - n.startBeat) < 0.025) {
             last.push(n);
           } else {
@@ -2332,110 +2345,179 @@
         }
 
         let prevFretCenter = 3; // mild continuity bias for single-note melodies
+        const chosenBuf = [];
 
-        for (const group of groups) {
-          // Sort highest pitch -> lowest pitch so high notes naturally map toward treble strings
-          group.sort((a, b) => b.midi - a.midi);
-          const usedStrings = new Set();
+        for (let gi = 0; gi < groups.length; gi++) {
+          const group = groups[gi];
+          if (group.length > 1) {
+            group.sort((a, b) => b.midi - a.midi);
+          }
+          let usedMask = 0;
           const unassigned = [];
 
           // 1. Honor explicit user-chosen stringIndex when valid and free
-          for (const n of group) {
-            if (typeof n.stringIndex === 'number' && n.stringIndex >= 0 && n.stringIndex < strings.length) {
-              const fret = n.midi - strings[n.stringIndex].midi;
-              if (fret >= 0 && fret <= TAB_MAX_FRET && !usedStrings.has(n.stringIndex)) {
-                usedStrings.add(n.stringIndex);
-                result.set(n.id, { stringIndex: n.stringIndex, fret, fittedMidi: n.midi });
-                continue;
+          for (let i = 0; i < group.length; i++) {
+            const n = group[i];
+            const si = n.stringIndex;
+            if (typeof si === 'number' && si >= 0 && si < numStrings) {
+              const bit = 1 << si;
+              if ((usedMask & bit) === 0) {
+                const fret = n.midi - strings[si].midi;
+                if (fret >= 0 && fret <= TAB_MAX_FRET) {
+                  usedMask |= bit;
+                  result.set(n.id, { stringIndex: si, fret, fittedMidi: n.midi });
+                  continue;
+                }
               }
             }
             unassigned.push(n);
           }
 
-          if (unassigned.length === 0) {
-            const frets = group.map(n => result.get(n.id).fret).filter(f => f > 0);
-            if (frets.length) prevFretCenter = frets.reduce((a, b) => a + b, 0) / frets.length;
+          const uLen = unassigned.length;
+          if (uLen === 0) {
+            let fSum = 0, fCnt = 0;
+            for (let i = 0; i < group.length; i++) {
+              const f = result.get(group[i].id).fret;
+              if (f > 0) { fSum += f; fCnt++; }
+            }
+            if (fCnt > 0) prevFretCenter = fSum / fCnt;
             continue;
           }
 
-          // 2. For chords (2+ unassigned notes) or single notes, find lowest-cost unique-string assignment
-          const candidatesPerNote = unassigned.map(n => {
+          // Fast path for a single unassigned note (most common case in melodies/solos — zero recursion)
+          if (uLen === 1) {
+            const n = unassigned[0];
             const fm = fitMidiToNeck(n.midi);
+            let bestOpt = null;
+            let bestScore = Infinity;
+            for (let s = 0; s < numStrings; s++) {
+              if ((usedMask & (1 << s)) !== 0) continue;
+              const f = fm - strings[s].midi;
+              if (f >= 0 && f <= TAB_MAX_FRET) {
+                let score = f * 0.75 + Math.abs(f - prevFretCenter) * 0.65;
+                if (f === 0) score -= 1.2;
+                else if (f > 12) score += (f - 12) * 1.4;
+                if (score < bestScore) {
+                  bestScore = score;
+                  bestOpt = { stringIndex: s, fret: f, fittedMidi: fm };
+                }
+              }
+            }
+            if (!bestOpt) {
+              let bestS = 0, bestDist = 999, bestF = 0;
+              for (let s = 0; s < numStrings; s++) {
+                const f = Math.max(0, Math.min(TAB_MAX_FRET, fm - strings[s].midi));
+                const d = Math.abs((strings[s].midi + f) - fm);
+                if (d < bestDist) { bestDist = d; bestS = s; bestF = f; }
+              }
+              bestOpt = { stringIndex: bestS, fret: bestF, fittedMidi: fm };
+            }
+            result.set(n.id, bestOpt);
+            if (bestOpt.fret > 0) prevFretCenter = bestOpt.fret;
+            continue;
+          }
+
+          // 2. For chords (2+ unassigned notes), find lowest-cost unique-string assignment using bitmask backtracking
+          const candidatesPerNote = new Array(uLen);
+          for (let i = 0; i < uLen; i++) {
+            const fm = fitMidiToNeck(unassigned[i].midi);
             const opts = [];
-            for (let s = 0; s < strings.length; s++) {
-              if (usedStrings.has(s)) continue;
+            for (let s = 0; s < numStrings; s++) {
+              if ((usedMask & (1 << s)) !== 0) continue;
               const f = fm - strings[s].midi;
               if (f >= 0 && f <= TAB_MAX_FRET) opts.push({ stringIndex: s, fret: f, fittedMidi: fm });
             }
             if (!opts.length) {
-              // Fallback: nearest string even if busy
-              let bestS = 0, bestDist = 999;
-              for (let s = 0; s < strings.length; s++) {
+              let bestS = 0, bestDist = 999, bestF = 0;
+              for (let s = 0; s < numStrings; s++) {
                 const f = Math.max(0, Math.min(TAB_MAX_FRET, fm - strings[s].midi));
                 const d = Math.abs((strings[s].midi + f) - fm);
-                if (d < bestDist) { bestDist = d; bestS = s; }
+                if (d < bestDist) { bestDist = d; bestS = s; bestF = f; }
               }
-              opts.push({ stringIndex: bestS, fret: Math.max(0, Math.min(TAB_MAX_FRET, fm - strings[bestS].midi)), fittedMidi: fm });
+              opts.push({ stringIndex: bestS, fret: bestF, fittedMidi: fm });
             }
-            return opts;
-          });
+            candidatesPerNote[i] = opts;
+          }
 
           let bestCombo = null;
           let bestScore = Infinity;
+          chosenBuf.length = 0;
 
-          const search = (idx, chosen, busy) => {
-            if (idx === unassigned.length) {
-              const nonOpen = chosen.map(c => c.fret).filter(f => f > 0);
-              const minF = nonOpen.length ? Math.min(...nonOpen) : 0;
-              const maxF = nonOpen.length ? Math.max(...nonOpen) : 0;
-              const span = maxF - minF;
-              const avgFret = chosen.reduce((a, c) => a + c.fret, 0) / chosen.length;
-              // Prefer compact hand span (<=4 frets), lower/mid neck, open strings, and proximity to prev phrase
-              let score = (span > 4 ? span * 12 : span * 2.5) + avgFret * 0.75;
-              if (unassigned.length === 1) {
-                score += Math.abs(chosen[0].fret - prevFretCenter) * 0.65;
-                if (chosen[0].fret === 0) score -= 1.2;
-                if (chosen[0].fret > 12) score += (chosen[0].fret - 12) * 1.4;
-              } else {
-                // Penalize string order inversion (higher pitch on thicker string than lower pitch)
-                for (let k = 1; k < chosen.length; k++) {
-                  if (chosen[k].stringIndex < chosen[k - 1].stringIndex) score += 8;
+          const search = (idx, busyMask) => {
+            if (idx === uLen) {
+              let minF = 99, maxF = 0, sumF = 0, nonOpenCnt = 0, invPen = 0;
+              for (let k = 0; k < uLen; k++) {
+                const c = chosenBuf[k];
+                const f = c.fret;
+                sumF += f;
+                if (f > 0) {
+                  if (f < minF) minF = f;
+                  if (f > maxF) maxF = f;
+                  nonOpenCnt++;
                 }
+                if (k > 0 && c.stringIndex < chosenBuf[k - 1].stringIndex) invPen += 8;
               }
+              const span = nonOpenCnt > 0 ? (maxF - minF) : 0;
+              const score = (span > 4 ? span * 12 : span * 2.5) + (sumF / uLen) * 0.75 + invPen;
               if (score < bestScore) {
                 bestScore = score;
-                bestCombo = chosen.slice();
+                bestCombo = chosenBuf.slice();
               }
               return;
             }
             const opts = candidatesPerNote[idx];
             let triedFree = false;
-            for (const opt of opts) {
-              if (!busy.has(opt.stringIndex)) {
+            for (let oi = 0; oi < opts.length; oi++) {
+              const opt = opts[oi];
+              const bit = 1 << opt.stringIndex;
+              if ((busyMask & bit) === 0) {
                 triedFree = true;
-                busy.add(opt.stringIndex);
-                chosen.push(opt);
-                search(idx + 1, chosen, busy);
-                chosen.pop();
-                busy.delete(opt.stringIndex);
+                chosenBuf.push(opt);
+                search(idx + 1, busyMask | bit);
+                chosenBuf.pop();
               }
             }
             if (!triedFree && opts.length) {
-              chosen.push(opts[0]);
-              search(idx + 1, chosen, busy);
-              chosen.pop();
+              chosenBuf.push(opts[0]);
+              search(idx + 1, busyMask);
+              chosenBuf.pop();
             }
           };
 
-          search(0, [], new Set(usedStrings));
+          search(0, usedMask);
           if (bestCombo) {
-            unassigned.forEach((n, i) => result.set(n.id, bestCombo[i]));
-            const frets = bestCombo.map(c => c.fret).filter(f => f > 0);
-            if (frets.length) prevFretCenter = frets.reduce((a, b) => a + b, 0) / frets.length;
+            let fSum = 0, fCnt = 0;
+            for (let i = 0; i < uLen; i++) {
+              const c = bestCombo[i];
+              result.set(unassigned[i].id, c);
+              if (c.fret > 0) { fSum += c.fret; fCnt++; }
+            }
+            if (fCnt > 0) prevFretCenter = fSum / fCnt;
           }
         }
 
         return result;
+      }
+
+      // Memoize fretboard positions per track + tuning using an O(N) integer fingerprint (<0.02ms)
+      function getCachedTabPositions(track, tuning) {
+        if (!track || !tuning) return new Map();
+        const notes = track.notes;
+        const len = notes.length;
+        let h = len * 2654435761;
+        for (let i = 0; i < len; i++) {
+          const n = notes[i];
+          const sb = (n.startBeat * 48) | 0;
+          const si = typeof n.stringIndex === 'number' ? (n.stringIndex + 1) : 0;
+          h = (Math.imul(h ^ ((n.midi << 4) | si), 16777619) ^ sb) | 0;
+        }
+        const cache = track._tabPosCache;
+        if (cache && cache.tuningId === tuning.id && cache.len === len && cache.hash === h && cache.notesRef === notes) {
+          return cache.posMap;
+        }
+        const posMap = assignTabPositionsForNotes(notes, tuning);
+        track._tabPosCache = { tuningId: tuning.id, len, hash: h, notesRef: notes, posMap };
+        return posMap;
       }
 
       // Map any MIDI note (including higher octaves played on the piano keyboard) to a rock drum piece
@@ -2476,6 +2558,8 @@
           this.bassDriveCurve = null;
           this.masterVolume = 0.78;
           this.liveVoices = new Map(); // voiceKey -> { stop(atTime) }
+          this.scheduledVoices = [];   // active scheduled voices for polyphony cap & clean stop/seek
+          this.maxScheduledVoices = 42;
         }
 
         ensureContext() {
@@ -2986,7 +3070,61 @@
             };
           }
 
-          // Store base detune of each oscillator so hardware Pitch Wheel bends smoothly
+          let stopped = false;
+          const stop = (atTime) => {
+            if (stopped) return;
+            stopped = true;
+            const now = this.ctx.currentTime;
+            const tStop = Math.max(atTime ?? now, now);
+            try {
+              out.gain.cancelScheduledValues(tStop);
+              out.gain.setTargetAtTime(0.0001, tStop, releaseTime / 4);
+              const killAt = tStop + releaseTime + 0.08;
+              for (let i = 0; i < nodes.length; i++) {
+                try { nodes[i].stop(killAt); } catch (_) {}
+              }
+            } catch (_) {}
+          };
+
+          if (durationSec != null) {
+            // Fast path for scheduled playback notes (skip live pitch-bend closure; enforce polyphony budget)
+            const endAt = t0 + Math.max(durationSec, 0.08);
+            const killAt = endAt + releaseTime + 0.08;
+            stop(endAt);
+
+            const now = ctx.currentTime;
+            if (this.scheduledVoices.length >= this.maxScheduledVoices) {
+              // Prune already-finished voices in-place
+              let writeIdx = 0;
+              for (let i = 0; i < this.scheduledVoices.length; i++) {
+                if (this.scheduledVoices[i].killAt > now) {
+                  this.scheduledVoices[writeIdx++] = this.scheduledVoices[i];
+                }
+              }
+              this.scheduledVoices.length = writeIdx;
+              // If still over budget, gracefully steal the oldest voice
+              if (this.scheduledVoices.length >= this.maxScheduledVoices) {
+                const oldest = this.scheduledVoices.shift();
+                if (oldest && oldest.forceCut) oldest.forceCut(now);
+              }
+            }
+            this.scheduledVoices.push({
+              killAt,
+              forceCut: (at) => {
+                try {
+                  out.gain.cancelScheduledValues(at);
+                  out.gain.setTargetAtTime(0.0001, at, 0.012);
+                  const cutAt = at + 0.05;
+                  for (let i = 0; i < nodes.length; i++) {
+                    try { nodes[i].stop(cutAt); } catch (_) {}
+                  }
+                } catch (_) {}
+              },
+            });
+            return { stop, applyPitchBend: null };
+          }
+
+          // Store base detune of each oscillator so hardware Pitch Wheel bends smoothly on live voices
           const oscBaseDetunes = nodes.map(n => ({ osc: n, base: n.detune ? n.detune.value : 0 }));
           const applyPitchBend = (semitones) => {
             if (!this.ctx) return;
@@ -2998,28 +3136,20 @@
           };
           if (this.pitchBendSemitones) applyPitchBend(this.pitchBendSemitones);
 
-          let stopped = false;
-          const stop = (atTime) => {
-            if (stopped) return;
-            stopped = true;
-            const now = this.ctx.currentTime;
-            const tStop = Math.max(atTime ?? now, now);
-            try {
-              out.gain.cancelScheduledValues(tStop);
-              out.gain.setTargetAtTime(0.0001, tStop, releaseTime / 4);
-              const killAt = tStop + releaseTime + 0.08;
-              nodes.forEach(n => {
-                try { n.stop(killAt); } catch (_) {}
-              });
-            } catch (_) {}
-          };
-
-          if (durationSec != null) {
-            const endAt = t0 + Math.max(durationSec, 0.08);
-            stop(endAt);
-          }
-
           return { stop, applyPitchBend };
+        }
+
+        stopScheduledVoices() {
+          if (!this.ctx || !this.scheduledVoices.length) {
+            this.scheduledVoices.length = 0;
+            return;
+          }
+          const now = this.ctx.currentTime;
+          for (let i = 0; i < this.scheduledVoices.length; i++) {
+            const v = this.scheduledVoices[i];
+            if (v.killAt > now && v.forceCut) v.forceCut(now);
+          }
+          this.scheduledVoices.length = 0;
         }
 
         setPitchBend(semitones) {
@@ -3052,6 +3182,7 @@
             v.stop();
           }
           this.liveVoices.clear();
+          this.stopScheduledVoices();
         }
       }
 
@@ -3246,6 +3377,8 @@
       const LOOKAHEAD_SEC = 0.14;
       const pendingVisualTimeouts = new Set();
       let playbackVisualRaf = null;
+      const scheduledVisualNotes = []; // { midi, instId, onTime, offTime, started }
+      const playbackNoteRefCounts = new Map(); // midi -> Map(instId -> count)
 
       function scheduleVisualTimeout(fn, delayMs) {
         const tid = setTimeout(() => {
@@ -3258,6 +3391,68 @@
 
       let lastPlaybackTheoryMs = 0;
       let playbackTheoryTimer = null;
+
+      function syncPlaybackActiveNotesFromClock(nowSec) {
+        if (!scheduledVisualNotes.length) return;
+        let changed = false;
+        let writeIdx = 0;
+        for (let i = 0; i < scheduledVisualNotes.length; i++) {
+          const ev = scheduledVisualNotes[i];
+          if (nowSec >= ev.offTime) {
+            if (ev.started) {
+              const refMap = playbackNoteRefCounts.get(ev.midi);
+              if (refMap) {
+                const nextCnt = (refMap.get(ev.instId) || 1) - 1;
+                if (nextCnt <= 0) {
+                  refMap.delete(ev.instId);
+                  const pbSet = state.playbackActiveNotes.get(ev.midi);
+                  if (pbSet) {
+                    pbSet.delete(ev.instId);
+                    if (pbSet.size === 0) state.playbackActiveNotes.delete(ev.midi);
+                  }
+                  if (refMap.size === 0) playbackNoteRefCounts.delete(ev.midi);
+                  changed = true;
+                } else {
+                  refMap.set(ev.instId, nextCnt);
+                }
+              }
+            }
+            continue; // drop finished visual event
+          }
+          if (!ev.started && nowSec >= ev.onTime) {
+            ev.started = true;
+            let refMap = playbackNoteRefCounts.get(ev.midi);
+            if (!refMap) {
+              refMap = new Map();
+              playbackNoteRefCounts.set(ev.midi, refMap);
+            }
+            const prevCnt = refMap.get(ev.instId) || 0;
+            refMap.set(ev.instId, prevCnt + 1);
+            if (prevCnt === 0) {
+              let pbSet = state.playbackActiveNotes.get(ev.midi);
+              if (!pbSet) {
+                pbSet = new Set();
+                state.playbackActiveNotes.set(ev.midi, pbSet);
+              }
+              pbSet.add(ev.instId);
+              changed = true;
+            }
+          }
+          scheduledVisualNotes[writeIdx++] = ev;
+        }
+        scheduledVisualNotes.length = writeIdx;
+
+        if (changed) {
+          refreshPianoHighlights();
+          if (state.theory.cadence === 'live' || state.heldLiveNotes.size > 0) {
+            const nowMs = performance.now();
+            if (nowMs - lastPlaybackTheoryMs >= 80) {
+              lastPlaybackTheoryMs = nowMs;
+              updateTheoryInspector();
+            }
+          }
+        }
+      }
 
       function schedulePlaybackVisualRefresh() {
         if (playbackVisualRaf !== null) return;
@@ -3293,6 +3488,8 @@
           clearTimeout(playbackTheoryTimer);
           playbackTheoryTimer = null;
         }
+        scheduledVisualNotes.length = 0;
+        playbackNoteRefCounts.clear();
         state.playbackActiveNotes.clear();
       }
 
@@ -3300,18 +3497,24 @@
         const notes = track.notes;
         if (track._sortedRef === notes && track._sortedLen === notes.length) return notes;
         let inOrder = true;
-        for (let i = 1; i < notes.length; i++) {
-          if (notes[i].startBeat < notes[i - 1].startBeat) { inOrder = false; break; }
+        let maxDur = 0.25;
+        for (let i = 0; i < notes.length; i++) {
+          const n = notes[i];
+          if (n.durationBeats > maxDur) maxDur = n.durationBeats;
+          if (i > 0 && n.startBeat < notes[i - 1].startBeat) inOrder = false;
         }
         if (!inOrder) notes.sort((a, b) => a.startBeat - b.startBeat);
         track._sortedRef = notes;
         track._sortedLen = notes.length;
+        track._maxDur = maxDur;
         return notes;
       }
 
       function isTrackAudible(track) {
-        const anySolo = Object.values(state.tracks).some(t => t.solo);
-        if (anySolo) return track.solo;
+        const tracks = state.tracks;
+        for (const k in tracks) {
+          if (tracks[k].solo) return track.solo;
+        }
         return !track.muted;
       }
 
@@ -3380,6 +3583,7 @@
         const clamped = Math.max(0, Math.min(totalBeats - 0.001, targetBeat));
         setEditorCursor(clamped);
         if (state.isPlaying && audio.ctx) {
+          audio.stopScheduledVoices();
           clearPendingVisuals();
           sendMidiAllNotesOff();
           transportStartBeat = Math.round(clamped * STEPS_PER_BEAT) / STEPS_PER_BEAT;
@@ -3402,6 +3606,7 @@
           clearInterval(schedulerTimer);
           schedulerTimer = null;
         }
+        audio.stopScheduledVoices();
         clearPendingVisuals();
         sendMidiAllNotesOff();
         state.isPlaying = false;
@@ -3427,6 +3632,7 @@
           clearInterval(schedulerTimer);
           schedulerTimer = null;
         }
+        audio.stopScheduledVoices();
         clearPendingVisuals();
         sendMidiAllNotesOff();
         state.isPlaying = false;
@@ -3488,6 +3694,22 @@
         const winLenSteps = Math.max(1, winEndSteps - winStartSteps);
         const startOffsetSteps = Math.round(transportStartBeat * STEPS_PER_BEAT);
 
+        // Hoist track audibility & sorting once per scheduler tick (not per substep)
+        const allTracks = Object.values(state.tracks);
+        let anySolo = false;
+        for (let i = 0; i < allTracks.length; i++) {
+          if (allTracks[i].solo) { anySolo = true; break; }
+        }
+        const audibleTracks = [];
+        for (let i = 0; i < allTracks.length; i++) {
+          const t = allTracks[i];
+          if (!t.notes.length) continue;
+          if (anySolo ? !t.solo : t.muted) continue;
+          ensureTrackNotesSorted(t);
+          audibleTracks.push(t);
+        }
+        const hasMidiOut = Boolean(getSelectedMidiOutput());
+
         while (true) {
           const stepIdx = nextStepIndex;
           const prevBeat = stepIdx / STEPS_PER_BEAT;
@@ -3542,21 +3764,16 @@
             }
           }
 
-          // 2. Schedule track notes when stepIdx >= 0 (O(log N) binary search per track)
-          if (stepIdx >= 0) {
+          // 2. Schedule track notes when stepIdx >= 0 (O(log N) binary search per audible track)
+          if (stepIdx >= 0 && audibleTracks.length > 0) {
             const winStart = songStep / STEPS_PER_BEAT;
             const winEnd = (songStep + 1) / STEPS_PER_BEAT;
             const loTarget = winStart - 1e-6;
             const hiTarget = Math.min(winEnd - 1e-6, totalBeats - 1e-6);
-            const allTracks = Object.values(state.tracks);
-            const anySolo = allTracks.some(t => t.solo);
 
-            for (let ti = 0; ti < allTracks.length; ti++) {
-              const track = allTracks[ti];
-              if (!track.notes.length) continue;
-              if (anySolo ? !track.solo : track.muted) continue;
-
-              const notes = ensureTrackNotesSorted(track);
+            for (let ti = 0; ti < audibleTracks.length; ti++) {
+              const track = audibleTracks[ti];
+              const notes = track.notes;
               // Binary search for first note with startBeat >= loTarget
               let lo = 0, hi = notes.length;
               while (lo < hi) {
@@ -3580,27 +3797,19 @@
                   audio.scheduleNote(track.instrumentId, note.midi, noteTime, durSec, track.volume * vel);
                 }
 
-                const onDelay = Math.max(0, (noteTime - ctx.currentTime) * 1000);
-                const offDelay = onDelay + durSec * 1000;
-                scheduleMidiOutNote(note.midi, Math.round(vel * track.volume * 127), onDelay, durSec * 1000);
+                if (hasMidiOut) {
+                  const onDelay = Math.max(0, (noteTime - ctx.currentTime) * 1000);
+                  scheduleMidiOutNote(note.midi, Math.round(vel * track.volume * 127), onDelay, durSec * 1000);
+                }
 
-                scheduleVisualTimeout(() => {
-                  if (!state.isPlaying) return;
-                  if (!state.playbackActiveNotes.has(note.midi)) {
-                    state.playbackActiveNotes.set(note.midi, new Set());
-                  }
-                  state.playbackActiveNotes.get(note.midi).add(track.instrumentId);
-                  schedulePlaybackVisualRefresh();
-                }, onDelay);
-
-                scheduleVisualTimeout(() => {
-                  const set = state.playbackActiveNotes.get(note.midi);
-                  if (set) {
-                    set.delete(track.instrumentId);
-                    if (set.size === 0) state.playbackActiveNotes.delete(note.midi);
-                  }
-                  schedulePlaybackVisualRefresh();
-                }, offDelay);
+                // Queue lightweight visual event synced to audioCtx.currentTime in animFrame (zero setTimeout churn!)
+                scheduledVisualNotes.push({
+                  midi: note.midi,
+                  instId: track.instrumentId,
+                  onTime: noteTime,
+                  offTime: noteTime + durSec,
+                  started: false,
+                });
               }
             }
           }
@@ -4042,24 +4251,42 @@
         return [...new Set(all)].sort((a, b) => a - b);
       }
 
+      const _chordPcWeights = new Float64Array(12);
+      const _chordBassWeights = new Float64Array(12);
+
       function analyzeChordInWindow(winStart, winEnd, trackEntries, keySpelling) {
         const scalePcSet = keySpelling.scalePcSet;
-        const pcWeights = new Float64Array(12);
-        const bassWeights = new Float64Array(12);
+        const pcWeights = _chordPcWeights;
+        const bassWeights = _chordBassWeights;
+        pcWeights.fill(0);
+        bassWeights.fill(0);
         let totalWeight = 0;
         let bassTotal = 0;
         let lowestMidi = 128;
         let lowestPc = -1;
 
         for (let ti = 0; ti < trackEntries.length; ti++) {
-          const { track, weight, isBass } = trackEntries[ti];
+          const entry = trackEntries[ti];
+          const { track, weight, isBass } = entry;
           const notes = track.notes;
-          for (let ni = 0; ni < notes.length; ni++) {
+          const nLen = notes.length;
+          // Advance sliding cursor past notes that cannot possibly reach winStart
+          let cur = entry.cursor || 0;
+          const maxDur = entry.maxDur || 8;
+          const earliestStart = winStart - maxDur + 1e-4;
+          while (cur < nLen && notes[cur].startBeat < earliestStart) {
+            cur++;
+          }
+          entry.cursor = cur;
+
+          for (let ni = cur; ni < nLen; ni++) {
             const n = notes[ni];
-            const nEnd = n.startBeat + Math.max(n.durationBeats, 0.125);
-            if (n.startBeat >= winEnd - 1e-4) break;
+            const sb = n.startBeat;
+            if (sb >= winEnd - 1e-4) break;
+            const dur = n.durationBeats > 0.125 ? n.durationBeats : 0.125;
+            const nEnd = sb + dur;
             if (nEnd <= winStart + 1e-4) continue;
-            const ov = Math.min(nEnd, winEnd) - Math.max(n.startBeat, winStart);
+            const ov = (nEnd < winEnd ? nEnd : winEnd) - (sb > winStart ? sb : winStart);
             if (ov <= 0) continue;
             const pc = ((n.midi % 12) + 12) % 12;
             const w = ov * weight;
@@ -4087,14 +4314,15 @@
         }
 
         // Count active pitch classes (>6% of total harmonic weight)
-        const significantPcs = [];
+        const minSigWeight = totalWeight * 0.06;
+        let sigCount = 0;
         let topPc = 0;
         for (let pc = 0; pc < 12; pc++) {
           if (pcWeights[pc] > pcWeights[topPc]) topPc = pc;
-          if (pcWeights[pc] >= totalWeight * 0.06) significantPcs.push(pc);
+          if (pcWeights[pc] >= minSigWeight) sigCount++;
         }
 
-        if (significantPcs.length === 1) {
+        if (sigCount === 1) {
           const rootPc = bassPc >= 0 ? bassPc : topPc;
           const rootStr = pcName(rootPc, keySpelling);
           const { roman, isBorrowed } = formatRomanForChord(rootPc, { intervals: [0], minorCase: false, romanSuffix: '' }, keySpelling);
@@ -4110,47 +4338,53 @@
           };
         }
 
-        let best = null;
+        const minRootW = totalWeight * 0.05;
+        const minThirdW = totalWeight * 0.11;
+        const minSevW = totalWeight * 0.13;
+        const invTotal = 1 / totalWeight;
+        let bestRoot = -1;
+        let bestTpl = null;
+        let bestScore = -1e9;
+
         for (let rootPc = 0; rootPc < 12; rootPc++) {
-          if (pcWeights[rootPc] < totalWeight * 0.05 && rootPc !== bassPc) continue;
+          if (pcWeights[rootPc] < minRootW && rootPc !== bassPc) continue;
           for (let ti = 0; ti < SONG_CHORD_TEMPLATES.length; ti++) {
             const tpl = SONG_CHORD_TEMPLATES[ti];
+            const ivs = tpl.intervals;
+            const ivLen = ivs.length;
+            // For 3+ note chords, require the defining 3rd/sus interval to actually be present
+            if (ivLen >= 3 && pcWeights[(rootPc + ivs[1]) % 12] < minThirdW) continue;
+            // For 7th chords, require the 7th to be meaningfully present
+            if (ivLen === 4 && pcWeights[(rootPc + ivs[3]) % 12] < minSevW) continue;
+
             let inW = 0;
             let presentCount = 0;
-            let thirdOrColorPresent = true;
-            for (let k = 0; k < tpl.intervals.length; k++) {
-              const w = pcWeights[(rootPc + tpl.intervals[k]) % 12];
+            let allDiatonic = true;
+            for (let k = 0; k < ivLen; k++) {
+              const p = (rootPc + ivs[k]) % 12;
+              const w = pcWeights[p];
               inW += w;
-              if (w >= totalWeight * 0.06) presentCount++;
-            }
-            // For 3+ note chords, require the defining 3rd/sus interval to actually be present
-            if (tpl.intervals.length >= 3) {
-              const colorW = pcWeights[(rootPc + tpl.intervals[1]) % 12];
-              if (colorW < totalWeight * 0.11) thirdOrColorPresent = false;
-            }
-            if (!thirdOrColorPresent) continue;
-            // For 7th chords, require the 7th to be meaningfully present
-            if (tpl.intervals.length === 4) {
-              const sevW = pcWeights[(rootPc + tpl.intervals[3]) % 12];
-              if (sevW < totalWeight * 0.13) continue;
+              if (w >= minSigWeight) presentCount++;
+              if (allDiatonic && !scalePcSet.has(p)) allDiatonic = false;
             }
 
-            const outW = totalWeight - inW;
-            const normIn = inW / totalWeight;
-            const normOut = outW / totalWeight;
-            const coverage = presentCount / tpl.intervals.length;
+            const normIn = inW * invTotal;
+            const normOut = 1 - normIn;
+            const coverage = presentCount / ivLen;
             const bassBonus = (rootPc === bassPc) ? 0.28 : 0;
-            // Slight preference for diatonic chords on close ties
-            const diatonicBonus = tpl.intervals.every(iv => scalePcSet.has((rootPc + iv) % 12)) ? 0.04 : 0;
+            const diatonicBonus = allDiatonic ? 0.04 : 0;
             const score = normIn - normOut * 0.72 + bassBonus + coverage * 0.14 + tpl.simplicity + diatonicBonus;
-            if (!best || score > best.score) {
-              best = { rootPc, tpl, score };
+            if (score > bestScore) {
+              bestScore = score;
+              bestRoot = rootPc;
+              bestTpl = tpl;
             }
           }
         }
 
-        if (!best) return null;
-        const { rootPc, tpl } = best;
+        if (!bestTpl) return null;
+        const rootPc = bestRoot;
+        const tpl = bestTpl;
         const rootStr = pcName(rootPc, keySpelling);
         const showSlash = bassPc >= 0 && bassPc !== rootPc && bassTotal > 0.12 && tpl.intervals.includes(((bassPc - rootPc) + 12) % 12);
         const slash = showSlash ? `/${pcName(bassPc, keySpelling)}` : '';
@@ -4182,28 +4416,28 @@
           const tr = state.tracks[id];
           if (!tr || !tr.notes.length || !isTrackAudible(tr)) continue;
           ensureTrackNotesSorted(tr);
-          trackEntries.push({ track: tr, weight, isBass: id === 'bass_guitar' });
+          trackEntries.push({
+            track: tr,
+            weight,
+            isBass: id === 'bass_guitar',
+            cursor: 0,
+            maxDur: Math.max(tr._maxDur || 0.25, 0.25),
+          });
         }
 
-        const rawWindows = [];
-        for (let b = 0; b < totalBeats - 1e-4; b += winBeats) {
-          const endB = Math.min(totalBeats, b + winBeats);
-          const chord = trackEntries.length
-            ? analyzeChordInWindow(b, endB, trackEntries, spelling)
-            : null;
-          rawWindows.push({ startBeat: b, endBeat: endB, chord });
-        }
-
-        // Merge adjacent windows that share the exact same chord symbol for a clean, readable harmonic roadmap
+        // Merge adjacent windows that share the exact same chord symbol directly in one pass
         const merged = [];
-        for (let i = 0; i < rawWindows.length; i++) {
-          const w = rawWindows[i];
-          if (!w.chord) continue;
-          const prev = merged.length ? merged[merged.length - 1] : null;
-          if (prev && prev.symbol === w.chord.symbol && Math.abs(prev.endBeat - w.startBeat) < 0.01) {
-            prev.endBeat = w.endBeat;
-          } else {
-            merged.push({ startBeat: w.startBeat, endBeat: w.endBeat, ...w.chord });
+        if (trackEntries.length > 0) {
+          for (let b = 0; b < totalBeats - 1e-4; b += winBeats) {
+            const endB = Math.min(totalBeats, b + winBeats);
+            const chord = analyzeChordInWindow(b, endB, trackEntries, spelling);
+            if (!chord) continue;
+            const prev = merged.length ? merged[merged.length - 1] : null;
+            if (prev && prev.symbol === chord.symbol && Math.abs(prev.endBeat - b) < 0.01) {
+              prev.endBeat = endB;
+            } else {
+              merged.push({ startBeat: b, endBeat: endB, ...chord });
+            }
           }
         }
 
@@ -5041,34 +5275,46 @@
               ? ['lead_guitar', 'rhythm_guitar']
               : ['rhythm_guitar', 'lead_guitar']);
 
-        for (const trId of candidates) {
-          const tr = state.tracks[trId];
-          if (!tr || !tr.notes.length || !isTrackAudible(tr)) continue;
-          const inSeg = tr.notes
-            .filter(n => n.startBeat >= seg.startBeat - 1e-4 && n.startBeat < seg.endBeat - 1e-4)
-            .sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
-          if (!inSeg.length) continue;
+        const loTarget = seg.startBeat - 1e-4;
+        const hiTarget = seg.endBeat - 1e-4;
 
-          // Group simultaneous attacks and prefer the first full chord attack (or earliest attack if monophonic)
-          const groups = [];
-          for (const n of inSeg) {
-            const last = groups[groups.length - 1];
-            if (last && Math.abs(n.startBeat - last[0].startBeat) < 0.03) {
-              last.push(n);
+        for (let ci = 0; ci < candidates.length; ci++) {
+          const tr = state.tracks[candidates[ci]];
+          if (!tr || !tr.notes.length || !isTrackAudible(tr)) continue;
+          const notes = ensureTrackNotesSorted(tr);
+
+          // O(log N) binary search for first note with startBeat >= loTarget
+          let lo = 0, hi = notes.length;
+          while (lo < hi) {
+            const mid = (lo + hi) >>> 1;
+            if (notes[mid].startBeat < loTarget) lo = mid + 1;
+            else hi = mid;
+          }
+          if (lo >= notes.length || notes[lo].startBeat >= hiTarget) continue;
+
+          // Group simultaneous attacks in this segment and prefer first full chord (3+ notes)
+          let chosen = null;
+          let curGroup = null;
+          for (let ni = lo; ni < notes.length; ni++) {
+            const n = notes[ni];
+            if (n.startBeat >= hiTarget) break;
+            if (curGroup && Math.abs(n.startBeat - curGroup[0].startBeat) < 0.03) {
+              curGroup.push(n);
             } else {
-              groups.push([n]);
+              if (curGroup && (!chosen || curGroup.length > chosen.length)) {
+                chosen = curGroup;
+                if (chosen.length >= 3) break;
+              }
+              curGroup = [n];
             }
           }
-          let chosen = groups[0];
-          for (const g of groups) {
-            if (g.length > chosen.length) {
-              chosen = g;
-              if (chosen.length >= 3) break;
-            }
+          if (curGroup && (!chosen || curGroup.length > chosen.length)) {
+            chosen = curGroup;
           }
           if (chosen && chosen.length) {
+            if (chosen.length > 1) chosen.sort((a, b) => a.midi - b.midi);
             // Normalize beat to 0 so assignTabPositionsForNotes treats it as a single chord snapshot
-            const snapNotes = chosen.map((n, i) => ({
+            return chosen.map((n, i) => ({
               id: `itab_${i}`,
               midi: n.midi,
               startBeat: 0,
@@ -5076,7 +5322,6 @@
                 ? n.stringIndex
                 : undefined,
             }));
-            return snapNotes;
           }
         }
         return null;
@@ -5400,12 +5645,11 @@
             ${count > 0 ? `<span class="text-xs font-mono opacity-75">(${count})</span>` : ''}
           `;
           btn.addEventListener('click', () => {
+            if (state.activeInstrument === inst.id) return;
             state.activeInstrument = inst.id;
             updateActiveInstrumentHeader();
             renderInstrumentPicker();
-            if (state.theory.source === 'active') rebuildSongChordMap();
-            renderTracks();
-            updateTheoryInspector();
+            renderTracks({ rebuildChords: state.theory.source === 'active', save: false });
           });
           wrap.appendChild(btn);
         });
@@ -5422,26 +5666,33 @@
       }
 
       function scrollPianoRollToBeat(beat, { align = 'left' } = {}) {
-        const vp = document.getElementById('prScrollViewport');
+        const vp = cachedPrViewport || document.getElementById('prScrollViewport');
         if (!vp || !state.editor.open) return;
         const x = beat * getEffectivePxPerBeat();
-        const visibleGridW = Math.max(200, vp.clientWidth - 80);
+        const visibleGridW = Math.max(200, (vp.clientWidth || cachedPrViewportWidth) - 80);
         if (align === 'center') {
           vp.scrollLeft = Math.max(0, x - visibleGridW * 0.35);
         } else {
           vp.scrollLeft = Math.max(0, x - 24);
         }
         updateOverviewViewportBox();
+        if (typeof syncPianoRollVirtualWindow === 'function') syncPianoRollVirtualWindow();
       }
 
+      let cachedOverviewViewportBox = null;
+      let lastOverviewBoxKey = '';
       function updateOverviewViewportBox() {
-        const box = document.getElementById('overviewViewportBox');
-        const vp = document.getElementById('prScrollViewport');
+        const box = cachedOverviewViewportBox || (cachedOverviewViewportBox = document.getElementById('overviewViewportBox'));
+        const vp = cachedPrViewport || document.getElementById('prScrollViewport');
         if (!box || !vp) return;
         const gridW = getPianoRollGridWidthPx();
-        const visibleW = Math.max(60, vp.clientWidth - 80);
-        const leftPct = Math.max(0, Math.min(100, (vp.scrollLeft / gridW) * 100));
-        const widthPct = Math.max(2, Math.min(100 - leftPct, (visibleW / gridW) * 100));
+        const vpW = vp.clientWidth > 0 ? vp.clientWidth : cachedPrViewportWidth;
+        const visibleW = Math.max(60, vpW - 80);
+        const leftPct = Math.round(Math.max(0, Math.min(100, (vp.scrollLeft / gridW) * 100)) * 20) / 20;
+        const widthPct = Math.round(Math.max(2, Math.min(100 - leftPct, (visibleW / gridW) * 100)) * 20) / 20;
+        const key = `${leftPct}|${widthPct}`;
+        if (key === lastOverviewBoxKey) return;
+        lastOverviewBoxKey = key;
         box.style.left = `${leftPct}%`;
         box.style.width = `${widthPct}%`;
       }
@@ -5577,7 +5828,7 @@
         renderAiCaptureHighlight();
       }
 
-      function renderTracks() {
+      function renderTracks({ rebuildChords = true, save = true } = {}) {
         renderSectionsStrip();
         renderTimelineRuler();
         const container = document.getElementById('tracksContainer');
@@ -5622,12 +5873,11 @@
             ${isActive ? '<span class="text-xs text-[var(--primary)] font-normal">●</span>' : ''}
           `;
           nameBtn.addEventListener('click', () => {
+            if (state.activeInstrument === inst.id) return;
             state.activeInstrument = inst.id;
             updateActiveInstrumentHeader();
             renderInstrumentPicker();
-            if (state.theory.source === 'active') rebuildSongChordMap();
-            renderTracks();
-            updateTheoryInspector();
+            renderTracks({ rebuildChords: state.theory.source === 'active', save: false });
           });
 
           const btnGroup = document.createElement('div');
@@ -5709,7 +5959,7 @@
               state.activeInstrument = inst.id;
               updateActiveInstrumentHeader();
               renderInstrumentPicker();
-              renderTracks();
+              renderTracks({ rebuildChords: state.theory.source === 'active', save: false });
             }
             seekTransport(targetBeat);
             scrollPianoRollToBeat(targetBeat, { align: 'left' });
@@ -5771,12 +6021,12 @@
         });
 
         refreshPlayheadDomCache();
-        rebuildSongChordMap();
+        if (rebuildChords) rebuildSongChordMap();
         renderPianoRoll();
         updatePlayheadUI(state.currentBeat);
         updateTheoryInspector();
         updateOverviewViewportBox();
-        scheduleAutoSave();
+        if (save) scheduleAutoSave();
       }
 
       // Cached theme colors (refreshed only on themechange — zero getComputedStyle calls in 60fps loops)
@@ -5804,7 +6054,8 @@
       let cachedPrTransportClock = null;
       let cachedPrViewport = null;
       let cachedPrViewportWidth = 800;
-      let lastPlayheadPctKey = '';
+      let cachedOverviewLaneWidth = 0;
+      let lastPlayheadOvKey = '';
       let lastPlayheadPrPx = -1;
       let lastClockText = '';
 
@@ -5816,10 +6067,14 @@
         cachedTransportClock = document.getElementById('transportClock');
         cachedPrTransportClock = document.getElementById('prTransportClock');
         cachedPrViewport = document.getElementById('prScrollViewport');
+        cachedOverviewViewportBox = document.getElementById('overviewViewportBox');
+        lastOverviewBoxKey = '';
         if (cachedPrViewport && cachedPrViewport.clientWidth > 0) {
           cachedPrViewportWidth = cachedPrViewport.clientWidth;
         }
-        lastPlayheadPctKey = '';
+        const ovRuler = document.getElementById('timelineRuler');
+        cachedOverviewLaneWidth = (ovRuler && ovRuler.clientWidth > 0) ? ovRuler.clientWidth : 0;
+        lastPlayheadOvKey = '';
         lastPlayheadPrPx = -1;
         lastClockText = '';
       }
@@ -5828,21 +6083,41 @@
         if (cachedPrViewport && cachedPrViewport.clientWidth > 0) {
           cachedPrViewportWidth = cachedPrViewport.clientWidth;
         }
+        const ovRuler = document.getElementById('timelineRuler');
+        cachedOverviewLaneWidth = (ovRuler && ovRuler.clientWidth > 0) ? ovRuler.clientWidth : 0;
+        lastPlayheadOvKey = '';
+        lastOverviewBoxKey = '';
+        updatePlayheadUI(state.currentBeat);
+        if (typeof syncPianoRollVirtualWindow === 'function') syncPianoRollVirtualWindow();
       });
 
       function updatePlayheadUI(beat) {
         const total = getLoopBeats();
         const clamped = beat < 0 ? 0 : (((beat % total) + total) % total);
-        const pctNum = Math.round(((clamped / total) * 100) * 20) / 20; // 0.05% precision
-        const pct = `${pctNum}%`;
+        const frac = clamped / total;
         const effPx = getEffectivePxPerBeat();
         const x = Math.round(clamped * effPx * 2) / 2;
 
-        if (pct !== lastPlayheadPctKey) {
-          lastPlayheadPctKey = pct;
-          if (cachedRulerHead) cachedRulerHead.style.left = pct;
-          for (let i = 0; i < cachedLanePlayheads.length; i++) {
-            cachedLanePlayheads[i].style.left = pct;
+        if (cachedOverviewLaneWidth > 0) {
+          const ovPx = Math.round(frac * cachedOverviewLaneWidth * 2) / 2;
+          const ovKey = `px:${ovPx}`;
+          if (ovKey !== lastPlayheadOvKey) {
+            lastPlayheadOvKey = ovKey;
+            const tr = `translate3d(${ovPx}px, 0, 0)`;
+            if (cachedRulerHead) cachedRulerHead.style.transform = tr;
+            for (let i = 0; i < cachedLanePlayheads.length; i++) {
+              cachedLanePlayheads[i].style.transform = tr;
+            }
+          }
+        } else {
+          const pctNum = Math.round((frac * 100) * 20) / 20;
+          const pct = `${pctNum}%`;
+          if (pct !== lastPlayheadOvKey) {
+            lastPlayheadOvKey = pct;
+            if (cachedRulerHead) cachedRulerHead.style.left = pct;
+            for (let i = 0; i < cachedLanePlayheads.length; i++) {
+              cachedLanePlayheads[i].style.left = pct;
+            }
           }
         }
 
@@ -5862,6 +6137,7 @@
             if (x > curScroll + visibleW * 0.85 || x < curScroll) {
               vp.scrollLeft = Math.max(0, x - visibleW * 0.15);
               updateOverviewViewportBox();
+              if (typeof syncPianoRollVirtualWindow === 'function') syncPianoRollVirtualWindow();
             }
           }
         }
@@ -5935,19 +6211,44 @@
         return `${bar}.${rounded}`;
       }
 
+      let cachedVisibleMidisKey = '';
+      let cachedVisibleMidisList = [];
+      let cachedVisibleMidisMap = new Map();
+
       function getEditorVisibleMidis() {
-        if (isDrumInstrument(state.activeInstrument)) {
-          return DRUM_KIT.map(d => d.midi);
-        }
-        const scaleIntervals = SCALES[state.scaleType].intervals;
-        const scaleSet = new Set(scaleIntervals.map(iv => (state.scaleRoot + iv) % 12));
+        const isDrum = isDrumInstrument(state.activeInstrument);
+        const key = isDrum
+          ? 'drums'
+          : `${state.scaleRoot}|${state.scaleType}|${state.editor.scaleFold ? 1 : 0}|${state.editor.minMidi}|${state.editor.maxMidi}`;
+        if (key === cachedVisibleMidisKey) return cachedVisibleMidisList;
+
         const list = [];
-        for (let m = state.editor.maxMidi; m >= state.editor.minMidi; m--) {
-          if (!state.editor.scaleFold || scaleSet.has(m % 12)) {
+        const map = new Map();
+        if (isDrum) {
+          for (let i = 0; i < DRUM_KIT.length; i++) {
+            const m = DRUM_KIT[i].midi;
             list.push(m);
+            map.set(m, i);
+          }
+        } else {
+          const scaleIntervals = SCALES[state.scaleType].intervals;
+          const scaleSet = new Set(scaleIntervals.map(iv => (state.scaleRoot + iv) % 12));
+          for (let m = state.editor.maxMidi; m >= state.editor.minMidi; m--) {
+            if (!state.editor.scaleFold || scaleSet.has(m % 12)) {
+              map.set(m, list.length);
+              list.push(m);
+            }
           }
         }
+        cachedVisibleMidisKey = key;
+        cachedVisibleMidisList = list;
+        cachedVisibleMidisMap = map;
         return list;
+      }
+
+      function getEditorMidiToRowMap() {
+        getEditorVisibleMidis();
+        return cachedVisibleMidisMap;
       }
 
       function buildChordMidisFromRoot(rootMidi, qualityKey, inversion = 0) {
@@ -6469,6 +6770,237 @@
         }
       }
 
+      // =========================================================================
+      // VIEWPORT-WINDOWED VIRTUALIZATION FOR PIANO ROLL / TAB / RULER
+      // Renders only the visible beat window + overscan buffer (~150 DOM nodes
+      // instead of 3,000–10,000 on 100–256 bar songs) with O(log N) binary search!
+      // =========================================================================
+      let prVirtualCtx = null;
+      let lastGhostHoverKey = '';
+
+      function computePianoRollVirtualWindow(pxPerBeat, totalBeats) {
+        const vp = cachedPrViewport || document.getElementById('prScrollViewport');
+        const scrollLeft = vp ? Math.max(0, vp.scrollLeft || 0) : 0;
+        const vpW = (vp && vp.clientWidth > 0) ? vp.clientWidth : cachedPrViewportWidth;
+        const visiblePx = Math.max(400, vpW - 80);
+        const viewStart = Math.max(0, scrollLeft / pxPerBeat);
+        const viewEnd = Math.min(totalBeats, (scrollLeft + visiblePx) / pxPerBeat);
+        const overscanBeats = Math.max(state.beatsPerBar * 3, (visiblePx / pxPerBeat) * 0.75);
+        const winStart = Math.max(0, viewStart - overscanBeats);
+        const winEnd = Math.min(totalBeats, viewEnd + overscanBeats);
+        return { viewStart, viewEnd, overscanBeats, winStart, winEnd };
+      }
+
+      function renderPrRulerWindow(vctx, winStart, winEnd) {
+        const ticksLayer = vctx.rulerTicksLayer;
+        if (!ticksLayer) return;
+        const { pxPerBeat } = vctx;
+        const bpb = state.beatsPerBar;
+        const startBar = Math.max(0, Math.floor(winStart / bpb));
+        const endBar = Math.min(state.loopBars - 1, Math.ceil(winEnd / bpb));
+        const showSubBeats = pxPerBeat >= 38;
+
+        ticksLayer.innerHTML = '';
+        const frag = document.createDocumentFragment();
+        for (let bar = startBar; bar <= endBar; bar++) {
+          const barBeat = bar * bpb;
+          const tick = document.createElement('div');
+          tick.className = 'absolute top-0 bottom-0 border-l flex items-end pb-0.5 pl-1 text-[10px] font-mono tabular-nums pointer-events-none select-none';
+          tick.style.left = `${barBeat * pxPerBeat}px`;
+          tick.style.borderColor = 'var(--border)';
+          tick.innerHTML = `<span class="font-semibold text-[var(--foreground)]">Bar ${bar + 1}</span>`;
+          frag.appendChild(tick);
+
+          if (showSubBeats) {
+            for (let b = 1; b < bpb; b++) {
+              const bt = document.createElement('div');
+              bt.className = 'absolute top-2 bottom-0 border-l flex items-end pb-0.5 pl-0.5 text-[9px] font-mono tabular-nums pointer-events-none select-none';
+              bt.style.left = `${(barBeat + b) * pxPerBeat}px`;
+              bt.style.borderColor = 'var(--card-border)';
+              bt.innerHTML = `<span class="text-[var(--muted-foreground)] opacity-70">.${b + 1}</span>`;
+              frag.appendChild(bt);
+            }
+          }
+        }
+        ticksLayer.appendChild(frag);
+      }
+
+      function renderPrNotesWindow(vctx, winStart, winEnd) {
+        const {
+          isTab, isDrum, track, tuning, posMap, totalBeats, gridStep, pxPerBeat,
+          midiToRowIdx, scaleSet, degreeMap, preferFlat, scaleDisplayName, instColor,
+          notesLayer, noteById, noteElById,
+        } = vctx;
+        if (!notesLayer) return;
+
+        const notes = ensureTrackNotesSorted(track);
+        const maxDur = Math.max(track._maxDur || 4, 1);
+        const searchStart = Math.max(0, winStart - maxDur - 0.05);
+
+        // O(log N) binary search for first note that could overlap [winStart, winEnd]
+        let lo = 0, hi = notes.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          if (notes[mid].startBeat < searchStart) lo = mid + 1;
+          else hi = mid;
+        }
+
+        notesLayer.innerHTML = '';
+        noteById.clear();
+        noteElById.clear();
+        const notesFrag = document.createDocumentFragment();
+        const highlightOn = state.highlightScale;
+        const scaleRoot = state.scaleRoot;
+
+        if (isTab) {
+          const strings = tuning.strings;
+          const selectedId = state.editor.tabSelectedNoteId;
+          for (let ni = lo; ni < notes.length; ni++) {
+            const note = notes[ni];
+            const sb = note.startBeat;
+            if (sb > winEnd + 0.05 || sb >= totalBeats) break;
+            const durClamped = Math.min(note.durationBeats, totalBeats - sb);
+            const minBeatSpan = 22 / pxPerBeat;
+            if (sb + Math.max(durClamped, minBeatSpan) < winStart - 0.05) continue;
+
+            const pos = posMap.get(note.id);
+            if (!pos) continue;
+            noteById.set(note.id, note);
+            const { stringIndex, fret } = pos;
+            const strObj = strings[stringIndex];
+
+            const leftPx = sb * pxPerBeat;
+            const widthPx = Math.max(durClamped * pxPerBeat, 22);
+
+            const notePc = note.midi % 12;
+            const noteInScale = scaleSet.has(notePc);
+            const noteIsRoot = noteInScale && notePc === scaleRoot;
+            const noteDeg = degreeMap.get(notePc);
+            const noteScaleCls = highlightOn
+              ? (noteIsRoot ? 'is-scale-root' : (noteInScale ? 'is-in-scale' : 'is-out-scale'))
+              : '';
+            const isSelected = note.id === selectedId;
+
+            const el = document.createElement('div');
+            el.className = `tab-note ${noteScaleCls} ${isSelected ? 'is-selected' : ''}`.trim();
+            el.style.left = `${leftPx}px`;
+            el.style.width = `${widthPx}px`;
+            el.style.top = `${stringIndex * TAB_ROW_HEIGHT + 5}px`;
+            el.dataset.noteId = note.id;
+
+            const noteName = midiToName(note.midi, preferFlat);
+            const scaleNoteStatus = noteInScale
+              ? ` · In ${scaleDisplayName} (deg ${noteDeg}${noteIsRoot ? ', Root' : ''})`
+              : ` · Outside ${scaleDisplayName}`;
+            el.title = `Fret ${fret} on ${strObj.name} string (${noteName})${scaleNoteStatus} · Bar ${formatBarBeat(sb)} · ${note.durationBeats} beat(s)\nClick to select & type fret 0–24 (or ↑↓) · Shift+click or Right-click deletes · Drag right edge to resize`;
+
+            if (widthPx > 24) {
+              const tail = document.createElement('div');
+              tail.className = 'tab-note-tail';
+              tail.style.background = instColor;
+              el.appendChild(tail);
+            }
+
+            const fretEl = document.createElement('span');
+            fretEl.className = 'tab-note-fret';
+            fretEl.style.background = instColor;
+            fretEl.textContent = String(fret);
+            el.appendChild(fretEl);
+
+            const resizeHandle = document.createElement('div');
+            resizeHandle.className = 'pr-note-resize';
+            el.appendChild(resizeHandle);
+
+            noteElById.set(note.id, el);
+            notesFrag.appendChild(el);
+          }
+        } else {
+          const minWidthPx = isDrum ? 14 : 10;
+          const minBeatSpan = minWidthPx / pxPerBeat;
+          for (let ni = lo; ni < notes.length; ni++) {
+            const note = notes[ni];
+            const sb = note.startBeat;
+            if (sb > winEnd + 0.05 || sb >= totalBeats) break;
+            const durDisplay = isDrum ? Math.min(note.durationBeats, gridStep) : note.durationBeats;
+            const durClamped = Math.min(durDisplay, totalBeats - sb);
+            if (sb + Math.max(durClamped, minBeatSpan) < winStart - 0.05) continue;
+
+            const lookupMidi = isDrum ? mapToDrumMidi(note.midi) : note.midi;
+            const rowIdx = midiToRowIdx.get(lookupMidi);
+            if (rowIdx === undefined) continue;
+            noteById.set(note.id, note);
+
+            const leftPx = sb * pxPerBeat;
+            const widthPx = Math.max(durClamped * pxPerBeat, minWidthPx);
+
+            const notePc = note.midi % 12;
+            const noteInScale = !isDrum && scaleSet.has(notePc);
+            const noteIsRoot = noteInScale && notePc === scaleRoot;
+            const noteDeg = !isDrum ? degreeMap.get(notePc) : undefined;
+            const noteScaleCls = (!isDrum && highlightOn)
+              ? (noteIsRoot ? 'is-scale-root' : (noteInScale ? 'is-in-scale' : 'is-out-scale'))
+              : '';
+
+            const el = document.createElement('div');
+            el.className = `pr-note ${noteScaleCls}`.trim();
+            el.style.left = `${leftPx}px`;
+            el.style.width = `${widthPx}px`;
+            el.style.top = `${rowIdx * PR_ROW_HEIGHT + 2}px`;
+            el.style.background = instColor;
+            el.dataset.noteId = note.id;
+
+            const drumInfo = isDrum ? getDrumInfo(lookupMidi) : null;
+            const noteName = isDrum ? drumInfo.name : midiToName(note.midi, preferFlat);
+            const barText = isDrum ? drumInfo.short : noteName;
+            const scaleNoteStatus = isDrum
+              ? ''
+              : (noteInScale ? ` · In ${scaleDisplayName} (deg ${noteDeg}${noteIsRoot ? ', Root' : ''})` : ` · Outside ${scaleDisplayName}`);
+            el.title = isDrum
+              ? `${noteName} · Bar ${formatBarBeat(sb)}\nClick to remove · Shift+click removes all hits at this beat`
+              : `${noteName}${scaleNoteStatus} · Bar ${formatBarBeat(sb)} · ${note.durationBeats} beat(s)\nClick to remove · Shift+click removes entire chord · Drag right edge to resize (Shift+drag resizes chord)`;
+
+            const lbl = document.createElement('span');
+            lbl.className = 'pointer-events-none truncate';
+            lbl.textContent = barText;
+            el.appendChild(lbl);
+
+            if (!isDrum && highlightOn && noteInScale && noteDeg !== undefined && widthPx >= 36) {
+              const degBadge = document.createElement('span');
+              degBadge.className = 'pr-note-deg';
+              degBadge.textContent = String(noteDeg);
+              el.appendChild(degBadge);
+            }
+
+            if (!isDrum) {
+              const resizeHandle = document.createElement('div');
+              resizeHandle.className = 'pr-note-resize';
+              el.appendChild(resizeHandle);
+            }
+
+            noteElById.set(note.id, el);
+            notesFrag.appendChild(el);
+          }
+        }
+
+        notesLayer.appendChild(notesFrag);
+        vctx.renderedWinStart = winStart;
+        vctx.renderedWinEnd = winEnd;
+      }
+
+      function syncPianoRollVirtualWindow(force = false) {
+        if (!prVirtualCtx || !state.editor.open) return;
+        const { pxPerBeat, totalBeats, renderedWinStart, renderedWinEnd } = prVirtualCtx;
+        const win = computePianoRollVirtualWindow(pxPerBeat, totalBeats);
+        if (!force) {
+          const margin = Math.max(state.beatsPerBar, win.overscanBeats * 0.35);
+          const leftOk = renderedWinStart <= 0.01 || win.viewStart >= renderedWinStart + margin;
+          const rightOk = renderedWinEnd >= totalBeats - 0.01 || win.viewEnd <= renderedWinEnd - margin;
+          if (leftOk && rightOk) return;
+        }
+        renderPrRulerWindow(prVirtualCtx, win.winStart, win.winEnd);
+        renderPrNotesWindow(prVirtualCtx, win.winStart, win.winEnd);
+      }
+
       function renderPianoRoll() {
         const panel = document.getElementById('pianoRollPanel');
         const toggleBtn = document.getElementById('btnTogglePianoRoll');
@@ -6480,8 +7012,12 @@
             ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer transition'
             : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--border)] text-[var(--foreground)] cursor-pointer transition';
         }
-        if (!state.editor.open) return;
+        if (!state.editor.open) {
+          prVirtualCtx = null;
+          return;
+        }
 
+        lastGhostHoverKey = '';
         const inst = getInst(state.activeInstrument);
         const isDrum = Boolean(inst.isDrum);
         const isFretted = isFrettedInstrument(state.activeInstrument);
@@ -6498,7 +7034,7 @@
         const degreeMap = new Map(scaleIntervals.map((iv, idx) => [(state.scaleRoot + iv) % 12, idx + 1]));
         const scaleDisplayName = `${pcName(state.scaleRoot, preferFlat)} ${scaleObj.name}`;
         const visibleMidis = getEditorVisibleMidis();
-        const midiToRowIdx = new Map(visibleMidis.map((m, idx) => [m, idx]));
+        const midiToRowIdx = getEditorMidiToRowMap();
 
         // Clear stale TAB note selection if switching tracks or note was deleted
         if (state.editor.tabSelectedNoteId && (!isTab || !track.notes.some(n => n.id === state.editor.tabSelectedNoteId))) {
@@ -6612,7 +7148,7 @@
         // Render Pixel-Synced Chord & Roman-Numeral Track Strip above Piano Roll / TAB ruler
         renderPianoRollChordStrip(gridWidthPx, pxPerBeat);
 
-        // 1. Render Sticky Pixel-Scaled Piano Roll / TAB Ruler (batched in DocumentFragment)
+        // 1. Render Sticky Pixel-Scaled Piano Roll / TAB Ruler (virtualized ticks layer!)
         const ruler = document.getElementById('pianoRollRuler');
         ruler.innerHTML = '';
         ruler.style.width = `${gridWidthPx}px`;
@@ -6627,27 +7163,10 @@
           rulerFrag.appendChild(band);
         }
 
-        const showSubBeats = pxPerBeat >= 38;
-        for (let bar = 0; bar < state.loopBars; bar++) {
-          const barBeat = bar * state.beatsPerBar;
-          const tick = document.createElement('div');
-          tick.className = 'absolute top-0 bottom-0 border-l flex items-end pb-0.5 pl-1 text-[10px] font-mono tabular-nums pointer-events-none select-none';
-          tick.style.left = `${barBeat * pxPerBeat}px`;
-          tick.style.borderColor = 'var(--border)';
-          tick.innerHTML = `<span class="font-semibold text-[var(--foreground)]">Bar ${bar + 1}</span>`;
-          rulerFrag.appendChild(tick);
-
-          if (showSubBeats) {
-            for (let b = 1; b < state.beatsPerBar; b++) {
-              const bt = document.createElement('div');
-              bt.className = 'absolute top-2 bottom-0 border-l flex items-end pb-0.5 pl-0.5 text-[9px] font-mono tabular-nums pointer-events-none select-none';
-              bt.style.left = `${(barBeat + b) * pxPerBeat}px`;
-              bt.style.borderColor = 'var(--card-border)';
-              bt.innerHTML = `<span class="text-[var(--muted-foreground)] opacity-70">.${b + 1}</span>`;
-              rulerFrag.appendChild(bt);
-            }
-          }
-        }
+        const rulerTicksLayer = document.createElement('div');
+        rulerTicksLayer.id = 'prRulerTicksLayer';
+        rulerTicksLayer.className = 'absolute inset-0 pointer-events-none';
+        rulerFrag.appendChild(rulerTicksLayer);
 
         state.sections.forEach(sec => {
           if (sec.bar < 1 || sec.bar > state.loopBars) return;
@@ -6779,72 +7298,19 @@
           notesLayer.className = 'absolute inset-0';
           grid.appendChild(notesLayer);
 
-          // Map track notes to ergonomic, collision-free (stringIndex, fret) positions
-          const posMap = assignTabPositionsForNotes(track.notes, tuning);
+          // Map track notes to ergonomic, collision-free (stringIndex, fret) positions (memoized per track+tuning)
+          const posMap = getCachedTabPositions(track, tuning);
           const noteById = new Map();
           const noteElById = new Map();
-          const notesFrag = document.createDocumentFragment();
           const instColor = `var(${inst.colorVar})`;
 
-          for (let ni = 0; ni < track.notes.length; ni++) {
-            const note = track.notes[ni];
-            if (note.startBeat >= totalBeats) continue;
-            const pos = posMap.get(note.id);
-            if (!pos) continue;
-            noteById.set(note.id, note);
-            const { stringIndex, fret } = pos;
-            const strObj = strings[stringIndex];
-
-            const leftPx = note.startBeat * pxPerBeat;
-            const durClamped = Math.min(note.durationBeats, totalBeats - note.startBeat);
-            const widthPx = Math.max(durClamped * pxPerBeat, 22);
-
-            const notePc = note.midi % 12;
-            const noteInScale = scaleSet.has(notePc);
-            const noteIsRoot = noteInScale && notePc === state.scaleRoot;
-            const noteDeg = degreeMap.get(notePc);
-            const noteScaleCls = state.highlightScale
-              ? (noteIsRoot ? 'is-scale-root' : (noteInScale ? 'is-in-scale' : 'is-out-scale'))
-              : '';
-            const isSelected = note.id === state.editor.tabSelectedNoteId;
-
-            const el = document.createElement('div');
-            el.className = `tab-note ${noteScaleCls} ${isSelected ? 'is-selected' : ''}`.trim();
-            el.style.left = `${leftPx}px`;
-            el.style.width = `${widthPx}px`;
-            el.style.top = `${stringIndex * TAB_ROW_HEIGHT + 5}px`;
-            el.dataset.noteId = note.id;
-
-            const noteName = midiToName(note.midi, preferFlat);
-            const scaleNoteStatus = noteInScale
-              ? ` · In ${scaleDisplayName} (deg ${noteDeg}${noteIsRoot ? ', Root' : ''})`
-              : ` · Outside ${scaleDisplayName}`;
-            el.title = `Fret ${fret} on ${strObj.name} string (${noteName})${scaleNoteStatus} · Bar ${formatBarBeat(note.startBeat)} · ${note.durationBeats} beat(s)\nClick to select & type fret 0–24 (or ↑↓) · Shift+click or Right-click deletes · Drag right edge to resize`;
-
-            // Sustain tail bar behind the fret badge
-            if (widthPx > 24) {
-              const tail = document.createElement('div');
-              tail.className = 'tab-note-tail';
-              tail.style.background = instColor;
-              el.appendChild(tail);
-            }
-
-            // Crisp Fret Number Pill
-            const fretEl = document.createElement('span');
-            fretEl.className = 'tab-note-fret';
-            fretEl.style.background = instColor;
-            fretEl.textContent = String(fret);
-            el.appendChild(fretEl);
-
-            // Resize handle (delegated below)
-            const resizeHandle = document.createElement('div');
-            resizeHandle.className = 'pr-note-resize';
-            el.appendChild(resizeHandle);
-
-            noteElById.set(note.id, el);
-            notesFrag.appendChild(el);
-          }
-          notesLayer.appendChild(notesFrag);
+          prVirtualCtx = {
+            isTab: true, isDrum: false, track, tuning, posMap, totalBeats, gridStep, pxPerBeat,
+            midiToRowIdx, scaleSet, degreeMap, preferFlat, scaleDisplayName, instColor,
+            notesLayer, rulerTicksLayer, noteById, noteElById,
+            renderedWinStart: -1, renderedWinEnd: -1,
+          };
+          syncPianoRollVirtualWindow(true);
 
           // Single delegated pointerdown & contextmenu handlers for all TAB notes (replaces thousands of per-note listeners)
           const deleteTabNote = (e, note) => {
@@ -6881,6 +7347,7 @@
                 : [note];
               prResizeState = {
                 targets,
+                targetEls: targets.map(n => noteElById.get(n.id) || null),
                 origDurs: targets.map(n => n.durationBeats),
                 startX: e.clientX,
                 pxPerBeat,
@@ -7034,68 +7501,16 @@
           grid.appendChild(notesLayer);
 
           const noteById = new Map();
-          const notesFrag = document.createDocumentFragment();
+          const noteElById = new Map();
           const instColor = `var(${inst.colorVar})`;
 
-          for (let ni = 0; ni < track.notes.length; ni++) {
-            const note = track.notes[ni];
-            if (note.startBeat >= totalBeats) continue;
-            const lookupMidi = isDrum ? mapToDrumMidi(note.midi) : note.midi;
-            const rowIdx = midiToRowIdx.get(lookupMidi);
-            if (rowIdx === undefined) continue;
-            noteById.set(note.id, note);
-
-            const leftPx = note.startBeat * pxPerBeat;
-            const durDisplay = isDrum ? Math.min(note.durationBeats, gridStep) : note.durationBeats;
-            const durClamped = Math.min(durDisplay, totalBeats - note.startBeat);
-            const widthPx = Math.max(durClamped * pxPerBeat, isDrum ? 14 : 10);
-
-            const notePc = note.midi % 12;
-            const noteInScale = !isDrum && scaleSet.has(notePc);
-            const noteIsRoot = noteInScale && notePc === state.scaleRoot;
-            const noteDeg = !isDrum ? degreeMap.get(notePc) : undefined;
-            const noteScaleCls = (!isDrum && state.highlightScale)
-              ? (noteIsRoot ? 'is-scale-root' : (noteInScale ? 'is-in-scale' : 'is-out-scale'))
-              : '';
-
-            const el = document.createElement('div');
-            el.className = `pr-note ${noteScaleCls}`.trim();
-            el.style.left = `${leftPx}px`;
-            el.style.width = `${widthPx}px`;
-            el.style.top = `${rowIdx * PR_ROW_HEIGHT + 2}px`;
-            el.style.background = instColor;
-            el.dataset.noteId = note.id;
-
-            const noteName = isDrum ? getDrumInfo(lookupMidi).name : midiToName(note.midi, preferFlat);
-            const barText = isDrum ? getDrumInfo(lookupMidi).short : noteName;
-            const scaleNoteStatus = isDrum
-              ? ''
-              : (noteInScale ? ` · In ${scaleDisplayName} (deg ${noteDeg}${noteIsRoot ? ', Root' : ''})` : ` · Outside ${scaleDisplayName}`);
-            el.title = isDrum
-              ? `${noteName} · Bar ${formatBarBeat(note.startBeat)}\nClick to remove · Shift+click removes all hits at this beat`
-              : `${noteName}${scaleNoteStatus} · Bar ${formatBarBeat(note.startBeat)} · ${note.durationBeats} beat(s)\nClick to remove · Shift+click removes entire chord · Drag right edge to resize (Shift+drag resizes chord)`;
-
-            const lbl = document.createElement('span');
-            lbl.className = 'pointer-events-none truncate';
-            lbl.textContent = barText;
-            el.appendChild(lbl);
-
-            if (!isDrum && state.highlightScale && noteInScale && noteDeg !== undefined && widthPx >= 36) {
-              const degBadge = document.createElement('span');
-              degBadge.className = 'pr-note-deg';
-              degBadge.textContent = String(noteDeg);
-              el.appendChild(degBadge);
-            }
-
-            if (!isDrum) {
-              const resizeHandle = document.createElement('div');
-              resizeHandle.className = 'pr-note-resize';
-              el.appendChild(resizeHandle);
-            }
-
-            notesFrag.appendChild(el);
-          }
-          notesLayer.appendChild(notesFrag);
+          prVirtualCtx = {
+            isTab: false, isDrum, track, tuning: null, posMap: null, totalBeats, gridStep, pxPerBeat,
+            midiToRowIdx, scaleSet, degreeMap, preferFlat, scaleDisplayName, instColor,
+            notesLayer, rulerTicksLayer, noteById, noteElById,
+            renderedWinStart: -1, renderedWinEnd: -1,
+          };
+          syncPianoRollVirtualWindow(true);
 
           // Single delegated pointerdown & contextmenu handlers for all Piano Roll / Drum notes
           const deletePrNote = (e, note) => {
@@ -7131,6 +7546,7 @@
                 : [note];
               prResizeState = {
                 targets,
+                targetEls: targets.map(n => noteElById.get(n.id) || null),
                 origDurs: targets.map(n => n.durationBeats),
                 startX: e.clientX,
                 pxPerBeat,
@@ -7223,8 +7639,16 @@
         return [rootMidi];
       }
 
-      // Sync Overview Viewport Indicator whenever user scrolls the Piano Roll
-      document.getElementById('prScrollViewport').addEventListener('scroll', updateOverviewViewportBox);
+      // Sync Overview Viewport Indicator & Virtualized Notes Window on scroll (coalesced via rAF)
+      let prScrollRaf = null;
+      document.getElementById('prScrollViewport').addEventListener('scroll', () => {
+        if (prScrollRaf !== null) return;
+        prScrollRaf = requestAnimationFrame(() => {
+          prScrollRaf = null;
+          updateOverviewViewportBox();
+          syncPianoRollVirtualWindow(false);
+        });
+      }, { passive: true });
       window.addEventListener('resize', updateOverviewViewportBox);
 
       // Overview Song Map Ruler Click -> Seek Playback & Scroll Piano Roll (or pick bar in AI Capture mode)
@@ -7259,7 +7683,10 @@
         const ghostLayer = document.getElementById('pianoRollGhostLayer');
         const readout = document.getElementById('prHoverReadout');
         if (isAiCaptureActive()) {
-          if (ghostLayer) ghostLayer.innerHTML = '';
+          if (lastGhostHoverKey !== '__ai__') {
+            lastGhostHoverKey = '__ai__';
+            if (ghostLayer) ghostLayer.innerHTML = '';
+          }
           const hoverBar = getBarNumberFromPointerEvent(e.currentTarget, e, 'pr');
           if (readout && hoverBar) {
             if (state.aiCapture.mode === 'pick_start') {
@@ -7273,14 +7700,23 @@
           }
           return;
         }
-        const cell = getPianoRollCellFromEvent(e);
-        if (!cell || !ghostLayer) return;
 
         // Hide ghost when hovering directly over an existing note / fret block
         if (e.target && e.target.closest && (e.target.closest('.pr-note') || e.target.closest('.tab-note'))) {
-          ghostLayer.innerHTML = '';
+          if (lastGhostHoverKey !== '__note__') {
+            lastGhostHoverKey = '__note__';
+            if (ghostLayer) ghostLayer.innerHTML = '';
+          }
           return;
         }
+
+        const cell = getPianoRollCellFromEvent(e);
+        if (!cell || !ghostLayer) return;
+
+        // Short-circuit immediately when cursor stays inside the exact same grid cell (zero DOM churn!)
+        const cellKey = `${cell.isTab ? 'T' : 'P'}|${cell.stepBeat}|${cell.isTab ? cell.stringIndex : cell.midi}|${cell.isTab ? cell.fret : 0}|${state.editor.brushMode}|${state.editor.chordQuality}|${state.editor.chordInversion}|${state.editor.durationBeats}|${state.activeInstrument}`;
+        if (cellKey === lastGhostHoverKey) return;
+        lastGhostHoverKey = cellKey;
 
         const isDrum = isDrumInstrument(state.activeInstrument);
         const midis = getBrushMidisForRoot(cell.midi);
@@ -7332,7 +7768,7 @@
         }
 
         const widthPx = Math.max(dur * cell.pxPerBeat, isDrum ? 14 : 10);
-        const midiToRowIdx = new Map(cell.visibleMidis.map((m, idx) => [m, idx]));
+        const midiToRowIdx = getEditorMidiToRowMap();
 
         midis.forEach(m => {
           const rowIdx = midiToRowIdx.get(m);
@@ -7362,6 +7798,7 @@
       });
 
       document.getElementById('pianoRollGrid').addEventListener('pointerleave', () => {
+        lastGhostHoverKey = '';
         const ghostLayer = document.getElementById('pianoRollGhostLayer');
         if (ghostLayer) ghostLayer.innerHTML = '';
         if (isAiCaptureActive() || state.aiCapture.copiedRange) {
@@ -7430,19 +7867,20 @@
       // Global Drag-to-Resize Handlers for Piano Roll Note Edges
       window.addEventListener('pointermove', (e) => {
         if (!prResizeState) return;
-        const { targets, origDurs, startX, pxPerBeat, totalBeats, gridStep } = prResizeState;
+        const { targets, targetEls, origDurs, startX, pxPerBeat, totalBeats, gridStep } = prResizeState;
         const deltaBeats = (e.clientX - startX) / pxPerBeat;
-        targets.forEach((n, idx) => {
+        for (let idx = 0; idx < targets.length; idx++) {
+          const n = targets[idx];
           const rawDur = origDurs[idx] + deltaBeats;
           const snapped = Math.max(gridStep, Math.round(rawDur / gridStep) * gridStep);
           const maxDur = Math.max(gridStep, totalBeats - n.startBeat);
           n.durationBeats = Math.round(Math.min(snapped, maxDur) * 1000) / 1000;
-          const barEl = document.querySelector(`#pianoRollNotesLayer [data-note-id="${n.id}"]`);
+          const barEl = (targetEls && targetEls[idx]) || document.querySelector(`#pianoRollNotesLayer [data-note-id="${n.id}"]`);
           if (barEl) {
             const widthPx = Math.max(Math.min(n.durationBeats, totalBeats - n.startBeat) * pxPerBeat, 10);
             barEl.style.width = `${widthPx}px`;
           }
-        });
+        }
       });
 
       window.addEventListener('pointerup', () => {
@@ -7858,6 +8296,7 @@
 
       function animFrame() {
         if (state.isPlaying) {
+          if (audio.ctx) syncPlaybackActiveNotesFromClock(audio.ctx.currentTime);
           state.currentBeat = getCurrentLoopBeat();
           updatePlayheadUI(state.currentBeat);
         }
@@ -9555,14 +9994,28 @@
         }
       }
 
+      let autoSaveIdleId = null;
       function scheduleAutoSave() {
         if (suppressAutoSave) return;
         clearTimeout(autoSaveTimer);
+        if (autoSaveIdleId !== null && typeof cancelIdleCallback === 'function') {
+          cancelIdleCallback(autoSaveIdleId);
+          autoSaveIdleId = null;
+        }
         autoSaveTimer = setTimeout(() => {
-          try {
-            localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(serializeProject()));
-          } catch (_) {}
-        }, 400);
+          autoSaveTimer = null;
+          const runSave = () => {
+            autoSaveIdleId = null;
+            try {
+              localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(serializeProject()));
+            } catch (_) {}
+          };
+          if (typeof requestIdleCallback === 'function') {
+            autoSaveIdleId = requestIdleCallback(runSave, { timeout: 1500 });
+          } else {
+            runSave();
+          }
+        }, 900);
       }
 
       function loadAutoSavedProject() {
