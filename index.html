@@ -1010,6 +1010,11 @@
                 <option value="all">Full Band</option>
                 <option value="active">Active Track</option>
               </select>
+              <!-- Notation view: Grand Staff vs Guitar TAB -->
+              <div class="inline-flex items-center rounded-md bg-[var(--content)] border border-[var(--card-border)] p-0.5 text-[10px] font-medium" role="group" aria-label="Theory inspector notation view">
+                <button id="btnTheoryStaff" type="button" data-view="staff" class="px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition" title="Show active notes &amp; chords on the Grand Staff">Staff</button>
+                <button id="btnTheoryTab" type="button" data-view="tab" class="px-1.5 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition" title="Show active notes &amp; chords as Guitar TAB &amp; fretboard diagram">TAB</button>
+              </div>
             </div>
             <div class="flex items-baseline gap-2 mt-1 min-w-0">
               <div id="harmonyTitle" class="text-lg sm:text-xl font-semibold tracking-tight truncate">Play any key or chord</div>
@@ -3167,6 +3172,7 @@
         theory: {
           cadence: 'bar',               // 'bar' | 'half' | 'live'
           source: 'harmony',            // 'harmony' (Guitars + Bass) | 'all' | 'active'
+          view: 'staff',                // 'staff' (Grand Staff) | 'tab' (Guitar/Bass TAB + Fretboard)
         },
 
         // Song Metadata (populated from imports, presets, and saved projects)
@@ -4843,12 +4849,25 @@
 
       let lastTheorySignature = null;
 
+      function getInspectorTabContext() {
+        const instId = state.activeInstrument === 'bass_guitar'
+          ? 'bass_guitar'
+          : (state.activeInstrument === 'lead_guitar' ? 'lead_guitar' : 'rhythm_guitar');
+        const tuningKey = (state.editor && state.editor.trackTunings && state.editor.trackTunings[instId])
+          || (instId === 'bass_guitar' ? 'bass_standard' : 'gtr_standard');
+        const tuning = TAB_TUNINGS[tuningKey] || (instId === 'bass_guitar' ? TAB_TUNINGS.bass_standard : TAB_TUNINGS.gtr_standard);
+        return { instId, tuningKey, tuning };
+      }
+
       function updateTheoryInspector() {
         const spelling = getActiveKeySpelling();
         const titleEl = document.getElementById('harmonyTitle');
         const subEl = document.getElementById('harmonySubtitle');
         const chipsEl = document.getElementById('activeNotesRow');
         const nextBadge = document.getElementById('harmonyNextBadge');
+        const viewMode = state.theory.view || 'staff';
+        const tabCtx = viewMode === 'tab' ? getInspectorTabContext() : null;
+        const viewSig = viewMode === 'tab' ? `tab:${tabCtx.tuningKey}:${state.activeInstrument}` : 'staff';
 
         // Steady Bar / Half-Bar mode: show clean chord segment whenever user isn't pressing live keys
         const useSteady = state.theory.cadence !== 'live' && state.heldLiveNotes.size === 0 && songChordSegments.length > 0;
@@ -4857,7 +4876,7 @@
           const segIdx = findChordSegmentIndexAtBeat(curBeat);
           const seg = segIdx >= 0 ? songChordSegments[segIdx] : null;
           const nextSeg = (segIdx >= 0 && segIdx + 1 < songChordSegments.length) ? songChordSegments[segIdx + 1] : null;
-          const sig = `steady|${segIdx}|${seg ? seg.symbol : ''}|${nextSeg ? nextSeg.symbol : ''}|${state.scaleRoot}|${state.scaleRootAcc || ''}|${state.scaleType}`;
+          const sig = `steady|${viewSig}|${segIdx}|${seg ? seg.symbol : ''}|${nextSeg ? nextSeg.symbol : ''}|${state.scaleRoot}|${state.scaleRootAcc || ''}|${state.scaleType}`;
           if (sig === lastTheorySignature) return;
           lastTheorySignature = sig;
 
@@ -4889,7 +4908,7 @@
                 const role = idx === 0 ? 'R' : (idx === 1 ? (seg.symbol.endsWith('5') ? '5' : '3') : (idx === 2 ? '5' : '7'));
                 return `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-[var(--content)] text-[var(--foreground)] border border-[var(--card-border)]">${name}<span class="opacity-60 ml-1 text-[10px]">${role}</span></span>`;
               }).join('');
-            renderGrandStaff(seg.voicingMidis, spelling);
+            renderTheoryNotation(seg.voicingMidis, spelling, { seg, rootPc: seg.rootPc, chordSymbol: seg.symbol });
             return;
           }
         }
@@ -4898,10 +4917,11 @@
 
         const midis = getAllActiveMidis();
         const drumMidis = getActiveDrumMidis();
-        const sig = `live|${midis.join(',')}|${drumMidis.join(',')}|${state.scaleRoot}|${state.scaleRootAcc || ''}|${state.scaleType}`;
+        const sig = `live|${viewSig}|${midis.join(',')}|${drumMidis.join(',')}|${state.scaleRoot}|${state.scaleRootAcc || ''}|${state.scaleType}`;
         if (sig === lastTheorySignature) return;
         lastTheorySignature = sig;
 
+        let chordSymbol = '';
         if (midis.length === 0 && drumMidis.length === 0) {
           titleEl.textContent = 'Play any key or chord';
           subEl.textContent = 'Notes, intervals, chords & inversions appear here';
@@ -4917,13 +4937,14 @@
           const info = detectHarmony(midis, spelling);
           titleEl.textContent = info.title;
           subEl.textContent = info.subtitle;
+          chordSymbol = (info.title || '').split(' · ')[0];
           chipsEl.innerHTML = midis.map(m => {
             const name = midiToName(m, spelling);
             return `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-[var(--primary)]/15 text-[var(--foreground)] border border-[var(--primary)]/30">${name}</span>`;
           }).join('');
         }
 
-        renderGrandStaff(midis, spelling);
+        renderTheoryNotation(midis, spelling, { seg: null, rootPc: midis.length ? (midis[0] % 12) : null, chordSymbol });
       }
 
       // Diatonic step lookup for accurate grand staff notation (supports key-aware enharmonics like E♯, B♯, C♭, F♭)
@@ -4936,9 +4957,12 @@
       }
 
       let staffNotesLayerEl = null;
+      let staffBackdropMode = null;
 
       function ensureStaffBackdrop(svg, stepPx, trebleBottomY, bassBottomY) {
-        if (staffNotesLayerEl && svg.contains && svg.contains(staffNotesLayerEl)) return staffNotesLayerEl;
+        if (staffBackdropMode === 'staff' && staffNotesLayerEl && svg.contains && svg.contains(staffNotesLayerEl)) {
+          return staffNotesLayerEl;
+        }
         let bg = '';
         bg += `<line x1="16" y1="${trebleBottomY - 8 * stepPx}" x2="16" y2="${bassBottomY}" stroke="var(--muted-foreground)" stroke-width="2" opacity="0.55" />`;
         for (let i = 0; i < 5; i++) {
@@ -4960,8 +4984,246 @@
           <circle cx="45" cy="91.0" r="1.45" stroke="none" />
         </g>`;
         svg.innerHTML = bg + '<g id="staffNotesLayer"></g>';
+        staffBackdropMode = 'staff';
         staffNotesLayerEl = svg.querySelector ? svg.querySelector('#staffNotesLayer') : null;
         return staffNotesLayerEl;
+      }
+
+      function getInspectorTabGeometry(numStrings) {
+        if (numStrings === 4) return { topY: 26, stepY: 24 };
+        if (numStrings === 5) return { topY: 23, stepY: 20 };
+        return { topY: 20, stepY: 17.5 };
+      }
+
+      function ensureInspectorTabBackdrop(svg, tuningKey, tuning) {
+        const modeTag = `tab:${tuningKey}`;
+        if (staffBackdropMode === modeTag && staffNotesLayerEl && svg.contains && svg.contains(staffNotesLayerEl)) {
+          return staffNotesLayerEl;
+        }
+        const strings = tuning.strings;
+        const n = strings.length;
+        const { topY, stepY } = getInspectorTabGeometry(n);
+        const bottomY = topY + (n - 1) * stepY;
+
+        let bg = '';
+        // Left & right TAB staff barlines
+        bg += `<line x1="14" y1="${topY}" x2="14" y2="${bottomY}" stroke="var(--muted-foreground)" stroke-width="2" opacity="0.55" />`;
+        bg += `<line x1="224" y1="${topY}" x2="224" y2="${bottomY}" stroke="var(--muted-foreground)" stroke-width="1.2" opacity="0.4" />`;
+
+        // Horizontal guitar/bass string lines with graduated gauges + open string names
+        for (let i = 0; i < n; i++) {
+          const y = topY + i * stepY;
+          const sw = (0.85 + (i / Math.max(1, n - 1)) * 0.85).toFixed(2);
+          bg += `<line x1="14" y1="${y}" x2="224" y2="${y}" stroke="var(--muted-foreground)" stroke-width="${sw}" opacity="0.42" />`;
+          bg += `<text x="41" y="${y + 3.2}" text-anchor="middle" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="600" fill="var(--muted-foreground)" opacity="0.82">${strings[i].name}</text>`;
+        }
+
+        // Vertical T-A-B clef letters
+        const midY = (topY + bottomY) / 2;
+        bg += `<text x="24" y="${midY - 19}" text-anchor="middle" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="var(--muted-foreground)" opacity="0.85">T</text>`;
+        bg += `<text x="24" y="${midY + 3.5}" text-anchor="middle" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="var(--muted-foreground)" opacity="0.85">A</text>`;
+        bg += `<text x="24" y="${midY + 26}" text-anchor="middle" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="var(--muted-foreground)" opacity="0.85">B</text>`;
+
+        // Subtle tuning caption in top-left above TAB staff
+        bg += `<text x="14" y="10.5" font-size="8.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="var(--muted-foreground)" opacity="0.72">${tuning.label || ''}</text>`;
+
+        svg.innerHTML = bg + '<g id="staffNotesLayer"></g>';
+        staffBackdropMode = modeTag;
+        staffNotesLayerEl = svg.querySelector ? svg.querySelector('#staffNotesLayer') : null;
+        return staffNotesLayerEl;
+      }
+
+      function pickRealGuitarVoicingForSegment(seg, instId, tuning) {
+        if (!seg) return null;
+        const candidates = instId === 'bass_guitar'
+          ? ['bass_guitar']
+          : (instId === 'lead_guitar'
+              ? ['lead_guitar', 'rhythm_guitar']
+              : ['rhythm_guitar', 'lead_guitar']);
+
+        for (const trId of candidates) {
+          const tr = state.tracks[trId];
+          if (!tr || !tr.notes.length || !isTrackAudible(tr)) continue;
+          const inSeg = tr.notes
+            .filter(n => n.startBeat >= seg.startBeat - 1e-4 && n.startBeat < seg.endBeat - 1e-4)
+            .sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
+          if (!inSeg.length) continue;
+
+          // Group simultaneous attacks and prefer the first full chord attack (or earliest attack if monophonic)
+          const groups = [];
+          for (const n of inSeg) {
+            const last = groups[groups.length - 1];
+            if (last && Math.abs(n.startBeat - last[0].startBeat) < 0.03) {
+              last.push(n);
+            } else {
+              groups.push([n]);
+            }
+          }
+          let chosen = groups[0];
+          for (const g of groups) {
+            if (g.length > chosen.length) {
+              chosen = g;
+              if (chosen.length >= 3) break;
+            }
+          }
+          if (chosen && chosen.length) {
+            // Normalize beat to 0 so assignTabPositionsForNotes treats it as a single chord snapshot
+            const snapNotes = chosen.map((n, i) => ({
+              id: `itab_${i}`,
+              midi: n.midi,
+              startBeat: 0,
+              stringIndex: (typeof n.stringIndex === 'number' && n.stringIndex >= 0 && n.stringIndex < tuning.strings.length)
+                ? n.stringIndex
+                : undefined,
+            }));
+            return snapNotes;
+          }
+        }
+        return null;
+      }
+
+      function renderInspectorTab(midis, preferFlatOrSpelling, opts = {}) {
+        const svg = document.getElementById('staffSvg');
+        if (!svg) return;
+        const { instId, tuningKey, tuning } = getInspectorTabContext();
+        const notesLayer = ensureInspectorTabBackdrop(svg, tuningKey, tuning);
+        if (!notesLayer) return;
+
+        const strings = tuning.strings;
+        const n = strings.length;
+        const { topY, stepY } = getInspectorTabGeometry(n);
+
+        // Prefer real guitar/bass track voicing when in steady segment mode so fret positions match the song!
+        let snapNotes = pickRealGuitarVoicingForSegment(opts.seg, instId, tuning);
+        if (!snapNotes && midis && midis.length) {
+          const uniq = [...new Set(midis)].sort((a, b) => a - b).slice(0, n);
+          snapNotes = uniq.map((m, i) => ({ id: `itab_${i}`, midi: m, startBeat: 0 }));
+        }
+
+        if (!snapNotes || !snapNotes.length) {
+          const kindLbl = instId === 'bass_guitar' ? 'Bass TAB' : 'Guitar TAB';
+          notesLayer.innerHTML =
+            `<text x="296" y="60" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" opacity="0.72">Play notes or</text>` +
+            `<text x="296" y="75" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" opacity="0.72">chords for ${kindLbl}</text>`;
+          return;
+        }
+
+        const posMap = assignTabPositionsForNotes(snapNotes, tuning);
+        const byString = new Map();
+        for (const sn of snapNotes) {
+          const pos = posMap.get(sn.id);
+          if (!pos) continue;
+          if (!byString.has(pos.stringIndex)) {
+            byString.set(pos.stringIndex, { stringIndex: pos.stringIndex, fret: pos.fret, midi: pos.fittedMidi });
+          }
+        }
+
+        const played = [...byString.values()].sort((a, b) => a.stringIndex - b.stringIndex);
+        const isChord = played.length >= 2;
+        const rootPc = typeof opts.rootPc === 'number' ? opts.rootPc : (played.length ? (played[played.length - 1].midi % 12) : null);
+
+        let out = '';
+
+        // 1. Render TAB fret badges + key-aware pitch labels on the horizontal TAB staff
+        const tabX = 114;
+        for (let s = 0; s < n; s++) {
+          const y = topY + s * stepY;
+          const hit = byString.get(s);
+          if (!hit) {
+            if (isChord) {
+              out += `<text x="${tabX}" y="${y + 3.5}" text-anchor="middle" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="var(--muted-foreground)" opacity="0.38">×</text>`;
+            }
+            continue;
+          }
+          const isRoot = rootPc !== null && ((hit.midi % 12 + 12) % 12) === rootPc;
+          const fTxt = String(hit.fret);
+          const pillW = fTxt.length >= 2 ? 24 : 18;
+          const pillH = 14;
+          out += `<rect x="${tabX - pillW / 2}" y="${y - pillH / 2}" width="${pillW}" height="${pillH}" rx="4" fill="${isRoot ? 'var(--primary)' : 'var(--card)'}" stroke="var(--primary)" stroke-width="${isRoot ? '1.2' : '1.1'}" />`;
+          out += `<text x="${tabX}" y="${y + 3.5}" text-anchor="middle" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="${isRoot ? 'var(--primary-foreground)' : 'var(--foreground)'}">${fTxt}</text>`;
+
+          // Key-aware note name neatly aligned to the right of the fret pill
+          const noteLabel = midiToName(hit.midi, preferFlatOrSpelling);
+          out += `<text x="${tabX + 20}" y="${y + 3.2}" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="${isRoot ? '700' : '500'}" fill="${isRoot ? 'var(--primary)' : 'var(--muted-foreground)'}">${noteLabel}</text>`;
+        }
+
+        // 2. Render mini Vertical Fretboard Box on the right (x = 258 .. 338, y = 28 .. 108)
+        const fbLeft = 260;
+        const fbRight = 340;
+        const fbTop = 28;
+        const fbFrets = 4;
+        const fbFretH = 20;
+        const fbBottom = fbTop + fbFrets * fbFretH;
+        const fbStepX = (fbRight - fbLeft) / Math.max(1, n - 1);
+
+        const posFrets = played.map(p => p.fret).filter(f => f > 0);
+        const minPosFret = posFrets.length ? Math.min(...posFrets) : 1;
+        const maxPosFret = posFrets.length ? Math.max(...posFrets) : 0;
+        const baseFret = maxPosFret <= fbFrets ? 1 : minPosFret;
+
+        // Chord / header label above fretboard box
+        const boxTitle = opts.chordSymbol ? opts.chordSymbol : (played.length === 1 ? midiToName(played[0].midi, preferFlatOrSpelling) : '');
+        if (boxTitle) {
+          out += `<text x="${(fbLeft + fbRight) / 2}" y="11" text-anchor="middle" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="var(--foreground)" opacity="0.88">${boxTitle}</text>`;
+        }
+
+        // Nut (thick bar when at fret 1) or fret position label (e.g. 5fr)
+        out += `<line x1="${fbLeft}" y1="${fbTop}" x2="${fbRight}" y2="${fbTop}" stroke="var(--foreground)" stroke-width="${baseFret === 1 ? '2.8' : '1.1'}" opacity="${baseFret === 1 ? '0.8' : '0.45'}" />`;
+        if (baseFret > 1) {
+          out += `<text x="${fbLeft - 6}" y="${fbTop + fbFretH * 0.65}" text-anchor="end" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="600" fill="var(--muted-foreground)">${baseFret}fr</text>`;
+        }
+
+        // Horizontal fret wires
+        for (let f = 1; f <= fbFrets; f++) {
+          const fy = fbTop + f * fbFretH;
+          out += `<line x1="${fbLeft}" y1="${fy}" x2="${fbRight}" y2="${fy}" stroke="var(--muted-foreground)" stroke-width="0.9" opacity="0.4" />`;
+        }
+
+        // Vertical strings (left = lowest string E2 [n-1], right = highest string e4 [0] — standard chord diagram orientation!)
+        for (let col = 0; col < n; col++) {
+          const strIdx = (n - 1) - col;
+          const sx = fbLeft + col * fbStepX;
+          const sw = (1.4 - (col / Math.max(1, n - 1)) * 0.55).toFixed(2);
+          out += `<line x1="${sx}" y1="${fbTop}" x2="${sx}" y2="${fbBottom}" stroke="var(--muted-foreground)" stroke-width="${sw}" opacity="0.48" />`;
+
+          const hit = byString.get(strIdx);
+          if (!hit) {
+            if (isChord) {
+              out += `<text x="${sx}" y="${fbTop - 6}" text-anchor="middle" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="var(--muted-foreground)" opacity="0.55">×</text>`;
+            }
+            continue;
+          }
+          const isRoot = rootPc !== null && ((hit.midi % 12 + 12) % 12) === rootPc;
+          if (hit.fret === 0) {
+            out += `<circle cx="${sx}" cy="${fbTop - 8.5}" r="3.2" fill="${isRoot ? 'var(--primary)' : 'none'}" stroke="var(--primary)" stroke-width="1.4" />`;
+          } else {
+            const relFret = hit.fret - baseFret + 1;
+            if (relFret >= 1 && relFret <= fbFrets) {
+              const cy = fbTop + (relFret - 0.5) * fbFretH;
+              out += `<circle cx="${sx}" cy="${cy}" r="5.3" fill="var(--primary)" />`;
+              if (isRoot) {
+                out += `<circle cx="${sx}" cy="${cy}" r="2.1" fill="var(--primary-foreground)" />`;
+              }
+            } else {
+              // Out-of-window high fret marker at bottom of string
+              out += `<text x="${sx}" y="${fbBottom + 10}" text-anchor="middle" font-size="8.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" fill="var(--primary)">${hit.fret}</text>`;
+            }
+          }
+        }
+
+        notesLayer.innerHTML = out;
+      }
+
+      function renderTheoryNotation(midis, preferFlatOrSpelling, opts = {}) {
+        const svg = document.getElementById('staffSvg');
+        if (!svg) return;
+        if (state.theory && state.theory.view === 'tab') {
+          svg.setAttribute('aria-label', 'Guitar TAB and fretboard diagram showing active notes');
+          renderInspectorTab(midis, preferFlatOrSpelling, opts);
+        } else {
+          svg.setAttribute('aria-label', 'Musical grand staff showing active notes');
+          renderGrandStaff(midis, preferFlatOrSpelling);
+        }
       }
 
       function renderGrandStaff(midis, preferFlatOrSpelling) {
@@ -5141,7 +5403,9 @@
             state.activeInstrument = inst.id;
             updateActiveInstrumentHeader();
             renderInstrumentPicker();
+            if (state.theory.source === 'active') rebuildSongChordMap();
             renderTracks();
+            updateTheoryInspector();
           });
           wrap.appendChild(btn);
         });
@@ -5361,7 +5625,9 @@
             state.activeInstrument = inst.id;
             updateActiveInstrumentHeader();
             renderInstrumentPicker();
+            if (state.theory.source === 'active') rebuildSongChordMap();
             renderTracks();
+            updateTheoryInspector();
           });
 
           const btnGroup = document.createElement('div');
@@ -7399,7 +7665,9 @@
         const val = e.target.value;
         if (TAB_TUNINGS[val]) {
           state.editor.trackTunings[state.activeInstrument] = val;
+          lastTheorySignature = null;
           renderPianoRoll();
+          updateTheoryInspector();
           scheduleAutoSave();
         }
       });
@@ -8234,6 +8502,7 @@
         if (zoomEl) zoomEl.value = String(state.editor.pxPerBeat);
         const followEl = document.getElementById('chkPrFollow');
         if (followEl) followEl.checked = state.editor.followPlayhead;
+        syncTheoryControlsUI();
         updateTransportUI();
       }
 
@@ -8389,6 +8658,11 @@
         if (bBar) bBar.className = state.theory.cadence === 'bar' ? activeCls : idleCls;
         if (bHalf) bHalf.className = state.theory.cadence === 'half' ? activeCls : idleCls;
         if (bLive) bLive.className = state.theory.cadence === 'live' ? activeCls : idleCls;
+        const bStaff = document.getElementById('btnTheoryStaff');
+        const bTab = document.getElementById('btnTheoryTab');
+        const curView = state.theory.view || 'staff';
+        if (bStaff) bStaff.className = curView === 'staff' ? activeCls : idleCls;
+        if (bTab) bTab.className = curView === 'tab' ? activeCls : idleCls;
         const srcSel = document.getElementById('theorySourceSelect');
         if (srcSel) srcSel.value = state.theory.source;
       }
@@ -8403,6 +8677,19 @@
           rebuildSongChordMap();
           renderPianoRoll();
           updateTheoryInspector();
+          scheduleAutoSave();
+        });
+      });
+
+      ['btnTheoryStaff', 'btnTheoryTab'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+          state.theory.view = btn.dataset.view === 'tab' ? 'tab' : 'staff';
+          lastTheorySignature = null;
+          syncTheoryControlsUI();
+          updateTheoryInspector();
+          scheduleAutoSave();
         });
       });
 
@@ -8414,6 +8701,7 @@
           rebuildSongChordMap();
           renderPianoRoll();
           updateTheoryInspector();
+          scheduleAutoSave();
         });
       }
 
@@ -9125,6 +9413,11 @@
             trackViews: { ...state.editor.trackViews },
             trackTunings: { ...state.editor.trackTunings },
           },
+          theory: {
+            cadence: state.theory.cadence,
+            source: state.theory.source,
+            view: state.theory.view || 'staff',
+          },
           tracks: tracksOut,
         };
       }
@@ -9203,6 +9496,17 @@
                 const tk = data.editor.trackTunings[id];
                 if (tk && TAB_TUNINGS[tk]) state.editor.trackTunings[id] = tk;
               }
+            }
+          }
+          if (data.theory && typeof data.theory === 'object') {
+            if (data.theory.cadence === 'bar' || data.theory.cadence === 'half' || data.theory.cadence === 'live') {
+              state.theory.cadence = data.theory.cadence;
+            }
+            if (data.theory.source === 'harmony' || data.theory.source === 'all' || data.theory.source === 'active') {
+              state.theory.source = data.theory.source;
+            }
+            if (data.theory.view === 'staff' || data.theory.view === 'tab') {
+              state.theory.view = data.theory.view;
             }
           }
 
