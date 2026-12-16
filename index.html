@@ -1753,11 +1753,20 @@
             </select>
           </div>
 
-          <!-- Chord & Diagram Toggles -->
+          <!-- Chord Source, Detail & Diagram Controls -->
           <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
             <input id="chkPrintChords" type="checkbox" checked="" class="accent-[var(--primary)] cursor-pointer" />
             <span>Chords</span>
           </label>
+          <select id="printChordSourceSelect" aria-label="Print chord source" class="px-1.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer focus:outline-none" title="Analyze chords from this instrument's own notes or the full band">
+            <option value="instrument">This Instrument</option>
+            <option value="song">Whole Song</option>
+          </select>
+          <select id="printChordDetailSelect" aria-label="Print chord detail" class="px-1.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer focus:outline-none" title="How often to detect chord changes on the printed sheet">
+            <option value="auto" selected="">Auto (Changes)</option>
+            <option value="half">½ Bar</option>
+            <option value="bar">1 Bar</option>
+          </select>
           <label id="printDiagramsLabel" class="inline-flex items-center gap-1.5 cursor-pointer select-none">
             <input id="chkPrintChordDiagrams" type="checkbox" checked="" class="accent-[var(--primary)] cursor-pointer" />
             <span>Chord Diagrams</span>
@@ -11755,6 +11764,8 @@
         barsPerLine: 4,
         showChords: true,
         showDiagrams: true,
+        chordSource: 'instrument', // 'instrument' | 'song'
+        chordDetail: 'auto',       // 'auto' | 'half' | 'bar'
       };
 
       function escapePrintHtml(str) {
@@ -11763,6 +11774,46 @@
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;');
+      }
+
+      function voicingByStringKey(byString) {
+        if (!byString || !byString.size) return '';
+        return [...byString.entries()]
+          .sort((a, b) => a[0] - b[0])
+          .map(([s, p]) => `${s}:${p.fret}`)
+          .join(',');
+      }
+
+      function getVoicingNeckInfo(byString) {
+        if (!byString || !byString.size) return { count: 0, lowestStr: -1, minPosFret: 0 };
+        let lowestStr = -1;
+        let minPosFret = 99;
+        let hasPos = false;
+        for (const [s, p] of byString.entries()) {
+          if (s > lowestStr) lowestStr = s;
+          if (p.fret > 0) {
+            if (p.fret < minPosFret) minPosFret = p.fret;
+            hasPos = true;
+          }
+        }
+        return { count: byString.size, lowestStr, minPosFret: hasPos ? minPosFret : 0 };
+      }
+
+      function isTrackChordal(track) {
+        if (!track || !track.notes || track.notes.length < 4) return false;
+        const sorted = ensureTrackNotesSorted(track);
+        let groupCount = 0;
+        let chordGroupCount = 0;
+        let i = 0;
+        while (i < sorted.length) {
+          const sb = sorted[i].startBeat;
+          let j = i + 1;
+          while (j < sorted.length && Math.abs(sorted[j].startBeat - sb) < 0.03) j++;
+          groupCount++;
+          if (j - i >= 2) chordGroupCount++;
+          i = j;
+        }
+        return chordGroupCount >= 2 && (chordGroupCount / Math.max(1, groupCount)) >= 0.2;
       }
 
       // Build an idiomatic, playable guitar/bass chord voicing for a chord segment when the track doesn't have an explicit chord hit
@@ -11824,20 +11875,340 @@
         return uniq.map((m, i) => ({ id: `dg_${i}`, midi: m, startBeat: 0 }));
       }
 
-      function resolveChordDiagramPositions(seg, instId, tuning) {
+      // Extract exact fretted positions directly from the printed track's posMap for a group of simultaneous notes
+      function extractVoicingFromPosMap(groupNotes, posMap) {
+        if (!groupNotes || !groupNotes.length || !posMap) return null;
+        const byString = new Map();
+        for (let i = 0; i < groupNotes.length; i++) {
+          const pos = posMap.get(groupNotes[i].id);
+          if (pos && !byString.has(pos.stringIndex)) {
+            byString.set(pos.stringIndex, { stringIndex: pos.stringIndex, fret: pos.fret, midi: pos.fittedMidi });
+          }
+        }
+        return byString.size ? byString : null;
+      }
+
+      // Find the fullest matching simultaneous chord voicing from the printed track inside [winStart, winEnd)
+      function extractBestTrackVoicingInWindow(sortedNotes, posMap, winStart, winEnd, targetRootPc, isBass) {
+        if (!sortedNotes || !sortedNotes.length || !posMap) return null;
+        const groups = collectBarNoteGroups(sortedNotes, winStart, winEnd);
+        let bestByStr = null;
+        let bestScore = -1;
+        for (let gi = 0; gi < groups.length; gi++) {
+          const grp = groups[gi];
+          if (!isBass && grp.notes.length < 2) continue;
+          const byStr = extractVoicingFromPosMap(grp.notes, posMap);
+          if (!byStr) continue;
+          let lowestMidi = 128;
+          for (let ni = 0; ni < grp.notes.length; ni++) {
+            if (grp.notes[ni].midi < lowestMidi) lowestMidi = grp.notes[ni].midi;
+          }
+          const rootMatch = typeof targetRootPc === 'number' && ((lowestMidi % 12 + 12) % 12) === targetRootPc ? 2 : 0;
+          const score = byStr.size * 10 + rootMatch;
+          if (score > bestScore) {
+            bestScore = score;
+            bestByStr = byStr;
+          }
+        }
+        return bestByStr;
+      }
+
+      function resolveChordDiagramPositions(seg, instId, tuning, sortedNotes, posMap) {
+        if (sortedNotes && posMap) {
+          const exact = extractBestTrackVoicingInWindow(
+            sortedNotes, posMap, seg.startBeat, seg.endBeat, seg.rootPc, tuning.family === 'bass'
+          );
+          if (exact && (exact.size >= 2 || tuning.family === 'bass')) return exact;
+        }
         const real = pickRealGuitarVoicingForSegment(seg, instId, tuning);
         const snapNotes = (real && (real.length >= 2 || tuning.family === 'bass'))
           ? real
           : buildStandardDiagramVoicing(seg, tuning);
-        const posMap = assignTabPositionsForNotes(snapNotes, tuning);
+        const tabPosMap = assignTabPositionsForNotes(snapNotes, tuning);
         const byString = new Map();
         for (let i = 0; i < snapNotes.length; i++) {
-          const pos = posMap.get(snapNotes[i].id);
+          const pos = tabPosMap.get(snapNotes[i].id);
           if (pos && !byString.has(pos.stringIndex)) {
             byString.set(pos.stringIndex, { stringIndex: pos.stringIndex, fret: pos.fret, midi: pos.fittedMidi });
           }
         }
         return byString;
+      }
+
+      // Analyze a single simultaneous chord attack on an instrument track using key-aware chord templates
+      function analyzeChordFromNoteGroup(groupNotes, keySpelling) {
+        if (!groupNotes || !groupNotes.length) return null;
+        const scalePcSet = keySpelling.scalePcSet;
+        const pcWeights = new Float64Array(12);
+        let totalWeight = 0;
+        let lowestMidi = 128;
+        let bassPc = -1;
+        for (let i = 0; i < groupNotes.length; i++) {
+          const n = groupNotes[i];
+          const pc = ((n.midi % 12) + 12) % 12;
+          pcWeights[pc] += 1;
+          totalWeight += 1;
+          if (n.midi < lowestMidi) {
+            lowestMidi = n.midi;
+            bassPc = pc;
+          }
+        }
+        let uniqCount = 0;
+        for (let pc = 0; pc < 12; pc++) if (pcWeights[pc] > 0) uniqCount++;
+        if (uniqCount === 1) {
+          const rootPc = bassPc;
+          const rootStr = pcName(rootPc, keySpelling);
+          const { roman, isBorrowed } = formatRomanForChord(rootPc, { intervals: [0], minorCase: false, romanSuffix: '' }, keySpelling);
+          return {
+            symbol: rootStr, label: 'Octave / Unison', roman, isBorrowed,
+            rootPc, bassPc: rootPc, tonePcs: [rootPc], voicingMidis: [48 + rootPc, 60 + rootPc],
+          };
+        }
+
+        let bestRoot = -1, bestTpl = null, bestScore = -1e9;
+        const invTotal = 1 / totalWeight;
+        for (let rootPc = 0; rootPc < 12; rootPc++) {
+          if (pcWeights[rootPc] <= 0) continue;
+          for (let ti = 0; ti < SONG_CHORD_TEMPLATES.length; ti++) {
+            const tpl = SONG_CHORD_TEMPLATES[ti];
+            const ivs = tpl.intervals;
+            const ivLen = ivs.length;
+            if (ivLen === 2 && pcWeights[(rootPc + ivs[1]) % 12] <= 0) continue;
+            if (ivLen >= 3 && pcWeights[(rootPc + ivs[1]) % 12] <= 0) continue;
+            if (ivLen === 4 && pcWeights[(rootPc + ivs[3]) % 12] <= 0) continue;
+
+            let inW = 0, presentCount = 0, allDiatonic = true;
+            for (let k = 0; k < ivLen; k++) {
+              const p = (rootPc + ivs[k]) % 12;
+              const w = pcWeights[p];
+              inW += w;
+              if (w > 0) presentCount++;
+              if (allDiatonic && !scalePcSet.has(p)) allDiatonic = false;
+            }
+            const normIn = inW * invTotal;
+            const normOut = 1 - normIn;
+            const coverage = presentCount / ivLen;
+            const bassBonus = (rootPc === bassPc) ? 0.34 : 0;
+            const diatonicBonus = allDiatonic ? 0.04 : 0;
+            const score = normIn - normOut * 0.8 + bassBonus + coverage * 0.16 + tpl.simplicity + diatonicBonus;
+            if (score > bestScore) {
+              bestScore = score;
+              bestRoot = rootPc;
+              bestTpl = tpl;
+            }
+          }
+        }
+
+        if (!bestTpl || bestScore < 0.42) {
+          // Check 2-tone diminished power chord / tritone dyad (0, 6) cleanly
+          if (uniqCount === 2 && pcWeights[(bassPc + 6) % 12] > 0) {
+            const rootPc = bassPc;
+            const rootStr = pcName(rootPc, keySpelling);
+            const tplDim5 = { intervals: [0, 6], minorCase: true, romanSuffix: '°5' };
+            const { roman, isBorrowed } = formatRomanForChord(rootPc, tplDim5, keySpelling);
+            return {
+              symbol: `${rootStr}5♭`, label: 'Diminished 5th', roman, isBorrowed,
+              rootPc, bassPc: rootPc, tonePcs: [rootPc, (rootPc + 6) % 12],
+              voicingMidis: [48 + rootPc, 54 + rootPc],
+            };
+          }
+          return null;
+        }
+
+        const rootPc = bestRoot;
+        const tpl = bestTpl;
+        const rootStr = pcName(rootPc, keySpelling);
+        const showSlash = bassPc >= 0 && bassPc !== rootPc && tpl.intervals.includes(((bassPc - rootPc) + 12) % 12);
+        const slash = showSlash ? `/${pcName(bassPc, keySpelling)}` : '';
+        const { roman, isBorrowed } = formatRomanForChord(rootPc, tpl, keySpelling);
+        const tonePcs = tpl.intervals.map(iv => (rootPc + iv) % 12);
+        return {
+          symbol: `${rootStr}${tpl.suffix}${slash}`,
+          label: tpl.label,
+          roman,
+          isBorrowed,
+          rootPc,
+          bassPc: bassPc >= 0 ? bassPc : rootPc,
+          tonePcs,
+          voicingMidis: buildReadableChordVoicing(rootPc, bassPc >= 0 ? bassPc : rootPc, tpl.intervals),
+        };
+      }
+
+      // Compute print-specific chord segments respecting Instrument vs Whole Song source, Auto/Half/Bar detail,
+      // passing-chord filtering, and exact per-segment fretted voicings!
+      function computePrintChordSegments({ inst, track, bpb, totalBars, keySpelling, chordSource, chordDetail, isTab, posMap, tuning }) {
+        const totalBeats = totalBars * bpb;
+        const sortedNotes = ensureTrackNotesSorted(track);
+        const useInstrument = chordSource === 'instrument' && !inst.isDrum && sortedNotes.length > 0;
+
+        // Mode A: Per-Instrument onset-aware chord change detection (catches mid-bar moves & filters quick passing hits)
+        if (useInstrument && chordDetail === 'auto') {
+          const singleTrackEntry = [{
+            track, weight: 1.5, isBass: inst.id === 'bass_guitar', cursor: 0, maxDur: Math.max(track._maxDur || 0.25, 0.25),
+          }];
+          const allSegs = [];
+
+          for (let barIdx = 0; barIdx < totalBars; barIdx++) {
+            const barStart = barIdx * bpb;
+            const barEnd = (barIdx + 1) * bpb;
+            const groups = collectBarNoteGroups(sortedNotes, barStart, barEnd);
+            const chordGrps = groups.filter(g => g.notes.length >= 2);
+
+            if (chordGrps.length > 0) {
+              // Build raw chord attacks in this bar
+              const rawBar = [];
+              for (let k = 0; k < chordGrps.length; k++) {
+                const grp = chordGrps[k];
+                const nextBeat = (k + 1 < chordGrps.length) ? chordGrps[k + 1].startBeat : barEnd;
+                const chord = analyzeChordFromNoteGroup(grp.notes, keySpelling);
+                if (!chord) continue;
+                const byStr = (isTab && posMap) ? extractVoicingFromPosMap(grp.notes, posMap) : null;
+                rawBar.push({
+                  startBeat: grp.startBeat,
+                  endBeat: nextBeat,
+                  ...chord,
+                  diagramByString: byStr,
+                  voicingKey: byStr ? voicingByStringKey(byStr) : '',
+                });
+              }
+
+              // Merge consecutive identical chord symbols within the bar ONLY when in the same neck zone
+              // (so 2-string & 3-string hits at the same position merge into the fuller shape, while a neck shift stays distinct)
+              const mergedBar = [];
+              for (let i = 0; i < rawBar.length; i++) {
+                const cur = rawBar[i];
+                const prev = mergedBar.length ? mergedBar[mergedBar.length - 1] : null;
+                let sameNeckZone = true;
+                if (prev && prev.diagramByString && cur.diagramByString) {
+                  const pInfo = getVoicingNeckInfo(prev.diagramByString);
+                  const cInfo = getVoicingNeckInfo(cur.diagramByString);
+                  sameNeckZone = pInfo.lowestStr === cInfo.lowestStr && Math.abs(pInfo.minPosFret - cInfo.minPosFret) <= 1;
+                }
+                if (prev && prev.symbol === cur.symbol && sameNeckZone) {
+                  prev.endBeat = cur.endBeat;
+                  if (cur.diagramByString && (!prev.diagramByString || cur.diagramByString.size > prev.diagramByString.size)) {
+                    prev.diagramByString = cur.diagramByString;
+                    prev.voicingKey = cur.voicingKey;
+                  }
+                } else {
+                  mergedBar.push(cur);
+                }
+              }
+
+              // Passing-chord filter: absorb brief ornamental/diminished hits (< 0.9 beats) that resolve into a sustained chord in the same bar
+              const filteredBar = [];
+              for (let i = 0; i < mergedBar.length; i++) {
+                const cur = mergedBar[i];
+                const dur = cur.endBeat - cur.startBeat;
+                const next = (i + 1 < mergedBar.length) ? mergedBar[i + 1] : null;
+                const prev = filteredBar.length ? filteredBar[filteredBar.length - 1] : null;
+                if (dur < 0.9 && next && (next.endBeat - next.startBeat) >= 0.9) {
+                  // Brief anticipation/passing chord before a real chord -> anchor real chord cleanly at cur.startBeat if bar start
+                  if (i === 0 && Math.abs(cur.startBeat - barStart) < 0.5) {
+                    next.startBeat = barStart;
+                  }
+                  continue;
+                }
+                if (dur < 0.65 && prev && (prev.endBeat - prev.startBeat) >= 1.5 && !next) {
+                  // Brief last-8th pickup at end of bar -> let previous chord hold to barline
+                  prev.endBeat = barEnd;
+                  continue;
+                }
+                // Snap beat-1 chord cleanly to barStart if within a half-beat pickup
+                if (filteredBar.length === 0 && cur.startBeat - barStart < 0.51) {
+                  cur.startBeat = barStart;
+                }
+                filteredBar.push(cur);
+              }
+
+              for (let i = 0; i < filteredBar.length; i++) {
+                allSegs.push(filteredBar[i]);
+              }
+            } else if (groups.length === 0) {
+              // No new note attacks in this bar: if a tied chord sustains from the previous bar, extend its exact voicing!
+              const prev = allSegs.length ? allSegs[allSegs.length - 1] : null;
+              if (prev && Math.abs(prev.endBeat - barStart) < 0.55) {
+                const susChord = analyzeChordInWindow(barStart, barEnd, singleTrackEntry, keySpelling);
+                if (susChord && susChord.symbol === prev.symbol) {
+                  prev.endBeat = barEnd;
+                }
+              }
+            } else {
+              // Fallback for monophonic / arpeggiated bars: analyze in half-bar windows
+              const halfWin = Math.max(1, bpb / 2);
+              for (let b = barStart; b < barEnd - 1e-4; b += halfWin) {
+                const endB = Math.min(barEnd, b + halfWin);
+                const chord = analyzeChordInWindow(b, endB, singleTrackEntry, keySpelling);
+                if (!chord) continue;
+                const byStr = isTab ? resolveChordDiagramPositions({ startBeat: b, endBeat: endB, ...chord }, inst.id, tuning, sortedNotes, posMap) : null;
+                allSegs.push({
+                  startBeat: b,
+                  endBeat: endB,
+                  ...chord,
+                  diagramByString: byStr,
+                  voicingKey: byStr ? voicingByStringKey(byStr) : '',
+                });
+              }
+            }
+          }
+
+          // Merge across barlines ONLY when BOTH chord symbol AND fretted voicing match identically!
+          const finalSegs = [];
+          for (let i = 0; i < allSegs.length; i++) {
+            const seg = allSegs[i];
+            if (isTab && !seg.diagramByString) {
+              seg.diagramByString = resolveChordDiagramPositions(seg, inst.id, tuning, sortedNotes, posMap);
+              seg.voicingKey = voicingByStringKey(seg.diagramByString);
+            }
+            const prev = finalSegs.length ? finalSegs[finalSegs.length - 1] : null;
+            if (prev && prev.symbol === seg.symbol && prev.voicingKey === seg.voicingKey && Math.abs(prev.endBeat - seg.startBeat) < 0.55) {
+              prev.endBeat = seg.endBeat;
+            } else {
+              finalSegs.push(seg);
+            }
+          }
+          return finalSegs;
+        }
+
+        // Mode B: Windowed analysis (Whole Song OR explicit Half-Bar / 1-Bar cadence)
+        const winBeats = chordDetail === 'bar' ? bpb : Math.max(1, bpb / 2);
+        const trackEntries = [];
+        if (useInstrument) {
+          trackEntries.push({
+            track, weight: 1.5, isBass: inst.id === 'bass_guitar', cursor: 0, maxDur: Math.max(track._maxDur || 0.25, 0.25),
+          });
+        } else {
+          const weightsMap = { rhythm_guitar: 1.45, bass_guitar: 1.15, lead_guitar: 0.9, backing_vocal: 0.75, vocal: 0.55 };
+          for (const [id, weight] of Object.entries(weightsMap)) {
+            const tr = state.tracks[id];
+            if (!tr || !tr.notes.length || !isTrackAudible(tr)) continue;
+            ensureTrackNotesSorted(tr);
+            trackEntries.push({
+              track: tr, weight, isBass: id === 'bass_guitar', cursor: 0, maxDur: Math.max(tr._maxDur || 0.25, 0.25),
+            });
+          }
+        }
+
+        const merged = [];
+        if (trackEntries.length > 0) {
+          for (let b = 0; b < totalBeats - 1e-4; b += winBeats) {
+            const endB = Math.min(totalBeats, b + winBeats);
+            const chord = analyzeChordInWindow(b, endB, trackEntries, keySpelling);
+            if (!chord) continue;
+            const seg = { startBeat: b, endBeat: endB, ...chord, diagramByString: null, voicingKey: '' };
+            if (isTab) {
+              seg.diagramByString = resolveChordDiagramPositions(seg, inst.id, tuning, sortedNotes, posMap);
+              seg.voicingKey = voicingByStringKey(seg.diagramByString);
+            }
+            const prev = merged.length ? merged[merged.length - 1] : null;
+            if (prev && prev.symbol === seg.symbol && prev.voicingKey === seg.voicingKey && Math.abs(prev.endBeat - b) < 0.01) {
+              prev.endBeat = endB;
+            } else {
+              merged.push(seg);
+            }
+          }
+        }
+        return merged;
       }
 
       // Render a crisp print-ready black-and-white vertical fretboard chord diagram as SVG group or standalone SVG
@@ -12053,7 +12424,9 @@
 
         // Draw section rehearsal marks, chords (+ inline chord diagrams), barlines, frets & rhythm stems
         let lastDiagramRightX = -999;
+        let lastChordLabelRightX = -999;
         let lastChordSymDrawn = '';
+        let lastVoicingKeyDrawn = '';
 
         for (let bi = 0; bi < barsInSys; bi++) {
           const barIdx = startBar + bi;
@@ -12088,14 +12461,20 @@
               if (!startsInBar && !continuesIntoSysStart) continue;
 
               const relBeat = startsInBar ? (seg.startBeat - barStartBeat) : 0;
-              const cx = barX + 12 + (relBeat / bpb) * (barW - 22);
+              let cx = barX + 12 + (relBeat / bpb) * (barW - 22);
               const sym = seg.symbol;
               const roman = seg.roman ? ` (${seg.roman})` : '';
-              svg += `<text x="${cx}" y="${chordY}" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-weight="700" fill="#111111">${escapePrintHtml(sym)}<tspan font-size="8.2" font-weight="500" fill="#71717a">${escapePrintHtml(roman)}</tspan></text>`;
+              if (cx < lastChordLabelRightX + 6) cx = lastChordLabelRightX + 6;
+              if (cx < rightEdge - 24) {
+                svg += `<text x="${cx}" y="${chordY}" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-weight="700" fill="#111111">${escapePrintHtml(sym)}<tspan font-size="8.2" font-weight="500" fill="#71717a">${escapePrintHtml(roman)}</tspan></text>`;
+                lastChordLabelRightX = cx + sym.length * 6.5 + roman.length * 4.8;
+              }
 
-              // Inline mini chord diagram right under chord name (avoid overlapping adjacent diagrams & skip identical repeat)
-              if (hasInlineDiagrams && cx > lastDiagramRightX + 12 && (sym !== lastChordSymDrawn || bi === 0)) {
-                const diagByStr = chordDiagramCache.get(sym) || resolveChordDiagramPositions(seg, instId, tuning);
+              // Inline mini chord diagram directly from this bar/segment's actual fretted voicing!
+              const diagByStr = seg.diagramByString || chordDiagramCache.get(sym) || resolveChordDiagramPositions(seg, instId, tuning, sortedNotes, posMap);
+              const vKey = seg.voicingKey || voicingByStringKey(diagByStr);
+              const changedShape = sym !== lastChordSymDrawn || vKey !== lastVoicingKeyDrawn || bi === 0;
+              if (hasInlineDiagrams && changedShape && cx > lastDiagramRightX + 8) {
                 const dBoxW = n <= 4 ? 26 : 34;
                 const dx = Math.min(cx + 4, rightEdge - dBoxW - 6);
                 svg += renderPrintChordDiagramGroup(diagByStr, seg.rootPc, tuning, dx, diagramTopY, {
@@ -12103,6 +12482,7 @@
                 });
                 lastDiagramRightX = dx + dBoxW + 8;
                 lastChordSymDrawn = sym;
+                lastVoicingKeyDrawn = vKey;
               }
             }
           }
@@ -12311,6 +12691,7 @@
         }
 
         // Render bars, chords, notes, accidentals, stems, beams & rests
+        let lastChordLabelRightX = -100;
         for (let bi = 0; bi < barsInSys; bi++) {
           const barIdx = startBar + bi;
           const barX = barsStartX + bi * barW;
@@ -12343,9 +12724,14 @@
               const continuesIntoSysStart = bi === 0 && seg.startBeat < barStartBeat - 1e-4 && seg.endBeat > barStartBeat + 1e-4;
               if (!startsInBar && !continuesIntoSysStart) continue;
               const relBeat = startsInBar ? (seg.startBeat - barStartBeat) : 0;
-              const cx = barX + 12 + (relBeat / bpb) * (barW - 22);
+              let cx = barX + 12 + (relBeat / bpb) * (barW - 22);
+              const sym = seg.symbol;
               const roman = seg.roman ? ` (${seg.roman})` : '';
-              svg += `<text x="${cx}" y="${chordY}" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-weight="700" fill="#111111">${escapePrintHtml(seg.symbol)}<tspan font-size="8.2" font-weight="500" fill="#71717a">${escapePrintHtml(roman)}</tspan></text>`;
+              if (cx < lastChordLabelRightX + 6) cx = lastChordLabelRightX + 6;
+              if (cx < rightEdge - 24) {
+                svg += `<text x="${cx}" y="${chordY}" font-size="10.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-weight="700" fill="#111111">${escapePrintHtml(sym)}<tspan font-size="8.2" font-weight="500" fill="#71717a">${escapePrintHtml(roman)}</tspan></text>`;
+                lastChordLabelRightX = cx + sym.length * 6.5 + roman.length * 4.8;
+              }
             }
           }
 
@@ -12551,11 +12937,9 @@
         const barsPerLine = Math.max(1, Math.min(4, Number(printOptions.barsPerLine) || 4));
         const showChords = Boolean(printOptions.showChords);
         const showDiagrams = Boolean(printOptions.showDiagrams) && isTab && showChords;
+        const chordSource = isDrum ? 'song' : (printOptions.chordSource || 'instrument');
+        const chordDetail = printOptions.chordDetail || 'auto';
 
-        // Ensure chord map & sorted notes are up to date
-        if (!songChordSegments.length && Object.values(state.tracks).some(t => t.notes.length > 0)) {
-          rebuildSongChordMap();
-        }
         const sortedNotes = ensureTrackNotesSorted(track);
         const keySpelling = getActiveKeySpelling();
         const keySig = getPrintKeySignature(keySpelling);
@@ -12578,6 +12962,13 @@
         const tuning = TAB_TUNINGS[tuningKey] || (inst.id === 'bass_guitar' ? TAB_TUNINGS.bass_standard : TAB_TUNINGS.gtr_standard);
         const posMap = isTab ? getCachedTabPositions(track, tuning) : null;
 
+        // Compute print-specific chords (per-instrument or whole-song, with mid-bar detection & exact per-bar voicings!)
+        const printChordSegs = showChords
+          ? computePrintChordSegments({
+              inst, track, bpb, totalBars, keySpelling, chordSource, chordDetail, isTab, posMap, tuning,
+            })
+          : [];
+
         // Choose clef for Standard Score mode
         let clefMode = 'treble';
         if (isDrum) {
@@ -12597,16 +12988,50 @@
           }
         }
 
-        // Precompute unique chord diagrams for Guitar/Bass TAB glossary + inline system diagrams
+        // Build smart "Chords Used" glossary:
+        // - For same chord at same neck zone (e.g. 2-string vs 3-string power chord at same fret), prefer the FULLER shape!
+        // - If same chord is played in two genuinely different neck positions, keep both (labeled e.g. B5, B5 (7fr)).
         const chordDiagramCache = new Map();
         const uniqueGlossaryChords = [];
-        if (showDiagrams && songChordSegments.length) {
-          for (let i = 0; i < songChordSegments.length; i++) {
-            const seg = songChordSegments[i];
-            if (chordDiagramCache.has(seg.symbol)) continue;
-            const byStr = resolveChordDiagramPositions(seg, inst.id, tuning);
-            chordDiagramCache.set(seg.symbol, byStr);
-            uniqueGlossaryChords.push({ seg, byStr });
+        if (showDiagrams && printChordSegs.length) {
+          const bySymbol = new Map(); // symbol -> array of { seg, byStr, info }
+          for (let i = 0; i < printChordSegs.length; i++) {
+            const seg = printChordSegs[i];
+            const byStr = seg.diagramByString || resolveChordDiagramPositions(seg, inst.id, tuning, sortedNotes, posMap);
+            if (!byStr || !byStr.size) continue;
+            const info = getVoicingNeckInfo(byStr);
+            if (!bySymbol.has(seg.symbol)) {
+              const entry = { seg, byStr, info };
+              bySymbol.set(seg.symbol, [entry]);
+              uniqueGlossaryChords.push(entry);
+              chordDiagramCache.set(seg.symbol, byStr);
+            } else {
+              const list = bySymbol.get(seg.symbol);
+              // Check if an existing glossary entry is at the same neck zone
+              const match = list.find(e => e.info.lowestStr === info.lowestStr && Math.abs(e.info.minPosFret - info.minPosFret) <= 1);
+              if (match) {
+                if (info.count > match.info.count) {
+                  match.byStr = byStr;
+                  match.info = info;
+                  if (list[0] === match) chordDiagramCache.set(seg.symbol, byStr);
+                }
+              } else {
+                const entry = { seg, byStr, info };
+                list.push(entry);
+                uniqueGlossaryChords.push(entry);
+              }
+            }
+          }
+          // Label secondary neck positions cleanly when the same chord has 2+ distinct positions
+          for (const [sym, list] of bySymbol.entries()) {
+            if (list.length > 1) {
+              for (let k = 0; k < list.length; k++) {
+                const fr = list[k].info.minPosFret;
+                list[k].glossaryTitle = k === 0 ? sym : `${sym} (${fr > 0 ? `${fr}fr` : 'open'})`;
+              }
+            } else if (list.length === 1) {
+              list[0].glossaryTitle = sym;
+            }
           }
         }
 
@@ -12632,8 +13057,8 @@
           html += `<div class="print-chord-glossary-label">${tuning.family === 'bass' ? 'Bass Chord / Root Shapes' : 'Chords Used'} (${uniqueGlossaryChords.length})</div>`;
           html += '<div class="print-chord-glossary-grid">';
           for (let i = 0; i < uniqueGlossaryChords.length; i++) {
-            const { seg, byStr } = uniqueGlossaryChords[i];
-            html += renderStandaloneChordGlossarySvg(seg.symbol, byStr, seg.rootPc, tuning);
+            const item = uniqueGlossaryChords[i];
+            html += renderStandaloneChordGlossarySvg(item.glossaryTitle || item.seg.symbol, item.byStr, item.seg.rootPc, tuning);
           }
           html += '</div></div>';
         }
@@ -12653,7 +13078,7 @@
                 instId: inst.id,
                 showChords,
                 showDiagrams,
-                chordSegs: songChordSegments,
+                chordSegs: printChordSegs,
                 chordDiagramCache,
                 sectionByBar,
                 isFirstSystem: bStart === 0,
@@ -12668,7 +13093,7 @@
                 keySpelling,
                 keySig,
                 showChords,
-                chordSegs: songChordSegments,
+                chordSegs: printChordSegs,
                 sectionByBar,
                 isFirstSystem: bStart === 0,
                 clefMode,
@@ -12681,11 +13106,23 @@
         return html;
       }
 
+      function pickDefaultPrintChordSource(instId) {
+        if (isDrumInstrument(instId) || instId === 'bass_guitar' || instId === 'vocal' || instId === 'backing_vocal') {
+          return 'song';
+        }
+        const tr = state.tracks[instId];
+        if (instId === 'rhythm_guitar' && tr && tr.notes.length > 0) return 'instrument';
+        return isTrackChordal(tr) ? 'instrument' : 'song';
+      }
+
       function syncPrintModalControls() {
         const inst = getInst(printOptions.instrumentId);
         const isDrum = Boolean(inst.isDrum);
         if (isDrum && printOptions.format === 'tab') {
           printOptions.format = 'score';
+        }
+        if (isDrum && printOptions.chordSource === 'instrument') {
+          printOptions.chordSource = 'song';
         }
 
         const activeCls = 'px-2.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition';
@@ -12699,6 +13136,19 @@
           bTab.className = isDrum
             ? 'px-2.5 py-0.5 rounded text-[var(--muted-foreground)] opacity-40 cursor-not-allowed'
             : (printOptions.format === 'tab' ? activeCls : idleCls);
+        }
+
+        const srcSel = document.getElementById('printChordSourceSelect');
+        const detSel = document.getElementById('printChordDetailSelect');
+        if (srcSel) {
+          srcSel.value = printOptions.chordSource;
+          srcSel.disabled = !printOptions.showChords || isDrum;
+          srcSel.classList.toggle('opacity-45', srcSel.disabled);
+        }
+        if (detSel) {
+          detSel.value = printOptions.chordDetail;
+          detSel.disabled = !printOptions.showChords;
+          detSel.classList.toggle('opacity-45', detSel.disabled);
         }
 
         const diagLabel = document.getElementById('printDiagramsLabel');
@@ -12738,6 +13188,7 @@
             if (firstPop) defaultInst = firstPop.id;
           }
           printOptions.instrumentId = defaultInst;
+          printOptions.chordSource = pickDefaultPrintChordSource(defaultInst);
 
           // Default to TAB if a guitar/bass track is selected and currently viewed in TAB mode (or Theory Inspector is in TAB)
           if (isDrumInstrument(defaultInst)) {
@@ -12798,6 +13249,7 @@
       if (printInstSel) {
         printInstSel.addEventListener('change', (e) => {
           printOptions.instrumentId = e.target.value;
+          printOptions.chordSource = pickDefaultPrintChordSource(printOptions.instrumentId);
           if (isDrumInstrument(printOptions.instrumentId)) {
             printOptions.format = 'score';
           }
@@ -12827,6 +13279,23 @@
       if (chkPrintChordsEl) {
         chkPrintChordsEl.addEventListener('change', (e) => {
           printOptions.showChords = Boolean(e.target.checked);
+          renderPrintPreview();
+        });
+      }
+
+      const printChordSrcSel = document.getElementById('printChordSourceSelect');
+      if (printChordSrcSel) {
+        printChordSrcSel.addEventListener('change', (e) => {
+          printOptions.chordSource = e.target.value === 'song' ? 'song' : 'instrument';
+          renderPrintPreview();
+        });
+      }
+
+      const printChordDetSel = document.getElementById('printChordDetailSelect');
+      if (printChordDetSel) {
+        printChordDetSel.addEventListener('change', (e) => {
+          const val = e.target.value;
+          printOptions.chordDetail = (val === 'half' || val === 'bar') ? val : 'auto';
           renderPrintPreview();
         });
       }
